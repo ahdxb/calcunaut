@@ -64,6 +64,7 @@ export class Game {
     this.onEnd = onEnd;
     this.onMilestone = onMilestone || (() => {});
     this.picker = new QuestionPicker(levelId);
+    this.thrust = LEVELS[levelIndex(levelId)].thrust || 1;
     this.musicStyle = LEVELS[levelIndex(levelId)].music;
     this.time = 0;
     this.phase = 'pad';
@@ -183,7 +184,7 @@ export class Game {
       sc.puff(sc.padCx - 19 + [6, 10, 19, 28, 32][idx], sc.padTop - 2, 3);
       if (this.litStack.length === 5) this.liftoff();
     } else if (this.phase === 'flight') {
-      this.alt += T.kmPerCorrect * (fast ? T.fastBonus : 1);
+      this.alt += T.kmPerCorrect * this.thrust * (fast ? T.fastBonus : 1);
       this.speedBoost = 1;
     } else if (this.phase === 'space') {
       this.field = Math.min(1, this.field + T.fieldPerCorrect);
