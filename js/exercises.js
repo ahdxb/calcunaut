@@ -5,15 +5,69 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const lcm = (a, b) => (a / gcd(a, b)) * b;
 const swap = (a, b) => (Math.random() < 0.5 ? [a, b] : [b, a]);
 
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
 /**
  * Each type: label, sym (short tag), t = expected seconds to answer (drives timers), gen() -> { text, answer }.
- * Text uses the real × and ÷ signs.
+ * Text uses the real × and ÷ signs. A '?' in the text marks the missing number (7 + ? = 10);
+ * without one, the missing number is the result and the screen adds "= ?".
  */
 export const TYPES = {
+  // Laika: mid-year Grade 1 (French CP, around February). Facts to know by heart get t = 4,
+  // the rest (still worked out with a strategy at that age) get t = 6.
   add10: {
     label: 'Additions up to 10', sym: '+10', t: 4,
-    gen() { const s = R(3, 10); const a = R(1, s - 1); return { text: `${a} + ${s - a}`, answer: s }; },
+    gen() { const s = R(2, 10); const a = R(1, s - 1); return { text: `${a} + ${s - a}`, answer: s }; },
   },
+  bond10: {
+    label: 'Number bonds to 10', sym: '=10', t: 4,
+    gen() {
+      const a = R(1, 9), b = 10 - a;
+      return pick([
+        { text: `${a} + ? = 10`, answer: b },
+        { text: `? + ${b} = 10`, answer: a },
+        { text: `10 − ${a}`, answer: b },
+      ]);
+    },
+  },
+  double: {
+    label: 'Doubles up to 10 + 10', sym: 'x2', t: 4,
+    gen() { const n = R(1, 10); return { text: `${n} + ${n}`, answer: 2 * n }; },
+  },
+  cross10: {
+    label: 'Additions crossing 10', sym: '+>10', t: 6,
+    gen() {
+      for (;;) {
+        const a = R(2, 9), b = R(2, 9);
+        if (a + b > 10) return { text: `${a} + ${b}`, answer: a + b };
+      }
+    },
+  },
+  sub10: {
+    label: 'Subtractions up to 10', sym: '−10', t: 6,
+    gen() { const a = R(3, 10); const b = R(1, a - 1); return { text: `${a} − ${b}`, answer: a - b }; },
+  },
+  steps: {
+    label: 'Steps of 1, 2 and 10', sym: '±', t: 6,
+    gen() {
+      if (Math.random() < 1 / 3) { // ±10 on numbers up to 69
+        if (Math.random() < 0.5) { const n = R(10, 59); return { text: `${n} + 10`, answer: n + 10 }; }
+        const n = R(20, 69);
+        return { text: `${n} − 10`, answer: n - 10 };
+      }
+      const d = R(1, 2);
+      const up = Math.random() < 0.5;
+      let n;
+      if (Math.random() < 0.5) { // crossing a ten (39 + 1, 40 − 2): the skill being learned
+        const ten = 10 * R(2, 5);
+        n = up ? R(ten - d, ten - 1) : R(ten, ten + d - 1);
+      } else { // staying inside the ten (46 + 2)
+        do { n = R(11, 57); } while (Math.floor(n / 10) !== Math.floor((up ? n + d : n - d) / 10));
+      }
+      return up ? { text: `${n} + ${d}`, answer: n + d } : { text: `${n} − ${d}`, answer: n - d };
+    },
+  },
+  // No longer asked; kept so older flights still show in the progress screen.
   add20: {
     label: 'Additions up to 20', sym: '+20', t: 5,
     gen() { const s = R(11, 20); const a = R(Math.max(2, s - 12), Math.min(12, s - 2)); return { text: `${a} + ${s - a}`, answer: s }; },
@@ -76,11 +130,22 @@ export const TYPES = {
   },
 };
 
+// weights: how often each of the mission's own types comes up (default 1 each).
+// slack: countdown seconds per expected answer time, for the five boosters.
 // thrust: multiplier on altitude gained per correct answer during flight (default 1).
+// flightSlack: during flight, answering slower than flightSlack × t on average makes the rocket fall
+//   (default TUNING.flightDecaySlack in js/game.js).
 // music: soundtrack style; uses tracks like 'flight-calm' from js/music.js where they exist.
 export const LEVELS = [
-  { id: 'laika', name: 'Laika', diff: 'Easy', types: ['add10', 'add20'], icon: 'dog', slack: 2.0, thrust: 1.25, music: 'calm' },
-  { id: 'gagarin', name: 'Yuri Gagarin', diff: 'Medium', types: ['add100', 'sub20'], icon: 'helmet', slack: 1.7 },
+  {
+    id: 'laika', name: 'Laika', diff: 'Very easy', icon: 'dog', music: 'calm',
+    types: ['add10', 'bond10', 'double', 'cross10', 'sub10', 'steps'],
+    weights: { add10: 3, bond10: 2, double: 1, cross10: 2, sub10: 2, steps: 2 },
+    // Average t is 5 s, so a 50 s countdown. Flight only climbs for a child who knows the facts
+    // to 10 by heart: counting on fingers (about 6 s a fact, 9 s otherwise) stalls.
+    slack: 2.0, flightSlack: 1.5,
+  },
+  { id: 'gagarin', name: 'Yuri Gagarin', diff: 'Easy', types: ['add100', 'sub20'], icon: 'helmet', slack: 1.7 },
   { id: 'armstrong', name: 'Neil Armstrong', diff: 'Hard', types: ['mul10', 'sub100'], icon: 'moon', slack: 1.5 },
   { id: 'musk', name: 'James Kirk', diff: 'Very hard', types: ['add1000', 'mul20'], icon: 'mars', slack: 1.3 }, // id kept from its old name: saved scores and the world board use it
   { id: 'quill', name: 'Peter Quill', diff: 'Nightmare', types: ['div100', 'gcd', 'lcm'], icon: 'tape', slack: 1.15 },
@@ -88,14 +153,20 @@ export const LEVELS = [
 
 export const levelIndex = (id) => Math.max(0, LEVELS.findIndex((l) => l.id === id));
 
-/** All types for a mission (its own plus every easier one), with weights favouring the chosen mission. */
+/**
+ * All types for a mission (its own plus every easier one), with weights favouring the chosen mission.
+ * Each mission gets a share (4 for the chosen one, 2 for the one below, 1 for the others), split between
+ * its types by its own weights, so a mission with many types doesn't crowd out the others.
+ */
 export function typeWeights(levelId) {
   const L = levelIndex(levelId);
   const out = [];
   LEVELS.forEach((lv, i) => {
     if (i > L) return;
-    const w = i === L ? 4 : i === L - 1 ? 2 : 1;
-    lv.types.forEach((t) => out.push({ type: t, w }));
+    const share = i === L ? 4 : i === L - 1 ? 2 : 1;
+    const own = lv.types.map((t) => lv.weights?.[t] ?? 1);
+    const sum = own.reduce((s, w) => s + w, 0);
+    lv.types.forEach((t, k) => out.push({ type: t, w: (share * own[k]) / sum }));
   });
   return out;
 }

@@ -32,7 +32,7 @@ let selectedLevel = store.setting('lastLevel') || 'laika';
 if (selectedPlayer !== 'guest' && !store.getPlayer(selectedPlayer)) selectedPlayer = 'guest';
 
 const LEVEL_DESC = {
-  laika: 'Additions up to 10 and up to 20',
+  laika: 'Bonds to 10 · Doubles · + and − up to 10 · Crossing 10 · Steps of 1, 2, 10',
   gagarin: 'Additions up to 100 · Subtractions up to 20',
   armstrong: 'Multiplications up to 10 · Subtractions up to 100',
   musk: 'Additions up to 1000 · Multiplications up to 20',
@@ -507,6 +507,16 @@ let lastStatus = '';
 
 const pretty = (t) => t.replace(/−/g, '-');
 
+/** Shows a question with its missing number on a yellow card: where the text has a '?', else after "=". */
+function setQuestion(text, fill = '?') {
+  const t = pretty(text);
+  const [before, after] = t.includes('?') ? t.split('?') : [t + ' = ', ''];
+  const gap = document.createElement('span');
+  gap.className = 'gap';
+  gap.textContent = fill;
+  qEl.replaceChildren(before, gap, after);
+}
+
 function fitQuestion() {
   const box = qEl.parentElement;
   const max = Math.min(56, Math.floor(box.clientWidth / 7.5));
@@ -532,7 +542,7 @@ const ui = {
   showQuestion(q) {
     setInput('');
     ansEl.classList.remove('ok', 'bad');
-    qEl.textContent = pretty(q.text) + ' = ?';
+    setQuestion(q.text);
     qEl.classList.remove('pop');
     void qEl.offsetWidth;
     qEl.classList.add('pop');
@@ -549,7 +559,7 @@ const ui = {
       setFeedback(info.fast ? `SUPER FAST! +${info.pts}` : `CORRECT! +${info.pts}`, 'ok', 1100);
     } else {
       ansEl.classList.add('bad');
-      qEl.textContent = pretty(q.text) + ' = ' + q.answer;
+      setQuestion(q.text, q.answer);
       fitQuestion();
       setFeedback(`THE ANSWER IS ${q.answer}`, 'bad', 1300);
     }
@@ -933,7 +943,7 @@ function openProgress() {
     const x = (per[t] ||= { c: 0, w: 0, time: 0 });
     x.c += s.c; x.w += s.w; x.time += s.time;
   }
-  const typeOrder = LEVELS.flatMap((l) => l.types).filter((t) => per[t]);
+  const typeOrder = Object.keys(TYPES).filter((t) => per[t]);
 
   body.innerHTML = `
     <div class="tiles">${tiles.map(([k]) => `<div class="tile"><div class="k">${k}</div><div class="v"></div></div>`).join('')}</div>

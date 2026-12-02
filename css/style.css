@@ -118,6 +118,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .qline { overflow: hidden; padding: 0 6px; text-align: center; }
 .question { font-family: var(--pixel); white-space: nowrap; line-height: 1.3; font-size: 44px; display: inline-block; }
 .question.pop { animation: pop .25s ease-out; }
+/* The missing number: a yellow tile like the GO key. Press Start 2P digits sit .125em above the baseline,
+   so the bottom padding is .125em smaller to centre the tile on them. */
+.question .gap {
+  display: inline-block; line-height: 1; padding: .24em .26em .115em; margin: 0 .06em;
+  background: var(--go); color: var(--go-fg); box-shadow: inset -4px -4px 0 var(--go-sh), inset 4px 4px 0 var(--go-hi);
+}
 @keyframes pop { from { transform: scale(1.12); } to { transform: scale(1); } }
 .answer {
   font-family: var(--pixel); font-size: 40px; text-align: center; padding: 14px 8px 12px; min-height: 76px;

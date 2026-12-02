@@ -32,7 +32,7 @@ export const TUNING = {
   kmPerCorrect: 12,
   kmPerWrong: 7,
   fastBonus: 1.3, // multiplier when answering in under 60% of the expected time
-  flightDecaySlack: 2.0, // altitude lost per second = kmPerCorrect / (slack * expected seconds)
+  flightDecaySlack: 2.0, // altitude lost per second = kmPerCorrect / (slack * expected seconds); a mission can override it with flightSlack
   fieldPerCorrect: 0.22,
   fieldPerWrong: 0.15,
   fieldDecaySlack: 1.6,
@@ -66,6 +66,7 @@ export class Game {
     this.onMilestone = onMilestone || (() => {});
     this.picker = new QuestionPicker(levelId);
     this.thrust = LEVELS[levelIndex(levelId)].thrust || 1;
+    this.flightSlack = LEVELS[levelIndex(levelId)].flightSlack || TUNING.flightDecaySlack;
     this.musicStyle = LEVELS[levelIndex(levelId)].music;
     this.time = 0;
     this.phase = 'pad';
@@ -355,7 +356,7 @@ export class Game {
         break;
       case 'flight': {
         const before = this.alt;
-        this.alt -= (T.kmPerCorrect / (T.flightDecaySlack * this.q.t)) * dt;
+        this.alt -= (T.kmPerCorrect / (this.flightSlack * this.q.t)) * dt;
         this.maxAlt = Math.max(this.maxAlt, this.alt);
         const rate = (this.alt - before) / Math.max(dt, 1e-3) + this.speedBoost * 6;
         this.climb += (clamp(rate / 8, -1, 1) - this.climb) * Math.min(1, dt * 2);

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · how to show the missing number</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  /* Copied from css/style.css (colours and the question card) so the page also renders when opened as a local file. */
+  :root {
+    --bg: #1e1838; --fg: #f4ecd8; --muted: #a898b8; --acc: #ffb454;
+    --go: #ffd27a; --go-fg: #1e1838; --go-hi: #fff0b8; --go-sh: #c8923a;
+    --frame: #c99a4a; --frame2: #6a4a2a; --ans-bg: #120c26; --good: #7fe0a0; --bad: #ff7070;
+    --pixel: 'Press Start 2P', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  .qcard { padding: 16px; box-shadow: inset 0 0 0 4px var(--frame), inset 0 0 0 8px var(--frame2); display: flex; flex-direction: column; gap: 12px; }
+  .qline { overflow: hidden; padding: 0 6px; text-align: center; }
+  .question { font-family: var(--pixel); white-space: nowrap; line-height: 1.3; font-size: 44px; display: inline-block; }
+  .answer {
+    font-family: var(--pixel); font-size: 40px; text-align: center; padding: 14px 8px 12px; min-height: 76px;
+    background: var(--ans-bg); color: var(--acc); box-shadow: inset 0 0 0 4px var(--frame); white-space: nowrap; overflow: hidden;
+  }
+  .answer .caret { animation: blink 1s steps(1) infinite; }
+  .answer.ok { color: var(--good); }
+  .answer.bad { color: var(--bad); }
+  .feedback { font-family: var(--pixel); font-size: 12px; text-align: center; min-height: 16px; white-space: nowrap; overflow: hidden; }
+  .feedback.ok { color: var(--good); } .feedback.bad { color: var(--bad); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 48px; color: #eee; font-family: system-ui, sans-serif; }
+  header, section { max-width: 1820px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 8px; color: var(--acc); }
+  .intro { color: #aaa; font-size: 15px; margin: 0 0 32px; max-width: 900px; }
+  section { margin-bottom: 40px; }
+  h2 { font-family: var(--pixel); font-size: 12px; margin: 0 0 6px; color: var(--fg); }
+  .sub { color: #aaa; font-size: 14px; margin: 0 0 12px; max-width: 900px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .row > * { flex: 0 1 auto; }
+  .mock { width: min(440px, 100%); background: var(--bg); color: var(--fg); padding: 14px 18px; }
+  .cap { font-family: var(--pixel); font-size: 8px; color: var(--muted); margin: 0 0 10px; }
+
+  /* The missing number: one span, four looks. */
+  .blank { display: inline-block; line-height: 1; }
+  .v-plain .blank { }
+  .v-amber .blank { color: var(--acc); }
+  .v-card .blank {
+    /* Press Start 2P digits sit .125em above the baseline, so the bottom padding is .125em smaller to centre the ? */
+    background: var(--go); color: var(--go-fg); padding: .24em .26em .115em; margin: 0 .06em;
+    box-shadow: inset -4px -4px 0 var(--go-sh), inset 4px 4px 0 var(--go-hi);
+  }
+  .v-slot .blank {
+    background: var(--ans-bg); color: var(--acc); padding: .24em .26em .115em; margin: 0 .06em;
+    box-shadow: inset 0 0 0 4px var(--frame);
+  }
+  .blank.typing .caret { animation: blink 1s steps(1) infinite; }
+  .v-slot .blank.ok { color: var(--good); box-shadow: inset 0 0 0 4px var(--good); }
+  .v-slot .blank.fix { color: var(--good); }
+</style>
+</head>
+<body>
+<header>
+  <h1>WHERE DOES MY ANSWER GO?</h1>
+  <p class="intro">Laika's new questions put the missing number at the end, in the middle or at the start. Each row shows one way of drawing that missing number, at the real panel size, with the game's colours and fonts.</p>
+</header>
+<div id="root"></div>
+
+<script>
+const VARIANTS = [
+  ['v-plain', 'A · PLAIN ?', 'What the game does today. Fine at the end; in the middle it reads like punctuation rather than a gap to fill.'],
+  ['v-amber', 'B · AMBER ?', 'Same shape, in the colour the typed answer uses below, so the gap and the answer box are linked by colour only.'],
+  ['v-card', 'C · ? ON A CARD', 'A yellow tile styled like the GO key: very high contrast, the eye finds it at once.'],
+  ['v-slot', 'D · ? IN A SLOT', 'A small copy of the answer box sitting inside the sum: dark slot, gold frame, amber ?. It says "your answer goes here".'],
+];
+const EXAMPLES = [
+  ['3 + 5 = ', '?', ''],
+  ['7 + ', '?', ' = 10'],
+  ['', '?', ' + 3 = 10'],
+  ['39 + 1 = ', '?', ''],
+];
+
+const esc = (s) => s;
+function panel(variant, [before, blank, after], { cap = '', answer = '<span class="caret">_</span>', ansClass = '', blankClass = '', feedback = '', fbClass = '' } = {}) {
+  return `<div class="mock ${variant}">
+    ${cap ? `<p class="cap">${cap}</p>` : ''}
+    <div class="qcard">
+      <div class="qline"><div class="question">${esc(before)}<span class="blank ${blankClass}">${blank}</span>${esc(after)}</div></div>
+      <div class="answer ${ansClass}">${answer}</div>
+      <div class="feedback ${fbClass}">${feedback}</div>
+    </div>
+  </div>`;
+}
+
+let html = '';
+for (const [cls, title, sub] of VARIANTS) {
+  html += `<section><h2>${title}</h2><p class="sub">${sub}</p><div class="row">${EXAMPLES.map((e) => panel(cls, e)).join('')}</div></section>`;
+}
+html += `<section><h2>D, FILLED AS YOU TYPE</h2>
+  <p class="sub">An optional extra for the slot: the digits appear in the gap itself while the child types, so they read the finished sum before pressing GO.</p>
+  <div class="row">
+    ${panel('v-slot', ['7 + ', '?', ' = 10'], { cap: 'WAITING' })}
+    ${panel('v-slot', ['7 + ', '3<span class="caret">_</span>', ' = 10'], { cap: 'TYPING 3', blankClass: 'typing', answer: '3<span class="caret">_</span>' })}
+    ${panel('v-slot', ['7 + ', '3', ' = 10'], { cap: 'CORRECT', blankClass: 'ok', answer: '3', ansClass: 'ok', feedback: 'SUPER FAST! +20', fbClass: 'ok' })}
+    ${panel('v-slot', ['7 + ', '3', ' = 10'], { cap: 'WRONG (TYPED 4)', blankClass: 'fix', answer: '4', ansClass: 'bad', feedback: 'THE ANSWER IS 3', fbClass: 'bad' })}
+  </div></section>`;
+document.getElementById('root').innerHTML = html;
+
+// Same sizing rule as fitQuestion() in js/main.js, then every panel takes the smallest size
+// so the looks can be compared side by side at one size.
+function fit() {
+  const qs = [...document.querySelectorAll('.question')];
+  let size = Infinity;
+  for (const q of qs) {
+    const box = q.parentElement;
+    const max = Math.min(56, Math.floor(box.clientWidth / 7.5));
+    q.style.fontSize = max + 'px';
+    const avail = box.clientWidth - 12;
+    const fs = q.scrollWidth > avail ? Math.max(14, Math.floor((max * avail) / q.scrollWidth)) : max;
+    size = Math.min(size, fs);
+  }
+  for (const q of qs) q.style.fontSize = size + 'px';
+}
+document.fonts.ready.then(fit);
+</script>
+</body>
+</html>
