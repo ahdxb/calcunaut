@@ -74,9 +74,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .player.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
 .player.add { color: var(--muted); font-size: 22px; justify-content: center; }
 .player { position: relative; }
-.player .rank { position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; }
+.player .rank { position: absolute; top: 3px; right: 6px; width: 24px; height: 30px; }
 .player.add span { font-size: 9px; }
-.player .edit { position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; }
 #np-delete { align-self: center; }
 
 .missions { display: flex; flex-direction: column; gap: 8px; }
@@ -246,7 +245,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hangar-top { display: flex; gap: 16px; align-items: center; }
 #h-canvas { height: 190px; aspect-ratio: 72 / 128; image-rendering: pixelated; box-shadow: inset 0 0 0 3px var(--frame2), 0 0 0 3px #000; flex: none; }
 .hangar-rank { display: flex; flex-direction: column; gap: 8px; font-size: 22px; line-height: 1.05; color: var(--muted); }
-.hangar-rank img { width: 48px; height: 48px; image-rendering: pixelated; }
+.hangar-rank img { width: 48px; height: 60px; image-rendering: pixelated; }
 .hangar-rank b { font-family: var(--pixel); font-size: 14px; font-weight: 400; color: #ffd84a; }
 .hangar-rank .k { font-family: var(--pixel); font-size: 9px; color: var(--muted); }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; }

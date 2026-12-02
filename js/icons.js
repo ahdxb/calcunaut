@@ -72,16 +72,6 @@ const ICONS = {
     'kkkkkkkkkkkk',
     '............',
   ], { O: '#ff8a3a', y: '#ffe066', w: '#ffffff', k: '#1a1a2a' }],
-  pencil: [[
-    '......kk',
-    '.....kpk',
-    '....kyk.',
-    '...kyk..',
-    '..kyk...',
-    '.kwk....',
-    'kgk.....',
-    'kk......',
-  ], { k: '#1a1a2a', p: '#ff7aa8', y: '#ffd84a', w: '#f0c890', g: '#4a4a5a' }],
 };
 
 const cache = new Map();
@@ -246,36 +236,51 @@ export function patchURL(icon, tier, locked = false, scale = 3) {
   return cache.get(k);
 }
 
-/** Rank insignia: gold stripes, one per rank above Cadet, and a star for the top rank. null for Cadet. */
+// Rank insignia are 12×15: one to three gold chevrons, then a silver star, and a gold star for the top rank.
+const RANK_STAR = [
+  '.....s....',
+  '....shs...',
+  '....sss...',
+  '.sssssssss',
+  '..sssssss.',
+  '...sssss..',
+  '..sssssss.',
+  '..sss.sss.',
+  '.ss.....ss',
+];
+const CHEVRON = [[5, 0], [6, 0], [4, 1], [7, 1], [3, 2], [8, 2], [2, 3], [9, 3]]; // top edge of one chevron, two pixels thick
+const MAX_CHEVRONS = 3;
+
+/** Insignia for rank `index` (null for Cadet); `top` is the highest rank's index. */
 export function rankURL(index, top, scale = 3) {
   if (!index) return null;
   const k = `rank${index}${top}${scale}`;
   if (!cache.has(k)) {
-    const b = new Buf(12, 12);
-    const o = '#3a2a10', g = '#ffd84a', h = '#fff4b0';
-    if (index >= top) {
-      b.map([
-        '.....oo.....',
-        '....ohho....',
-        '....ohgo....',
-        'oooooggooooo',
-        'ohhhhgggggo.',
-        '.oggggggggo.',
-        '..ogggggo...',
-        '..oggggggo..',
-        '.ogggoogggo.',
-        '.oggo..oggo.',
-        'oggo....oggo',
-        'ooo......ooo',
-      ], { o, g, h });
+    const W = 12, H = 15;
+    const g = Array.from({ length: H }, () => Array(W).fill('.'));
+    let colors;
+    if (index > MAX_CHEVRONS) {
+      RANK_STAR.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') g[y + 3][x] = ch; }));
+      colors = index >= top ? { s: '#ffd84a', h: '#fff4b0' } : { s: '#d8e0f0', h: '#ffffff' };
     } else {
+      const y0 = H - 1 - (4 * (index - 1) + 5); // stacked from the bottom, a two-pixel gap between chevrons
       for (let i = 0; i < index; i++) {
-        const y = 9 - i * 3;
-        b.rect(1, y - 1, 10, 4, o);
-        b.rect(2, y, 8, 1, h);
-        b.rect(2, y + 1, 8, 1, g);
+        for (const [x, dy] of CHEVRON) {
+          g[y0 + 4 * i + dy][x] = 'h';
+          g[y0 + 4 * i + dy + 1][x] = 'g';
+        }
+      }
+      colors = { h: '#fff4b0', g: '#ffd84a' };
+    }
+    // A dark outline keeps them readable on light and dark backgrounds.
+    const filled = (x, y) => g[y]?.[x] !== undefined && g[y][x] !== '.' && g[y][x] !== 'o';
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (g[y][x] === '.' && (filled(x + 1, y) || filled(x - 1, y) || filled(x, y + 1) || filled(x, y - 1))) g[y][x] = 'o';
       }
     }
+    const b = new Buf(W, H);
+    b.map(g.map((row) => row.join('')), { ...colors, o: '#3a2a10' });
     cache.set(k, scaledURL(b, scale));
   }
   return cache.get(k);

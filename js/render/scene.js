@@ -1021,8 +1021,6 @@ export class Scene {
     const logo = fancyText('CALCUNAUT', { scale, grad: ['#ffffff', '#fff6b0', '#ffd040', '#ff9020', '#e8454a'], extrude: '#5a1a3a', depth: 3, outline: '#14081e' });
     const bob = Math.round(Math.sin(t / 700) * 2);
     c.drawImage(logo, Math.round(this.W / 2 - logo.width / 2), 14 + bob);
-    const sub = 'MENTAL MATH MISSION';
-    drawText(c, sub, this.W / 2, 14 + logo.height + 8 + bob, { color: '#ffffff', outline: '#14081e', align: 'center' });
   }
 
   /** Home screen: the rocket's name with tap arrows, a hint if it is locked, and one dot per design. */

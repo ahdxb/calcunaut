@@ -107,10 +107,7 @@ function renderPlayers() {
       b.appendChild(r);
     }
     const editable = p.id !== 'guest' && p.id === selectedPlayer;
-    if (editable) {
-      b.appendChild(Object.assign(new Image(), { className: 'edit', src: iconURL('pencil', 2), alt: '' }));
-      b.setAttribute('aria-label', `${p.name}: change helmet or name`);
-    }
+    if (editable) b.setAttribute('aria-label', `${p.name}: change helmet or name`);
     // First tap picks the player; tapping the picked player again opens their editor.
     b.onclick = () => {
       if (editable) { openPlayerEditor(p.id); return; }

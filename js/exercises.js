@@ -82,7 +82,7 @@ export const LEVELS = [
   { id: 'laika', name: 'Laika', diff: 'Easy', types: ['add10', 'add20'], icon: 'dog', slack: 2.0, thrust: 1.25, music: 'calm' },
   { id: 'gagarin', name: 'Yuri Gagarin', diff: 'Medium', types: ['add100', 'sub20'], icon: 'helmet', slack: 1.7 },
   { id: 'armstrong', name: 'Neil Armstrong', diff: 'Hard', types: ['mul10', 'sub100'], icon: 'moon', slack: 1.5 },
-  { id: 'musk', name: 'Elon Musk', diff: 'Very hard', types: ['add1000', 'mul20'], icon: 'mars', slack: 1.3 },
+  { id: 'musk', name: 'James Kirk', diff: 'Very hard', types: ['add1000', 'mul20'], icon: 'mars', slack: 1.3 }, // id kept from its old name: saved scores and the world board use it
   { id: 'quill', name: 'Peter Quill', diff: 'Nightmare', types: ['div100', 'gcd', 'lcm'], icon: 'tape', slack: 1.15 },
 ];
 
