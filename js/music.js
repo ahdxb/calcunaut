@@ -13,6 +13,9 @@ const bars = (...b) => b.join('  ');
 /** One bar of 16ths running up and down a five-note chord shape. */
 const arp = (n) => [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1].map((i) => n[i]).join(' ');
 
+/** One bar of 8th notes going up and back down a four-note chord shape. */
+const arp8 = (n) => [0, 1, 2, 3, 2, 1, 0, 1].map((i) => `${n[i]} .`).join(' ');
+
 /** One bar of bouncing 8th-note octaves on a root, e.g. bounce('E', 2). */
 const bounce = (root, oct) => Array.from({ length: 8 }, (_, i) => `${root}${oct + (i % 2)} .`).join(' ');
 
@@ -148,6 +151,82 @@ export const TRACKS = {
         ),
       },
       { drums: true, vol: 0.13, seq: 'k . . . . . h . . . k . . . h .' },
+    ],
+  },
+
+  // Easy mission (Laika) versions: same moments, less pressure.
+
+  // Launch pad, calm: hopeful and unhurried; the countdown ticks bring the tension. C Am F G.
+  'countdown-calm': {
+    bpm: 88,
+    parts: [
+      {
+        wave: 'pulse25', vol: 0.05, vibrato: 0.006, decay: 0.2, sustain: 0.55,
+        seq: bars(
+          'E5 - - - - - G5 - - - - - E5 - - -',
+          'C5 - - - - - - - . . . . . . . .',
+          'A4 - - - - - C5 - - - - - F5 - - -',
+          'D5 - - - - - - - . . . . . . . .',
+        ),
+      },
+      {
+        wave: 'pulse12', vol: 0.025, gate: 0.6,
+        seq: bars(
+          arp8(['C4', 'E4', 'G4', 'C5']),
+          arp8(['A3', 'C4', 'E4', 'A4']),
+          arp8(['F3', 'A3', 'C4', 'F4']),
+          arp8(['G3', 'B3', 'D4', 'G4']),
+        ),
+      },
+      {
+        wave: 'triangle', vol: 0.16, gate: 0.9, sustain: 0.8,
+        seq: bars(
+          'C3 - - - - - - - G2 - - - - - - -',
+          'A2 - - - - - - - E2 - - - - - - -',
+          'F2 - - - - - - - C3 - - - - - - -',
+          'G2 - - - - - - - D3 - - - - - - -',
+        ),
+      },
+      { drums: true, vol: 0.1, seq: 'k . . . . . . . . . . . h . . .' },
+    ],
+  },
+
+  // Flight, calm: cheerful and bouncy rather than driving. G Em C D.
+  'flight-calm': {
+    bpm: 112,
+    parts: [
+      {
+        wave: 'pulse25', vol: 0.06, vibrato: 0.007, decay: 0.15, sustain: 0.6,
+        seq: bars(
+          'B4 - - - D5 - G5 - - - - - D5 - - -',
+          'E5 - - - - - D5 - B4 - - - - - - -',
+          'C5 - - - E5 - G5 - - - - - E5 - C5 -',
+          'D5 - - - - - - - A4 - - - - - - -',
+          'B4 - - - D5 - G5 - - - - - B5 - - -',
+          'G5 - - - F#5 - E5 - - - - - B4 - - -',
+          'C5 - - - E5 - G5 - - - - - A5 - G5 -',
+          'F#5 - - - - - - - A5 - - - - - - -',
+        ),
+      },
+      {
+        wave: 'pulse12', vol: 0.024, gate: 0.5,
+        seq: bars(
+          arp8(['G4', 'B4', 'D5', 'G5']),
+          arp8(['E4', 'G4', 'B4', 'E5']),
+          arp8(['C4', 'E4', 'G4', 'C5']),
+          arp8(['D4', 'F#4', 'A4', 'D5']),
+        ),
+      },
+      {
+        wave: 'triangle', vol: 0.18, gate: 0.7,
+        seq: bars(
+          'G2 . . . G3 . . . G2 . . . D3 . . .',
+          'E2 . . . E3 . . . E2 . . . B2 . . .',
+          'C3 . . . C3 . . . G2 . . . C3 . . .',
+          'D3 . . . D3 . . . A2 . . . D3 . . .',
+        ),
+      },
+      { drums: true, vol: 0.13, seq: 'k . . . h . . . s . . . h . . .' },
     ],
   },
 };

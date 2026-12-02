@@ -1,6 +1,7 @@
 // Game rules and state. The scene draws it, the panel shows questions; this file decides what happens.
-import { QuestionPicker, countdownSeconds } from './exercises.js';
+import { QuestionPicker, countdownSeconds, LEVELS, levelIndex } from './exercises.js';
 import { sfx, engine, playMusic } from './audio.js';
+import { TRACKS } from './music.js';
 
 // Soundtrack for each phase; phases not listed keep whatever is playing.
 const PHASE_MUSIC = { pad: 'countdown', liftoff: null, flight: 'flight', space: 'space', abort: null, crash: null, destroyed: null };
@@ -63,6 +64,7 @@ export class Game {
     this.onEnd = onEnd;
     this.onMilestone = onMilestone || (() => {});
     this.picker = new QuestionPicker(levelId);
+    this.musicStyle = LEVELS[levelIndex(levelId)].music;
     this.time = 0;
     this.phase = 'pad';
     this.phaseT = 0;
@@ -102,8 +104,15 @@ export class Game {
   }
 
   start() {
-    playMusic(PHASE_MUSIC.pad);
+    playMusic(this.musicFor('pad'));
     this.newQuestion();
+  }
+
+  /** The phase's track, or this mission's own version of it (e.g. 'flight-calm'). */
+  musicFor(phase) {
+    const name = PHASE_MUSIC[phase];
+    const styled = `${name}-${this.musicStyle}`;
+    return name && this.musicStyle && TRACKS[styled] ? styled : name;
   }
 
   after(secs, fn) {
@@ -113,7 +122,7 @@ export class Game {
   setPhase(p) {
     this.phase = p;
     this.phaseT = 0;
-    if (p in PHASE_MUSIC) playMusic(PHASE_MUSIC[p]);
+    if (p in PHASE_MUSIC) playMusic(this.musicFor(p));
   }
 
   newQuestion() {
