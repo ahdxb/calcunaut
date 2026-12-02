@@ -241,6 +241,7 @@ export class PadLevels {
     this.spriteU32(d, snowy ? V.snowCap(building, P.snow[0], P.snow[1]) : building, 6, gy - 25);
     if (snowy) this.spriteU32(d, V.snowmanSprite(P.snow), pcx + 58, gy - 14);
     rect(28, gy + 5, 6, 4, C[1]);
+    this.spriteU32(d, S.bunkerSprite(P, snowy), W - S.BUNKER.w - 4, gy + 3 - S.BUNKER.h); // the hangar
     // Launch pad: deck, hazard stripes, speckled concrete
     const pw = 66, px = pcx - 33;
     area(px, pt, px + pw, pt + 12, (wx, wy, X, Y) => {

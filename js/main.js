@@ -1,6 +1,7 @@
 // App controller: screens, input, the animation loop and saving results.
 import { PALETTES, timeOfDay } from './render/palettes.js';
 import { Scene } from './render/scene.js';
+import { BUNKER } from './render/sprites.js';
 import { LEVELS, TYPES, levelIndex, countdownSeconds } from './exercises.js';
 import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
@@ -73,6 +74,7 @@ function fitStage() {
     scene.cv.height = scene.H = h;
     scene.setPalette(PALETTES[paletteKey]);
   }
+  placeTrivia();
 }
 
 let resizeTimer = null;
@@ -88,6 +90,24 @@ function show(v) {
   for (const id of ['view-home', 'view-game', 'view-progress', 'view-board', 'view-hangar']) $(id).hidden = id !== 'view-' + v;
   $('trivia').hidden = v !== 'home';
   if (v !== 'hangar' && stopHangarShow) { stopHangarShow(); stopHangarShow = null; }
+  placeTrivia();
+}
+
+/**
+ * The space fact sits at the bottom of the scene. Where that would cover the ground (and the hangar on it),
+ * as on a phone, a smaller box goes up under the logo instead.
+ */
+function placeTrivia() {
+  const el = $('trivia');
+  el.classList.remove('sky');
+  el.style.top = '';
+  if (el.hidden || !scene.bunker) return;
+  const r = canvas.getBoundingClientRect();
+  if (!r.height) return;
+  const k = r.height / scene.H; // CSS px per scene pixel
+  if ((el.getBoundingClientRect().top - r.top) / k >= scene.bunker.y + BUNKER.h) return;
+  el.classList.add('sky');
+  el.style.top = Math.round(scene.logoBottom() * k + 6) + 'px';
 }
 
 function renderPlayers() {
@@ -154,6 +174,7 @@ function renderMissions() {
 
 function nextTrivia() {
   $('trivia-text').textContent = randomTrivia($('trivia-text').textContent);
+  placeTrivia();
 }
 
 function renderSoundBtn() {
@@ -188,6 +209,7 @@ function setSwitch(b, glyph, name, on) {
 
 function goHome() {
   game = null;
+  scene.hangarTarget = 0; // back from the hangar: its doors slide shut
   engine(0);
   $('overlay-over').hidden = true;
   $('overlay-pause').hidden = true;
@@ -277,6 +299,14 @@ function canvasPoint(e) {
   return [((e.clientX - r.left) * scene.W) / r.width, ((e.clientY - r.top) * scene.H) / r.height];
 }
 
+// Tap the hangar on the home screen to open it: its doors slide apart, then the panel turns into the hangar.
+canvas.addEventListener('pointerdown', (e) => {
+  if (view !== 'home' || !scene.padBack || scene.hangarTarget || !scene.hangarHit(...canvasPoint(e))) return;
+  scene.hangarTarget = 1;
+  sfx.key();
+  setTimeout(() => { if (view === 'home') openHangar(); }, 450);
+});
+
 // Tap the rocket on the home screen to cycle through the designs (locked ones show as a silhouette).
 canvas.addEventListener('pointerdown', (e) => {
   if (view !== 'home' || !scene.padBack || !scene.rocketHit(...canvasPoint(e))) return;
@@ -293,7 +323,8 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 canvas.addEventListener('pointermove', (e) => {
-  canvas.classList.toggle('tappable', view === 'home' && !!scene.padBack && scene.rocketHit(...canvasPoint(e)));
+  const p = canvasPoint(e);
+  canvas.classList.toggle('tappable', view === 'home' && !!scene.padBack && (scene.rocketHit(...p) || scene.hangarHit(...p)));
 });
 
 /**
@@ -417,8 +448,9 @@ function showToast() {
   el.querySelector('.n').textContent = name.toUpperCase();
   el.querySelector('.x').textContent = toastLine(u);
   el.classList.toggle('tall', u.kind === 'rocket');
-  // On the home screen the space fact sits at the bottom of the scene, so the toast goes just above it.
-  el.style.bottom = $('trivia').hidden ? '' : $('trivia').offsetHeight + 24 + 'px';
+  // On the home screen the space fact may sit at the bottom of the scene, so the toast goes just above it.
+  const fact = $('trivia');
+  el.style.bottom = fact.hidden || fact.classList.contains('sky') ? '' : fact.offsetHeight + 24 + 'px';
   el.classList.remove('out');
   el.hidden = false;
   sfx.unlock();
@@ -855,9 +887,41 @@ document.addEventListener('visibilitychange', () => {
 // ------------------------------------------------------------------ hangar
 
 function openHangar() {
-  sfx.key();
   show('hangar');
+  markHangarSeen();
   renderHangar();
+}
+
+// The hangar is pointed out ("HANGAR" and an arrow) while it holds something this player has earned but not yet looked at.
+let hangarNew = false;
+let guestHangarSeen = null;
+
+/** Everything earned so far that the hangar shows: rockets, paints, trails, patches and the rank. */
+function hangarKeys() {
+  const c = career();
+  return [
+    ...ROCKETS.filter((r) => r.unlock != null && isUnlocked(r)).map((r) => 'rocket:' + r.id),
+    ...PAINTS.filter((pt) => pt.rank != null && hangar.paintUnlocked(c, pt)).map((pt) => 'paint:' + pt.id),
+    ...TRAILS.filter((t) => t.streak != null && hangar.trailUnlocked(c, t)).map((t) => 'trail:' + t.id),
+    ...LEVELS.flatMap((lv) => Array.from({ length: hangar.patchTier(c, lv.id) + 1 }, (_, i) => `patch:${lv.id}:${i}`)),
+    'rank:' + hangar.rankIndex(c),
+  ];
+}
+
+function markHangarSeen() {
+  hangarNew = false;
+  const keys = hangarKeys(), p = store.getPlayer(selectedPlayer);
+  if (p) store.updatePlayer(p.id, { hangarSeen: keys });
+  else guestHangarSeen = keys;
+}
+
+/** Has this player earned something since they last opened the hangar? (Players who never have start with all seen.) */
+function hangarHasNew() {
+  const p = store.getPlayer(selectedPlayer);
+  const seen = p ? p.hangarSeen : guestHangarSeen;
+  if (!seen) { markHangarSeen(); return false; }
+  const had = new Set(seen);
+  return hangarKeys().some((k) => !had.has(k));
 }
 
 const thumbs = new Map();
@@ -950,7 +1014,6 @@ function renderHangar() {
   stopHangarShow = showcase($('h-canvas'), lk);
 }
 
-$('btn-hangar').onclick = openHangar;
 $('btn-hangar-back').onclick = () => { sfx.key(); goHome(); };
 
 // ------------------------------------------------------------------ progress
@@ -1298,7 +1361,7 @@ function frame(t) {
       scene.render(t, game.view());
       updateStatus();
     } else {
-      scene.render(t, { phase: 'home', boosters: [false, false, false, false, false], rocket: view === 'home' ? homeInfo : null });
+      scene.render(t, { phase: 'home', boosters: [false, false, false, false, false], rocket: view === 'home' ? homeInfo : null, hangarNew: view === 'home' && hangarNew });
     }
   }
   requestAnimationFrame(frame);
@@ -1329,6 +1392,7 @@ renderSoundBtn();
 renderMusicBtn();
 renderSkyBtn();
 goHome();
+document.fonts?.ready.then(placeTrivia); // the fact's height depends on its font
 requestAnimationFrame(frame);
 board.sync();
 feedback.sync();

@@ -130,6 +130,8 @@ export class Scene {
     this.helmet = null;
     this.closeups = new Map();
     this.pcam = null; // the pad camera while it is zoomed in (particles are drawn through it)
+    this.hangarOpen = 0; // how far the hangar's doors are open (0..1) on the home screen
+    this.hangarTarget = 0;
   }
 
   resize(w, h) {
@@ -323,6 +325,9 @@ export class Scene {
     b.blit(snowy ? V.snowCap(building, P.snow[0], P.snow[1]) : building, 6, gy - 25);
     if (snowy) b.blit(V.snowmanSprite(P.snow), this.padCx + 58, gy - 14);
     b.rect(28, gy + 5, 6, 4, C[1]);
+    // The hangar, at the right edge (tap it on the home screen)
+    this.bunker = { x: W - S.BUNKER.w - 4, y: gy + 3 - S.BUNKER.h, frames: new Map() };
+    b.blit(S.bunkerSprite(P, snowy), this.bunker.x, this.bunker.y);
     // Launch pad
     const pw = 66, px = this.padCx - 33, pt = this.padTop;
     for (let y = 0; y < 12; y++)
@@ -574,6 +579,38 @@ export class Scene {
     this.tower = rk.tower && cropBuf(rk.tower);
     this.coreBare = rk.bare && rk.bare.canvas;
     this.rotCache.clear();
+  }
+
+  /** Is the logical point (x, y) on the hangar? */
+  hangarHit(x, y) {
+    const k = this.bunker;
+    return !!k && x >= k.x - 2 && x < k.x + S.BUNKER.w + 2 && y >= k.y - 6 && y < k.y + S.BUNKER.h + 4;
+  }
+
+  /** The hangar with its doors part open (drawn over the wide shot, whose doors are shut). */
+  drawHangar() {
+    const k = this.bunker;
+    const gap = Math.round(15 * ease(this.hangarOpen));
+    if (!gap) return;
+    if (!k.frames.has(gap)) k.frames.set(gap, S.bunkerSprite(this.P, this.season.snow, gap).canvas);
+    this.ctx.drawImage(k.frames.get(gap), k.x, k.y);
+  }
+
+  /** "HANGAR" with a yellow arrow bobbing down at the bunker: something new is waiting in there. */
+  drawHangarLabel(t) {
+    const c = this.ctx, k = this.bunker;
+    const x = k.x + S.BUNKER.w / 2, pulse = ((t / 400) | 0) % 2;
+    drawText(c, 'HANGAR', x, k.y - 16, { color: '#ffffff', outline: '#14081e', align: 'center' });
+    const ay = k.y - 7 + pulse, ax = Math.round(x) - 3;
+    c.fillStyle = '#14081e';
+    c.fillRect(ax - 1, ay - 1, 7, 2);
+    c.fillRect(ax, ay + 1, 5, 1);
+    c.fillRect(ax + 1, ay + 2, 3, 1);
+    c.fillRect(ax + 2, ay + 3, 1, 1);
+    c.fillStyle = '#ffd84a';
+    c.fillRect(ax, ay, 5, 1);
+    c.fillRect(ax + 1, ay + 1, 3, 1);
+    c.fillRect(ax + 2, ay + 2, 1, 1);
   }
 
   /** Is the logical point (x, y) on the rocket standing on the launch pad? */
@@ -1076,10 +1113,20 @@ export class Scene {
     drawText(c, 'SHIELD', bx, by - 12, { color: low ? '#ff8a8a' : SPACE.field[0], shadow: '#000000' });
   }
 
-  drawLogo(t) {
-    const c = this.ctx;
+  logoScale() {
     let scale = 4;
     while (scale > 2 && textWidth('CALCUNAUT', scale) > this.W - 20) scale--;
+    return scale;
+  }
+
+  /** The lowest row the home-screen logo reaches as it bobs. */
+  logoBottom() {
+    return 16 + 7 * this.logoScale() + 7;
+  }
+
+  drawLogo(t) {
+    const c = this.ctx;
+    const scale = this.logoScale();
     const logo = fancyText('CALCUNAUT', { scale, grad: ['#ffffff', '#fff6b0', '#ffd040', '#ff9020', '#e8454a'], extrude: '#5a1a3a', depth: 3, outline: '#14081e' });
     const bob = Math.round(Math.sin(t / 700) * 2);
     c.drawImage(logo, Math.round(this.W / 2 - logo.width / 2), 14 + bob);
@@ -1175,6 +1222,7 @@ export class Scene {
     if (v.phase === 'home') {
       this.drawLogo(t);
       if (v.rocket) this.drawRocketLabel(t, v.rocket);
+      if (v.hangarNew) this.drawHangarLabel(t);
     } else if (v.phase === 'pad') {
       this.drawLamps(v.boosters, t);
       this.drawCountdown(t, v.countdown, v.countdownMax);
@@ -1321,6 +1369,11 @@ export class Scene {
     this.drawVisitors(t, 'back');
     if (z === 1) c.drawImage(this.padFront, 0, 0);
     else this.drawPadLevels(cam);
+    if (v.phase === 'home') { // the hangar doors slide open when it is tapped, and shut again on the way back
+      const d = this.hangarTarget - this.hangarOpen;
+      this.hangarOpen += Math.sign(d) * Math.min(Math.abs(d), this.dt / 0.45);
+      if (z === 1) this.drawHangar();
+    } else this.hangarOpen = this.hangarTarget = 0;
     this.drawTowerLights(t, 0, cam);
     if (onPad && ((t / 400) | 0) % 2) { // warning lights on the pad
       c.fillStyle = '#ffb020';

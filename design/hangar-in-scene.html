@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · a hangar in the scene instead of the HANGAR button</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --pixel: 'Press Start 2P', ui-monospace, monospace; --read: 'VT323', ui-monospace, monospace; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 60px; color: #eee; font-family: system-ui, sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 10px; color: #ffb454; }
+  .intro { color: #bbb; font-size: 15px; margin: 0 0 18px; max-width: 920px; line-height: 1.5; }
+  .intro b { color: #eee; }
+  h2.part { font-family: var(--pixel); font-size: 13px; color: #ffb454; margin: 44px 0 8px; }
+  .sub { color: #aaa; font-size: 14px; margin: 0 0 16px; max-width: 920px; line-height: 1.5; }
+  .sub b { color: #ddd; }
+  .note { font-size: 13px; color: #9c9; margin: 8px 0 0; max-width: 920px; line-height: 1.45; }
+  .note.warn { color: #e9b36a; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; padding: 10px 14px; background: #1b1b1b; border: 1px solid #333; position: sticky; top: 0; z-index: 20; }
+  .controls .grp { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #aaa; }
+  .controls button { font: 13px system-ui, sans-serif; background: #2a2a2a; color: #ddd; border: 1px solid #444; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+  .controls button.on { background: #ffb454; color: #1e1838; border-color: #ffb454; }
+
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font: 12px ui-monospace, monospace; color: #999; margin-top: 8px; }
+  .stage { position: relative; overflow: hidden; background: #000; box-shadow: 0 0 0 2px #333, 0 0 0 8px #000, 0 0 0 10px #333; }
+  .stage .inner { position: relative; transform-origin: 0 0; }
+  .stage canvas { display: block; image-rendering: pixelated; }
+  .stage canvas.hot { cursor: pointer; }
+
+  /* the space fact box, as in css/style.css */
+  .trivia { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 10px 14px 8px; background: rgba(10, 8, 30, .84); color: #fff;
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,.35), 0 0 0 3px rgba(0,0,0,.5); font-family: var(--read); pointer-events: none; }
+  .trivia .lbl { font-family: var(--pixel); font-size: 9px; color: #ffd84a; }
+  .trivia p { font-size: 22px; line-height: 1.05; margin: 6px 0 0; }
+  .trivia .nx { font-family: var(--pixel); font-size: 8px; margin-top: 6px; }
+  .trivia.sky { top: 62px; bottom: auto; padding: 7px 10px 6px; }
+  .trivia.sky p { font-size: 19px; margin-top: 4px; }
+  .trivia.sky .nx { display: none; }
+  .trivia.tab { left: auto; right: 8px; bottom: 8px; padding: 7px 9px; }
+  .trivia.tab p, .trivia.tab .nx { display: none; }
+
+  .hdr { display: inline-flex; align-items: center; gap: 14px; padding: 12px 16px; background: #0c0c28; box-shadow: 0 0 0 2px #333; font-family: var(--pixel); }
+  .hdr h3 { margin: 0; font-size: 12px; font-weight: 400; color: #ffd84a; }
+  .hdr .b { font-size: 8px; padding: 7px 9px; background: #3a5ae8; color: #fff; box-shadow: inset -3px -3px 0 #1a2a98, inset 3px 3px 0 #7090ff, 0 0 0 2px #2a2a5a; }
+  .hdr .b.gone { opacity: .25; text-decoration: line-through; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>A HANGAR IN THE SCENE</h1>
+<p class="intro">Idea: take the <b>HANGAR</b> button out of the home panel and put a hangar building on the launch site. Tapping it opens the same hangar view as the button does today. Below are three places and shapes for it, drawn on real captures of the home scene (snowy, as it is in December). <b>Click a hangar</b> to see its doors open, which is the animation a tap would play before the panel switches to the hangar view. The page reads its backdrops from <code>design/hangar-scene/</code>, so it also opens as a local file. Like the other design pages, it is a snapshot and does not follow later changes to the game.</p>
+
+<div class="hdr"><h3>WHO'S FLYING?</h3><span class="b gone">HANGAR</span><span class="b">FEEDBACK</span></div>
+<p class="note">The home header loses its HANGAR button, so FEEDBACK is the only button left in that row.</p>
+
+<div class="controls">
+  <div class="grp">Sky <span id="c-pal"></span></div>
+  <div class="grp">Label <span id="c-label"></span></div>
+  <div class="grp">Something new to collect <span id="c-new"></span></div>
+  <div class="grp">Space fact on phones <span id="c-fact"></span></div>
+  <div class="grp">Phone size <span id="c-zoom"></span></div>
+</div>
+
+<h2 class="part">A · THE HANGAR TAKES MISSION CONTROL'S PLACE</h2>
+<p class="sub">A rounded hangar with a roller door, where mission control stands now (left of the pad, at the end of the road). <b>Nothing else in the scene moves.</b> It's a bit wider than mission control (60 px instead of 48), and the word HANGAR is painted on the door. When tapped, the door rolls up and shows the rocket's tail fins inside, under a lamp.</p>
+<div class="row" id="row-a"></div>
+<p class="note">Mission control goes away entirely. Nothing in the game uses it except as scenery.</p>
+
+<h2 class="part">B · A TALL HANGAR NEXT TO THE TOWER</h2>
+<p class="sub">An assembly hall to the right of the launch tower, joined to the pad by a short strip of concrete. Mission control stays where it is. <b>It's tall enough to hold a whole rocket</b>, so a tap slides the two doors apart to show one standing inside. The snowman moves out of its way.</p>
+<div class="row" id="row-b"></div>
+
+<h2 class="part">C · A BUNKER IN THE HILLSIDE</h2>
+<p class="sub">A snow-covered mound at the right edge with blast doors and a yellow HANGAR plate above them. It reads as somewhere secret where rockets are kept. When tapped, the doors part and warm light spills onto the snow in front.</p>
+<div class="row" id="row-c"></div>
+
+<h2 class="part">ON PHONES THE SPACE FACT COVERS THE GROUND</h2>
+<p class="sub">On a phone the scene is only about 325 px tall, and the space-fact box covers its whole lower half, hangar included. Use the <b>Space fact on phones</b> switch above to compare: <b>as now</b> hides the hangar; <b>in the sky</b> moves a smaller box up under the logo; <b>tucked</b> shrinks it to a SPACE FACT tab in the corner that opens when you tap it. On a tablet the box sits below the ground line, so the hangar stays clear.</p>
+<p class="note warn">Whichever hangar is chosen, phones need one of these two changes; otherwise the hangar can't be seen there.</p>
+</div>
+
+<script>
+// ---------------------------------------------------------------- tiny pixel buffer
+class Buf {
+  constructor(w, h) { this.w = w; this.h = h; this.a = new Array(w * h).fill(null); }
+  set(x, y, c) { x |= 0; y |= 0; if (c && x >= 0 && y >= 0 && x < this.w && y < this.h) this.a[y * this.w + x] = c; }
+  get(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.a[y * this.w + x]; }
+  has(x, y) { return !!this.get(x, y); }
+  rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c); }
+  draw(ctx, ox, oy) {
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      const c = this.a[y * this.w + x];
+      if (c) { ctx.fillStyle = c; ctx.fillRect(ox + x, oy + y, 1, 1); }
+    }
+  }
+}
+/** Snow on every top edge, like visitors.js snowCap. */
+function snowCap(b, c1, c2) {
+  const tops = [];
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.has(x, y) && !b.has(x, y - 1)) tops.push([x, y]);
+  for (const [x, y] of tops) { b.set(x, y, c1); if ((x + y) % 3 === 0 && b.has(x, y + 1)) b.set(x, y + 1, c2); }
+  return b;
+}
+
+// ---------------------------------------------------------------- the game's 5x7 font (from js/render/font.js)
+const G = {
+  A: ' ### |#   #|#   #|#####|#   #|#   #|#   #',
+  E: '#####|#    |#    |#### |#    |#    |#####',
+  G: ' ### |#   #|#    |# ###|#   #|#   #| ####',
+  H: '#   #|#   #|#   #|#####|#   #|#   #|#   #',
+  N: '#   #|##  #|# # #|#  ##|#   #|#   #|#   #',
+  R: '#### |#   #|#   #|#### |# #  |#  # |#   #',
+  W: '#   #|#   #|#   #|# # #|# # #|## ##|#   #',
+  '!': '  #  |  #  |  #  |  #  |  #  |     |  #  ',
+  'v': '     |     |#####| ### |  #  |     |     ',
+  ' ': '     |     |     |     |     |     |     ',
+};
+const textW = (s) => s.length * 6 - 1;
+function glyphs(b, s, x, y, c) {
+  [...s].forEach((ch, i) => G[ch].split('|').forEach((row, r) => [...row].forEach((p, k) => { if (p === '#') b.set(x + i * 6 + k, y + r, c); })));
+}
+/** Text with a 1 px outline drawn straight on a canvas, like drawText with outline in font.js. */
+function outlined(ctx, s, cx, y, color, outline) {
+  const b = new Buf(textW(s) + 2, 9);
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) glyphs(b, s, 1 + dx, 1 + dy, outline);
+  glyphs(b, s, 1, 1, color);
+  b.draw(ctx, Math.round(cx - b.w / 2), y - 1);
+}
+
+// ---------------------------------------------------------------- palettes (from js/render/palettes.js)
+const PAL = {
+  night: { building: ['#4a5070', '#3a3f5c', '#2a2e46'], concrete: ['#5a6080', '#454a68', '#33374f', '#1e2034'], lit: '#ffd86a', dark: '#1a1c30', tower: ['#8a5a6a', '#6a4252', '#4a2e3e'], snow: ['#a4aed8', '#848ec0', '#666fa2', '#4c5484'], night: true },
+  dusk:  { building: ['#d0a8b0', '#a07c90', '#6e5470'], concrete: ['#c8a0a8', '#9a7888', '#6e5468', '#46344a'], lit: '#ffd27a', dark: '#3a2a50', tower: ['#f08a5a', '#b85a48', '#7a3a40'], snow: ['#ffe4e8', '#f0c8d4', '#d0a4bc', '#a87c9c'], night: true },
+  day:   { building: ['#f4f0e8', '#d8d2c8', '#aaa49a'], concrete: ['#e6e2da', '#c8c2b8', '#9a948a', '#5e5a56'], lit: '#fff4c8', dark: '#5e5a56', tower: ['#ff9e6a', '#e8673e', '#b04428'], snow: ['#ffffff', '#eef4fc', '#d8e4f4', '#c0d0e8'], night: false },
+};
+const HAZARD = '#f2c230';
+const ROCKET = ['#ecebf2', '#bdb9cc', '#e8454a', '#8f8aa4']; // body, shade, red, dark shade
+
+// ---------------------------------------------------------------- the three hangars
+// Each returns { buf, x, y } in scene pixels; open = 0..1 (how far the doors have opened).
+
+/** A: rounded hangar with a roller door, where mission control is now. */
+function hangarA(P, S, open) {
+  const B = P.building, C = P.concrete, W = 60, H = 32;
+  const b = new Buf(W, H);
+  const top = (x) => Math.round((H - 7) - 23 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - W / 2) / (W / 2)) ** 2)));
+  for (let x = 0; x < W; x++) {
+    const t = top(x);
+    for (let y = t; y < H; y++) b.set(x, y, x < 3 ? B[0] : x > W - 4 ? B[2] : B[1]);
+    b.set(x, t, B[2]);
+    if (x > 2 && x < W - 3) b.set(x, top(x) + 2, B[0]); // rib along the arch
+  }
+  b.rect(0, H - 1, W, 1, C[3]);
+  // door frame and roller door
+  const dw = 40, dh = 17, dx = (W - dw) / 2, dy = H - dh;
+  b.rect(dx - 1, dy - 1, dw + 2, dh + 1, B[2]);
+  const rolled = Math.round(dh * 0.8 * open);
+  for (let r = 0; r < dh; r++) {
+    const y = dy + r;
+    if (r < dh - rolled) {
+      const c = (r + rolled) % 3 === 0 ? C[0] : (r + rolled) % 3 === 2 ? C[2] : C[1];
+      b.rect(dx, y, dw, 1, c);
+    } else b.rect(dx, y, dw, 1, P.night ? '#2a2a3a' : C[3]);
+  }
+  // inside: lamp glow on the floor, and the rocket's tail with its fins
+  if (rolled > 0) {
+    const fy = H - 1;
+    for (let i = 0; i < dw; i++) if (Math.abs(i - dw / 2) < 9 + (rolled > 8 ? 4 : 0)) b.set(dx + i, fy - 1, P.lit);
+    const cx = W / 2, vis = rolled;
+    for (let j = 0; j < Math.min(vis, 12); j++) {
+      const y = fy - 2 - j;
+      b.rect(cx - 4, y, 8, 1, j % 5 === 2 ? ROCKET[2] : ROCKET[0]);
+      b.set(cx + 3, y, ROCKET[1]);
+      if (j < 6) { b.set(cx - 5 - (j < 3 ? 1 : 0), y, ROCKET[2]); b.set(cx + 4 + (j < 3 ? 1 : 0), y, ROCKET[2]); }
+    }
+    b.rect(cx - 2, fy - 1, 4, 1, ROCKET[3]);
+  }
+  if (rolled < 6) glyphs(b, 'HANGAR', dx + (dw - textW('HANGAR')) / 2, dy + 4 - rolled, P.night ? HAZARD : P.tower[2]);
+  // lamp over the door
+  b.rect(W / 2 - 2, dy - 4, 4, 2, B[2]);
+  b.rect(W / 2 - 1, dy - 2, 2, 1, P.night || open > 0 ? P.lit : B[0]);
+  if (S.snowy) snowCap(b, P.snow[0], P.snow[1]);
+  return { buf: b, x: 2, y: S.gy + 5 - H };
+}
+
+/** B: a tall assembly hall right of the tower, joined to the pad by concrete. */
+function hangarB(P, S, open) {
+  const B = P.building, C = P.concrete, T = P.tower, W = 50, H = 50;
+  const b = new Buf(W, H);
+  b.rect(0, 4, W, H - 4, B[1]);
+  b.rect(0, 4, 2, H - 4, B[0]);
+  b.rect(W - 3, 4, 3, H - 4, B[2]);
+  b.rect(-1, 3, W + 2, 2, B[2]); // roof slab
+  b.rect(0, H - 1, W, 1, C[3]);
+  // orange corner stripes, the colour of the tower
+  for (const sx of [3, W - 6]) { b.rect(sx, 5, 2, H - 6, T[0]); b.set(sx + 1, 5, T[1]); }
+  // name across the top
+  glyphs(b, 'HANGAR', (W - textW('HANGAR')) >> 1, 8, P.night ? P.lit : T[2]);
+  // tall doors that slide apart
+  const dw = 26, dh = H - 19, dx = (W - dw) >> 1, dy = H - dh;
+  b.rect(dx - 1, dy - 1, dw + 2, dh + 1, B[2]);
+  b.rect(dx, dy, dw, dh, P.night ? '#202034' : C[3]);
+  const gap = Math.round((dw / 2) * open * 0.9);
+  if (gap > 0) { // a rocket standing inside, lit from above
+    const cx = dx + dw / 2;
+    for (let i = 0; i < dw; i++) b.set(dx + i, dy, P.lit);
+    for (let j = 0; j < dh - 2; j++) {
+      const y = dy + 2 + j;
+      const half = j < 6 ? Math.ceil((j + 1) / 2) : 3;
+      b.rect(cx - half, y, half * 2, 1, j < 4 ? ROCKET[2] : j % 9 === 4 ? ROCKET[2] : ROCKET[0]);
+      b.set(cx + half - 1, y, j < 4 ? '#a8283a' : ROCKET[1]);
+      if (j > dh - 8) { b.set(cx - half - 1, y, ROCKET[2]); b.set(cx + half, y, ROCKET[2]); }
+    }
+  }
+  for (const side of [0, 1]) { // the two door leaves
+    const lx = side ? dx + dw / 2 + gap : dx - gap;
+    for (let i = 0; i < dw / 2; i++) {
+      const x = lx + i;
+      if (x < dx || x >= dx + dw) continue;
+      for (let y = dy; y < H - 1; y++) b.set(x, y, i % 4 === 3 ? C[2] : (y - dy) % 6 === 0 ? C[0] : C[1]);
+    }
+  }
+  // roof beacon and a small crane on top
+  b.rect(W - 12, 0, 1, 4, B[2]);
+  b.set(W - 12, 0, P.night ? '#ff4040' : B[2]);
+  if (S.snowy) snowCap(b, P.snow[0], P.snow[1]);
+  return { buf: b, x: S.padCx + 44, y: S.gy + 3 - H, apron: [S.padCx + 33, S.padCx + 44] };
+}
+
+/** C: an earth-covered bunker with blast doors at the right edge. */
+function hangarC(P, S, open) {
+  const C = P.concrete, Hl = S.snowy ? P.snow : P.snow, W = 60, H = 34;
+  const b = new Buf(W, H + 6);
+  // the mound
+  for (let x = 0; x < W; x++) {
+    const t = Math.round(H - 30 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - W / 2) / (W / 2)) ** 2)));
+    for (let y = t; y < H; y++) {
+      const n = ((x * 7 + y * 13) % 11) / 11;
+      b.set(x, y, y - t < 2 ? Hl[0] : x > W * 0.62 + n * 4 ? Hl[2] : n < 0.2 ? Hl[2] : Hl[1]);
+    }
+  }
+  // a shaded rim so the mound still reads against snow in daylight
+  const rim = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (b.has(x, y) && (!b.has(x, y - 1) || !b.has(x - 1, y) || !b.has(x + 1, y))) rim.push([x, y]);
+  for (const [x, y] of rim) b.set(x, y, Hl[3]);
+  // concrete portal with a yellow plate
+  const px = 10, pw = 40, py = 9;
+  b.rect(px, py, pw, H - py, C[1]);
+  b.rect(px, py, pw, 1, C[0]);
+  b.rect(px + pw - 2, py, 2, H - py, C[2]);
+  b.rect(px + 2, py + 2, textW('HANGAR') + 2, 9, HAZARD);
+  glyphs(b, 'HANGAR', px + 3, py + 3, C[3]);
+  // blast doors
+  const dw = 30, dh = 13, dx = px + (pw - dw) / 2, dy = H - dh;
+  b.rect(dx - 1, dy - 1, dw + 2, dh + 1, C[3]);
+  b.rect(dx, dy, dw, dh, P.night ? P.lit : '#fff0c0');
+  const gap = Math.round((dw / 2) * open);
+  if (gap > 0) { // rocket nose peeking at the back, in shadow
+    const cx = dx + dw / 2;
+    for (let j = 0; j < dh; j++) { const half = Math.min(4, 1 + (j >> 1)); b.rect(cx - half, dy + j, half * 2, 1, j < 4 ? '#c03848' : '#c8c4d4'); }
+  }
+  for (const side of [0, 1]) {
+    for (let i = 0; i < dw / 2; i++) {
+      const x = side ? dx + dw / 2 + gap + i : dx - gap + i;
+      if (x < dx || x >= dx + dw) continue;
+      for (let y = dy; y < H; y++) {
+        const stripe = y >= H - 3 ? (Math.floor((x + y) / 2) % 2 ? HAZARD : C[3]) : null;
+        b.set(x, y, stripe || (i === (side ? 0 : dw / 2 - 1) ? C[3] : (y - dy) % 4 === 0 ? C[0] : C[1]));
+      }
+    }
+  }
+  b.rect(px, H - 1, pw, 1, C[3]);
+  // light spilling onto the snow
+  if (gap > 2) for (let j = 0; j < 6; j++) for (let i = -gap - j * 2; i < gap + j * 2; i++) if ((i + j) % (j < 3 ? 1 : 2) === 0) b.set(dx + dw / 2 + i, H + j, j < 2 ? P.lit : Hl[0]);
+  return { buf: b, x: S.W - W - 4, y: S.gy + 3 - H };
+}
+
+const VARIANTS = { a: { draw: hangarA, base: 'nomc' }, b: { draw: hangarB, base: 'mc' }, c: { draw: hangarC, base: 'mc' } };
+
+// ---------------------------------------------------------------- state and controls
+const state = { pal: 'night', label: 'sign', fresh: false, fact: 'sky', zoom: 1 };
+function seg(id, key, opts) {
+  const el = document.getElementById(id);
+  for (const [v, txt] of opts) {
+    const b = document.createElement('button');
+    b.textContent = txt;
+    b.onclick = () => { state[key] = v; el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); refresh(); };
+    if (state[key] === v) b.classList.add('on');
+    el.appendChild(b);
+  }
+}
+seg('c-pal', 'pal', [['night', 'night'], ['dusk', 'dusk'], ['day', 'day']]);
+seg('c-label', 'label', [['sign', 'painted sign only'], ['float', '+ floating label']]);
+seg('c-new', 'fresh', [[false, 'no'], [true, 'yes: ! bubble']]);
+seg('c-fact', 'fact', [['now', 'as now'], ['sky', 'in the sky'], ['tab', 'tucked']]);
+seg('c-zoom', 'zoom', [[1, 'real size'], [2, '2×']]);
+
+const imgs = {};
+function img(name) {
+  if (!imgs[name]) { imgs[name] = new Image(); imgs[name].src = `hangar-scene/${name}.png`; }
+  return imgs[name];
+}
+
+const FACT = 'Voyager 1, launched in 1977, is the farthest human-made object: more than 24 billion km away.';
+const stages = [];
+function makeStage(rowId, key, phone) {
+  const W = phone ? 375 : 256, H = phone ? 325 : 384;
+  const fig = document.createElement('figure');
+  const st = document.createElement('div');
+  st.className = 'stage';
+  const cv = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const tr = document.createElement('div');
+  tr.className = 'trivia';
+  tr.innerHTML = `<div class="lbl">SPACE FACT</div><p>${FACT}</p><div class="nx">NEXT FACT &gt;</div>`;
+  const inner = document.createElement('div');
+  inner.className = 'inner';
+  inner.append(cv, tr);
+  st.append(inner);
+  const cap = document.createElement('figcaption');
+  cap.textContent = phone ? 'Phone (375 × 325 scene)' : 'Tablet / desktop (256 × 384 scene at 2×)';
+  fig.append(st, cap);
+  document.getElementById(rowId).appendChild(fig);
+  const s = { key, phone, W, H, cv, ctx: cv.getContext('2d'), st, tr, inner, open: 0, target: 0, rect: null,
+    gy: Math.round(H * 0.8), padCx: Math.round(W * 0.42), snowy: true };
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) * W) / r.width, ((e.clientY - r.top) * H) / r.height]; };
+  const inside = ([x, y]) => s.rect && x >= s.rect[0] && x < s.rect[0] + s.rect[2] && y >= s.rect[1] && y < s.rect[1] + s.rect[3];
+  cv.addEventListener('pointerdown', (e) => { if (inside(pt(e))) s.target = s.target ? 0 : 1; });
+  cv.addEventListener('pointermove', (e) => cv.classList.toggle('hot', inside(pt(e))));
+  stages.push(s);
+  return s;
+}
+for (const k of ['a', 'b', 'c']) { makeStage('row-' + k, k, false); makeStage('row-' + k, k, true); }
+
+function refresh() {
+  for (const s of stages) {
+    const z = s.phone ? state.zoom : 2;
+    // the phone stage is laid out at its real CSS size (1 scene px = 1 CSS px) and scaled as a whole
+    const css = s.phone ? 1 : 2, k = z / css;
+    s.cv.style.width = s.W * css + 'px';
+    s.cv.style.height = s.H * css + 'px';
+    s.inner.style.width = s.W * css + 'px';
+    s.inner.style.transform = k === 1 ? '' : `scale(${k})`;
+    s.st.style.width = s.W * z + 'px';
+    s.st.style.height = s.H * z + 'px';
+    s.tr.className = 'trivia' + (s.phone && state.fact !== 'now' ? ' ' + state.fact : '');
+  }
+}
+refresh();
+
+function frame(t) {
+  const P = PAL[state.pal], pulse = ((t / 400) | 0) % 2, bob = ((t / 300) | 0) % 2;
+  for (const s of stages) {
+    s.open += Math.sign(s.target - s.open) * Math.min(Math.abs(s.target - s.open), 0.03);
+    const v = VARIANTS[s.key];
+    const base = img(`${s.phone ? 'phone-' : ''}${v.base}-${state.pal}`);
+    const c = s.ctx;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, s.W, s.H);
+    if (base.complete && base.naturalWidth) c.drawImage(base, 0, 0);
+    const h = v.draw(P, s, s.open);
+    if (h.apron) { // concrete strip from the pad to the hangar
+      const C = P.concrete, [x0, x1] = h.apron;
+      for (let x = x0; x < x1 + 4; x++) { c.fillStyle = C[0]; c.fillRect(x, s.gy, 1, 1); c.fillStyle = C[1]; c.fillRect(x, s.gy + 1, 1, 2); c.fillStyle = C[2]; c.fillRect(x, s.gy + 3, 1, 1); }
+    }
+    h.buf.draw(c, h.x, h.y);
+    s.rect = [h.x, h.y, h.buf.w, h.buf.h];
+    const cx = h.x + h.buf.w / 2;
+    let topY = h.y;
+    if (state.label === 'float') {
+      outlined(c, 'HANGAR', cx, h.y - 20, '#ffffff', '#14081e');
+      outlined(c, 'v', cx, h.y - 12 + pulse, '#ffd84a', '#14081e');
+      topY = h.y - 20;
+    }
+    if (state.fresh) { // a "something new" bubble at the hangar's top right
+      const bx = Math.round(h.x + h.buf.w - 10), by = Math.round((state.label === 'float' ? h.y - 6 : h.y - 6) - bob);
+      c.fillStyle = '#14081e'; c.fillRect(bx - 1, by - 1, 9, 11);
+      c.fillStyle = '#ffd84a'; c.fillRect(bx, by, 7, 9);
+      c.fillStyle = '#14081e'; c.fillRect(bx + 3, by + 1, 1, 5); c.fillRect(bx + 3, by + 7, 1, 1);
+      c.fillStyle = '#ffd84a'; c.fillRect(bx + 1, by + 9, 2, 1); c.fillStyle = '#14081e'; c.fillRect(bx + 1, by + 10, 1, 1);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

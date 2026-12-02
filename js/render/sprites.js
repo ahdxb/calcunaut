@@ -292,6 +292,64 @@ export function buildingSprite(P, seed = 3) {
   return b;
 }
 
+/** The hangar: a bunker in a mound at the edge of the launch site. h is its height above the light it spills when open. */
+export const BUNKER = { w: 60, h: 34 };
+
+/**
+ * The hangar bunker: a mound of snow (or grass) with a concrete front and blast doors.
+ * gap = how far each door has slid aside (0 = shut, 15 = wide open); open doors show a lit inside with a
+ * rocket's nose, and light spills onto the ground in the 6 rows below the sprite's base.
+ */
+export function bunkerSprite(P, snowy, gap = 0) {
+  const { w: W, h: H } = BUNKER;
+  const M = snowy ? P.snow : [P.grass[0], P.near[0], P.near[1], P.near[2]];
+  const C = P.concrete, HAZARD = '#f2c230', lit = P.windowLit || '#fff0c0';
+  const b = new Buf(W, H + 6);
+  // The mound, lit from the left, with a darker rim so it still reads against snow in daylight
+  const top = [];
+  for (let x = 0; x < W; x++) top[x] = Math.round(H - 30 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - W / 2) / (W / 2)) ** 2)));
+  for (let x = 0; x < W; x++)
+    for (let y = top[x]; y < H; y++) {
+      const rim = y === top[x] || x === 0 || x === W - 1 || y < top[x - 1] || y < top[x + 1];
+      const shade = (x - W * 0.55) / (W * 0.2) > bayer(x, y);
+      b.set(x, y, rim ? M[3] : y - top[x] < 3 ? M[0] : shade ? M[2] : M[1]);
+    }
+  // Concrete front with a lamp over the doors
+  const px = 10, pw = 40, py = 15;
+  b.rect(px, py, pw, H - py, C[1]);
+  b.rect(px, py, pw, 1, snowy ? P.snow[0] : C[0]);
+  b.rect(px + pw - 2, py, 2, H - py, C[2]);
+  b.rect(W / 2 - 2, py + 2, 4, 1, C[3]);
+  b.rect(W / 2 - 1, py + 3, 2, 1, P.windowLit || C[0]);
+  // Blast doors in front of a lit inside
+  const dw = 30, dh = 13, dx = px + (pw - dw) / 2, dy = H - dh;
+  b.rect(dx - 1, dy - 1, dw + 2, dh + 1, C[3]);
+  b.rect(dx, dy, dw, dh, lit);
+  if (gap > 0) {
+    const cx = dx + dw / 2;
+    for (let j = 0; j < dh; j++) {
+      const half = Math.min(4, 1 + (j >> 1));
+      b.rect(cx - half, dy + j, half * 2, 1, j < 4 ? '#c03848' : '#c8c4d4');
+      b.set(cx + half - 1, dy + j, j < 4 ? '#8a2434' : '#9894a8');
+    }
+  }
+  for (const side of [0, 1])
+    for (let i = 0; i < dw / 2; i++) {
+      const x = side ? dx + dw / 2 + gap + i : dx - gap + i;
+      if (x < dx || x >= dx + dw) continue;
+      for (let y = dy; y < H; y++) {
+        const stripe = y >= H - 3 ? (Math.floor((x + y) / 2) % 2 ? HAZARD : C[3]) : null;
+        b.set(x, y, stripe || (i === (side ? 0 : dw / 2 - 1) ? C[3] : (y - dy) % 4 === 0 ? C[0] : C[1]));
+      }
+    }
+  b.rect(px, H - 1, pw, 1, C[3]);
+  // Light spilling out onto the ground
+  if (gap > 2)
+    for (let j = 0; j < 6; j++)
+      for (let i = -gap - j * 2; i < gap + j * 2; i++) if (j < 3 || (i + j) % 2 === 0) b.set(dx + dw / 2 + i, H + j, j < 2 ? lit : M[0]);
+  return b;
+}
+
 export function smokePuff(Sm, r) {
   const s = Math.ceil(r) * 2 + 1;
   const b = new Buf(s, s);
