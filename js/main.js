@@ -32,12 +32,12 @@ let selectedLevel = store.setting('lastLevel') || 'laika';
 if (selectedPlayer !== 'guest' && !store.getPlayer(selectedPlayer)) selectedPlayer = 'guest';
 
 const LEVEL_DESC = {
-  laika: 'Bonds to 10 · Doubles · + and − up to 10 · Crossing 10 · Steps of 1, 2, 10',
-  gagarin: 'Facts to 20 both ways · Halves · Tens · Sums to 100 · 4 + 4 + 4',
-  tereshkova: 'Times tables both ways · Adding 9 · Hundreds · 52 − 8 · Halves · 14 × 6',
-  armstrong: 'Divisions · 47 × 6 · × and ÷ by 10, 100, 1000 · Fractions · % · Decimals',
-  musk: 'GCD, LCM · 23 × 14 · Squares, roots, powers · Negatives · Equations · %',
-  quill: '58 × 73 · 347 × 6 · Squares and roots · 4 digits ÷ 1 · 645 + 378 · % · Cubes',
+  laika: 'Plus and minus to 10',
+  gagarin: 'Plus and minus to 20',
+  tereshkova: 'Times tables · Numbers to 1000',
+  armstrong: 'Division · Fractions · Decimals',
+  musk: 'Powers · Negatives · Equations',
+  quill: 'Big multiplications · Roots · Cubes',
 };
 
 // ------------------------------------------------------------------ theme and stage
@@ -146,7 +146,7 @@ function renderMissions() {
       </div>
       <div class="best">${selectedPlayer !== 'guest' ? `BEST<b>${best || '—'}</b>` : ''}</div>`;
     b.querySelector('.name span').textContent = lv.name.toUpperCase();
-    b.querySelector('.inc').textContent = LEVEL_DESC[lv.id] + (i > 0 ? ' + easier' : '');
+    b.querySelector('.inc').textContent = LEVEL_DESC[lv.id];
     b.onclick = () => { selectedLevel = lv.id; store.setSetting('lastLevel', lv.id); sfx.key(); renderMissions(); };
     wrap.appendChild(b);
   });
