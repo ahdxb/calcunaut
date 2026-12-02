@@ -91,6 +91,29 @@ export const sfx = {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4 + i * 0.12, 0.25, { vol: 0.16 }));
   },
   separation() { duck(0.3, 0.8); noise(0, 0.25, { vol: 0.4, freq: 3000, sweepTo: 200 }); tone(300, 0.05, 0.4, { type: 'triangle', vol: 0.2, slide: -200 }); },
+  // Separation sounds for the other staging styles, timed to match the scene (2.6 s of separation)
+  sepPop() {
+    duck(0.3, 1.4);
+    noise(0, 0.15, { vol: 0.25, freq: 2500, sweepTo: 400 });
+    [0.83, 1.09].forEach((s) => { tone(420, s, 0.1, { type: 'triangle', vol: 0.28, slide: 1100 }); noise(s, 0.05, { vol: 0.25, freq: 6000 }); });
+  },
+  sepSpring() {
+    duck(0.3, 1);
+    noise(0, 0.08, { vol: 0.3, freq: 4000 });
+    tone(160, 0, 0.22, { type: 'triangle', vol: 0.26, slide: 340 });
+    tone(520, 0.18, 0.4, { type: 'triangle', vol: 0.2, slide: -360 });
+  },
+  sepChute() {
+    duck(0.3, 1.4);
+    noise(0, 0.25, { vol: 0.4, freq: 3000, sweepTo: 200 });
+    noise(0.98, 0.35, { vol: 0.28, freq: 700, sweepTo: 150 });
+  },
+  sepDrones() {
+    duck(0.3, 1.2);
+    noise(0, 0.9, { vol: 0.28, freq: 400, sweepTo: 4000 });
+    tone(300, 0, 0.8, { type: 'triangle', vol: 0.12, slide: 900 });
+  },
+  towerOff() { noise(0, 0.5, { vol: 0.25, freq: 2500, sweepTo: 400 }); tone(600, 0, 0.3, { type: 'triangle', vol: 0.1, slide: 400 }); },
   milestone() { duck(0.3, 0.9); [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.1, 0.18, { vol: 0.18 })); },
   deflect() { tone(1800, 0, 0.15, { type: 'triangle', vol: 0.18, slide: -1200 }); noise(0, 0.12, { vol: 0.15, freq: 4000 }); },
   alarm() { tone(880, 0, 0.12, { vol: 0.14 }); tone(660, 0.14, 0.12, { vol: 0.14 }); },

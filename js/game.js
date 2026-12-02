@@ -25,6 +25,7 @@ export const TUNING = {
   lightOrder: [2, 1, 3, 0, 4], // boosters light from the centre outward
   liftoffSecs: 2.8,
   separationSecs: 2.6,
+  towerSecs: 1.2, // a rocket with an escape tower jettisons it this long after reaching space
   endSecs: 3.2,
   flightStartKm: 20,
   flightTargetKm: 100,
@@ -86,6 +87,7 @@ export class Game {
     this.shownPoints = 0;
     this.milestone = -1;
     this.speedBoost = 0;
+    this.towerAt = null; // game time when the escape tower was jettisoned
     this.meteors = [];
     this.passing = [];
     this.nextMeteor = 2;
@@ -244,7 +246,9 @@ export class Game {
     this.ui.showMessage(stage ? 'STAGE ONE AWAY!' : 'BOOSTERS AWAY!');
     this.alt = TUNING.flightTargetKm;
     this.maxAlt = this.alt;
-    sfx.separation();
+    // Each design lets go of its boosters in its own way (SEP_STYLES in render/rockets.js), with a sound to match
+    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, drones: sfx.sepDrones }[this.scene.sepStyle];
+    (sound || sfx.separation)();
     engine(0.5);
     this.scene.banner(stage ? 'STAGE ONE\nAWAY!' : 'BOOSTERS\nAWAY!', performance.now(), 'info', 2000);
   }
@@ -260,6 +264,7 @@ export class Game {
     this.passing = [{ key: 'earth', x: sc.W / 2, y: sc.H + sc.W * 0.75 * 0.5, vy: 5 }];
     sfx.milestone();
     sc.banner('SPACE!', performance.now(), 'good', 2000);
+    if (sc.tower) this.after(TUNING.towerSecs, () => { this.towerAt = this.time; sfx.towerOff(); });
     this.newQuestion();
     this.onMilestone(0);
   }
@@ -501,6 +506,7 @@ export class Game {
       v.crashT = this.phase === 'crash' ? this.phaseT : 0;
     } else {
       v.sepT = this.phase === 'separation' ? this.phaseT / TUNING.separationSecs : 1;
+      v.towerT = this.towerAt === null ? -1 : this.time - this.towerAt;
       v.field = this.field;
       v.fieldFlash = this.fieldFlash;
       v.speed = 0.4 + this.speedBoost * 0.8;

@@ -1,7 +1,8 @@
 // The rocket designs players can unlock. Every design sits on the same 38x74 grid with
 // five boosters (0 outer left, 1 inner left, 2 core, 3 inner right, 4 outer right),
 // so the scene can swap one for another. A design with no side boosters (Apollo 11) uses
-// the four side parts for its first stage instead, and drops them together.
+// the four side parts for its first stage instead, and drops them together. Each design
+// also has its own way of letting go of its boosters (sep) when it reaches space.
 import { Buf, bayer, lerpHex, toU32 } from './pixel.js';
 import { rocketSprite, NOZZLES, ROCKET_W as W, ROCKET_H as H } from './sprites.js';
 
@@ -97,9 +98,18 @@ function outline(b, o, keep = []) {
 const nb = () => new Buf(W, H);
 
 // ---------------------------------------------------------------- designs
-// Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep },
-// plus, optionally, sep: 'drop' (the side parts fall straight down together instead of tumbling outward)
-// and coreNozzle (where the core's flame comes from once the side parts are gone).
+// Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep }, plus, optionally:
+//   sep: how the side parts leave at separation (see SEP_STYLES; the Classic tumbles them outward, 'spread')
+//   coreNozzle: where the core's flame comes from once the side parts are gone
+//   tower: the escape tower's height in rows at the top of the core, jettisoned once in space
+//   glow: [bright, main, accent] colours for effects such as the drones' neon streaks
+
+/**
+ * spread: tumble outward (Classic). drop: the whole first stage falls straight down (Apollo 11).
+ * pop: pods wobble and burst into bubbles (Bubble Buddy). spring: pods shoot out on springs (Tin Toy).
+ * chute: boosters peel away and drift down on parachutes (Heavy Lifter). drones: boosters fly off lit (Nova).
+ */
+export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones'];
 
 function bubble(T, paint) {
   const o = T('#1e2440');
@@ -139,6 +149,8 @@ function bubble(T, paint) {
   return {
     parts: [side(5, 36, true, -1), side(9, 30, false, 0), c, side(29, 30, false, 0), side(33, 36, true, 1)],
     nozzles: [{ x: 5, y: 69, w: 4 }, { x: 9, y: 69, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 29, y: 69, w: 4 }, { x: 33, y: 69, w: 4 }],
+    sep: 'pop',
+    glow: ['#ffffff', Mn[3], Y[3]],
     o,
   };
 }
@@ -176,6 +188,7 @@ function tin(T, paint) {
   return {
     parts: [pod(6, 34, true, -1), pod(10, 26, false, 0), c, pod(28, 26, false, 0), pod(32, 34, true, 1)],
     nozzles: [NOZZLES[0], NOZZLES[1], { x: 19, y: 70, w: 7 }, NOZZLES[3], NOZZLES[4]],
+    sep: 'spring',
     o,
   };
 }
@@ -207,7 +220,7 @@ function heavy(T, paint) {
     lathe(b, cx, 66, 3, (r) => 4 + r, () => E);
     return b;
   };
-  return { parts: [srb(6, 32, true), srb(10, 24, false), c, srb(28, 24, false), srb(32, 32, true)], nozzles: NOZZLES, o };
+  return { parts: [srb(6, 32, true), srb(10, 24, false), c, srb(28, 24, false), srb(32, 32, true)], nozzles: NOZZLES, sep: 'chute', tower: 8, o };
 }
 
 function nova(T, paint) {
@@ -244,6 +257,8 @@ function nova(T, paint) {
   return {
     parts: [side(6, 34, true, -1), side(10, 28, false, 0), c, side(28, 28, false, 0), side(32, 34, true, 1)],
     nozzles: NOZZLES,
+    sep: 'drones',
+    glow: [hi, cy, mg],
     o,
     keep: [cy, cyD, cyB, mg, mgH, hi],
   };
@@ -292,6 +307,7 @@ function apollo(T, paint) {
     nozzles: [{ x: 12, y: 72, w: 4 }, { x: 16, y: 72, w: 4 }, { x: 19, y: 72, w: 4 }, { x: 22, y: 72, w: 4 }, { x: 26, y: 72, w: 4 }],
     coreNozzle: { x: 19, y: 46, w: 6 },
     sep: 'drop',
+    tower: 6,
     o,
   };
 }
@@ -307,24 +323,39 @@ const TINTS = {
 
 /**
  * Build a rocket design for a palette, in a paint job (an id from PAINTS). Returns { full, core, parts, nozzles,
- * coreNozzle, sep } where parts[i] is the side booster for nozzle i (parts[2] is undefined), all on the 38x74 grid.
- * coreNozzle is where the core's flame comes from once it flies alone; sep is 'spread' or 'drop'.
+ * coreNozzle, sep, tower, bare, glow } where parts[i] is the side booster for nozzle i (parts[2] is undefined),
+ * all on the 38x74 grid. coreNozzle is where the core's flame comes from once it flies alone; sep is one of
+ * SEP_STYLES; tower and bare (the core without it) are null for designs with no escape tower.
  */
 export function buildRocket(id, P, paintId = 'factory') {
   const T = TINTS[P.key] || TINTS.day;
   const ramp = paintById(paintId).ramp;
   if (!BUILDERS[id]) {
     const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
-    return { ...rocketSprite(R), nozzles: NOZZLES, coreNozzle: NOZZLES[2], sep: 'spread' };
+    return { ...rocketSprite(R), nozzles: NOZZLES, coreNozzle: NOZZLES[2], sep: 'spread', tower: null, bare: null, glow: null };
   }
   const d = BUILDERS[id](T, ramp);
+  // Split off the escape tower before outlining, so both pieces get a clean edge where they meet
+  let tower = null, bare = null;
+  if (d.tower) {
+    tower = nb();
+    bare = nb();
+    const src = d.parts[2];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const v = src.u32[y * W + x];
+        if (v) (y < d.tower ? tower : bare).u32[y * W + x] = v;
+      }
+    outline(tower, d.o, d.keep);
+    outline(bare, d.o, d.keep);
+  }
   for (const p of d.parts) outline(p, d.o, d.keep);
   const full = nb();
   for (const i of [0, 4, 1, 3, 2]) full.blit(d.parts[i], 0, 0);
   const parts = d.parts.slice();
   const core = parts[2];
   parts[2] = undefined;
-  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread' };
+  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread', tower, bare, glow: d.glow || null };
 }
 
 /** A dark silhouette of a rocket, for designs that are still locked. */

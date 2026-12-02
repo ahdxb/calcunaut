@@ -10,6 +10,13 @@ import { season, today } from '../sightings.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
+const TOWER_SECS = 1.4; // how long the escape tower takes to fly away once jettisoned
+// Pixel offsets of a small (r=1) and a larger (r=2) bubble outline
+const BUBBLE_RINGS = [1, 2].reduce((m, r) => {
+  m[r] = [];
+  for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) if (Math.abs(Math.hypot(x, y) - r) < 0.6) m[r].push([x, y]);
+  return m;
+}, {});
 
 const PLANE = [
   '..............rr.',
@@ -84,6 +91,7 @@ export class Scene {
     this.W = canvas.width;
     this.H = canvas.height;
     this.particles = [];
+    this.sepDone = {}; // one-off effects already fired during this separation
     this.banners = [];
     this.flashA = 0;
     this.flashColor = '#ffffff';
@@ -453,6 +461,7 @@ export class Scene {
         p.vy *= Math.pow(drag, dt * 60);
         if (p.g) p.vy += 120 * dt;
         if (p.kind === 'smoke') p.vy -= 8 * dt;
+        if (p.up) p.vy -= 14 * dt;
       }
       const f = 1 - p.life / p.max;
       if (p.kind === 'ring') {
@@ -480,6 +489,10 @@ export class Scene {
         c.fillStyle = p.c;
         c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
         c.fillRect(Math.round(p.x - p.vx * 0.02), Math.round(p.y - p.vy * 0.02), 1, 1);
+      } else if (p.kind === 'bubble') {
+        if (p.life < 0.4 && ((p.life * 20) | 0) % 2) continue; // blink out
+        c.fillStyle = p.c;
+        for (const [dx, dy] of BUBBLE_RINGS[p.r]) c.fillRect(Math.round(p.x) + dx, Math.round(p.y) + dy, 1, 1);
       } else if (p.kind === 'debris') {
         c.fillStyle = p.c;
         c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
@@ -515,6 +528,9 @@ export class Scene {
     this.nozzles = rk.nozzles;
     this.coreNozzle = rk.coreNozzle;
     this.sepStyle = rk.sep;
+    this.glow = rk.glow;
+    this.tower = rk.tower && cropBuf(rk.tower);
+    this.coreBare = rk.bare && rk.bare.canvas;
     this.rotCache.clear();
   }
 
@@ -556,7 +572,7 @@ export class Scene {
       const len = i === 2 ? flameLen * 1.4 : flameLen;
       this.drawFlame(x + n.x, y + n.y, n.w - (i === 2 ? 2 : 1), Math.round(len), t, i);
     });
-    this.ctx.drawImage(coreOnly ? this.coreRocket : this.rocket, x, y);
+    this.ctx.drawImage(coreOnly ? (this.towerGone && this.coreBare) || this.coreRocket : this.rocket, x, y);
   }
 
   drawClouds(list) {
@@ -1298,46 +1314,17 @@ export class Scene {
     this.drawVisitors(t, 'front');
     const sway = Math.round(Math.sin(t / 600) * 2);
     const rx = W / 2 - 19 + sway, ry = this.flightY;
-    if (sep && this.sepStyle === 'drop') {
-      // The first stage drops straight down as one piece, its engines dying out
-      const k = sepT, dy = Math.round(k * 14 + k * k * 120), cn = this.coreNozzle;
-      if (k > 0.02 && !this.sepPuffed) {
-        this.sepPuffed = true;
-        this.puff(rx + cn.x - 7, ry + cn.y + 1, 3);
-        this.puff(rx + cn.x + 7, ry + cn.y + 1, 3);
-      }
-      if (k < 0.25) this.nozzles.forEach((n, i) => this.drawFlame(rx + n.x, ry + n.y + dy, n.w - 1, Math.round(8 * (1 - k * 4)), t, i));
-      for (const i of [0, 4, 1, 3]) {
-        const part = this.parts[i];
-        c.drawImage(part.buf.canvas, rx + part.ox, ry + part.oy + dy);
-      }
-      this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true, true);
-      return;
-    }
+    this.towerGone = false;
     if (sep) {
-      // Side boosters fall away, tumbling outward
-      if (sepT > 0.02 && !this.sepPuffed) {
-        this.sepPuffed = true;
-        this.puff(rx + 8, ry + 34, 4);
-        this.puff(rx + 30, ry + 34, 4);
-      }
-      [0, 1, 3, 4].forEach((i) => {
-        const part = this.parts[i];
-        const dir = i < 2 ? -1 : 1;
-        const outer = i === 0 || i === 4;
-        const k = sepT;
-        const dx = dir * (k * 10 + k * k * (outer ? 46 : 30));
-        const dy = k * k * (outer ? 150 : 120);
-        const ang = dir * k * k * (outer ? 2.6 : 1.9);
-        const cv = this.rotated('p' + i, part.buf, ang);
-        const pcx = rx + part.ox + part.buf.w / 2 + dx, pcy = ry + part.oy + part.buf.h / 2 + dy;
-        if (k < 0.25) this.drawFlame(pcx, pcy + part.buf.h / 2, 3, Math.round(6 * (1 - k * 4)), t, i);
-        c.drawImage(cv, Math.round(pcx - cv.width / 2), Math.round(pcy - cv.height / 2));
-      });
+      this.drawSeparation(rx, ry, sepT, t);
       this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true, true);
       return;
     }
-    this.sepPuffed = false;
+    this.sepDone = {};
+    // Once in space, a rocket with an escape tower jettisons it
+    const towerT = this.tower && v.towerT >= 0 ? v.towerT : -1;
+    this.towerGone = towerT >= 0;
+    if (towerT < 0) this.towerPuffed = false;
     if (v.phase === 'destroyed') {
       if (!this.boom) {
         this.boom = true;
@@ -1348,9 +1335,211 @@ export class Scene {
     } else {
       this.boom = false;
       this.drawRocket(rx, ry, [false, false, true, false, false], t, 18 + (v.speed ?? 0.5) * 8, true, true);
+      if (towerT >= 0 && towerT < TOWER_SECS) this.drawTower(rx, ry, towerT / TOWER_SECS, t);
       this.drawField(rx + 19, ry + 34, v.field, t, v.fieldFlash || 0);
     }
     for (const m of v.meteors || []) this.drawMeteor(m);
+  }
+
+  /** Draw side part i centred on (cx, cy), turned by ang, or stretched by (sx, sy) when not turned. */
+  drawPart(i, cx, cy, ang = 0, sx = 1, sy = 1) {
+    const part = this.parts[i], c = this.ctx;
+    if (ang === 0 && (sx !== 1 || sy !== 1)) {
+      const w = Math.round(part.buf.w * sx), h = Math.round(part.buf.h * sy);
+      c.drawImage(part.buf.canvas, Math.round(cx - w / 2), Math.round(cy - h / 2), w, h);
+      return;
+    }
+    const cv = ang === 0 ? part.buf.canvas : this.rotated('p' + i, part.buf, ang);
+    c.drawImage(cv, Math.round(cx - cv.width / 2), Math.round(cy - cv.height / 2));
+  }
+
+  /** Run fn once per separation for the given key (puffs, bursts). */
+  sepOnce(key, fn) {
+    if (this.sepDone[key]) return;
+    this.sepDone[key] = true;
+    fn();
+  }
+
+  /**
+   * The side parts leaving the core, k = 0..1 through the separation, in the design's own style (SEP_STYLES
+   * in rockets.js). The core itself is drawn afterwards by the caller.
+   */
+  drawSeparation(rx, ry, k, t) {
+    const c = this.ctx, style = this.sepStyle;
+    const home = (i) => {
+      const p = this.parts[i];
+      return [rx + p.ox + p.buf.w / 2, ry + p.oy + p.buf.h / 2, p.buf.w, p.buf.h];
+    };
+    const order = [0, 4, 1, 3]; // back parts first
+    const side = (i) => (i < 2 ? -1 : 1);
+    const isOuter = (i) => i === 0 || i === 4;
+
+    if (style === 'drop') {
+      // The first stage drops straight down as one piece, its engines dying out
+      const dy = Math.round(k * 14 + k * k * 120), cn = this.coreNozzle;
+      if (k > 0.02) this.sepOnce('puff', () => { this.puff(rx + cn.x - 7, ry + cn.y + 1, 3); this.puff(rx + cn.x + 7, ry + cn.y + 1, 3); });
+      if (k < 0.25) this.nozzles.forEach((n, i) => this.drawFlame(rx + n.x, ry + n.y + dy, n.w - 1, Math.round(8 * (1 - k * 4)), t, i));
+      for (const i of order) c.drawImage(this.parts[i].buf.canvas, rx + this.parts[i].ox, ry + this.parts[i].oy + dy);
+      return;
+    }
+
+    if (style === 'pop') {
+      // Pods drift off, wobble as they swell, then burst into bubbles (inner pods first)
+      const [white, main, accent] = this.glow || ['#ffffff', '#b0fff0', '#fff8b0'];
+      for (const i of order) {
+        const [hx, hy, , h] = home(i), dir = side(i), pk = isOuter(i) ? 0.42 : 0.32;
+        if (k < pk) {
+          const a = k / pk, w = Math.sin(k * 70) * 0.12 * a;
+          const cx = hx + dir * k * 14, cy = hy + k * 8;
+          if (k < 0.12) this.drawFlame(cx, cy + h / 2, 3, Math.round(5 * (1 - k * 8)), t, i);
+          this.drawPart(i, cx, cy, 0, 1 + w + a * 0.08, 1 - w + a * 0.04);
+        } else {
+          this.sepOnce('pop' + i, () => {
+            const cx = hx + dir * pk * 14, cy = hy + pk * 8;
+            this.sparks(cx, cy, white, 8);
+            for (let j = 0; j < 11; j++) {
+              const an = (j / 11) * Math.PI * 2 + i, sp = 14 + Math.random() * 18;
+              this.particles.push({ kind: 'bubble', x: cx + Math.cos(an) * 2, y: cy + Math.sin(an) * 4, vx: Math.cos(an) * sp + dir * 6, vy: Math.sin(an) * sp * 1.3 - 6, life: 1 + Math.random() * 0.8, max: 1.8, r: j % 3 === 0 ? 2 : 1, c: [white, main, accent][j % 3], up: 1 });
+            }
+          });
+        }
+      }
+      return;
+    }
+
+    if (style === 'spring') {
+      // Pods squash, shoot out on coiled springs with a little overshoot, then tumble away
+      const a = Math.min(1, k / 0.22);
+      const backOut = 1 + 2.70158 * Math.pow(a - 1, 3) + 1.70158 * Math.pow(a - 1, 2);
+      for (const i of [1, 3]) {
+        if (k >= 0.3) break;
+        const [hx] = home(i), dir = side(i);
+        const dx = k < 0.22 ? dir * backOut * 8 : dir * (8 + ((k - 0.22) / 0.78) * 30);
+        const coreEdge = rx + 19 + dir * 6, podEdge = hx - dir * 3 + dx;
+        this.drawSpring(coreEdge, podEdge, ry + 42);
+        this.drawSpring(coreEdge, podEdge, ry + 56);
+      }
+      for (const i of order) {
+        const [hx, hy] = home(i), dir = side(i), outer = isOuter(i);
+        if (k < 0.22) {
+          const sq = 1 - Math.sin(a * Math.PI) * 0.12;
+          this.drawPart(i, hx + dir * backOut * 8, hy, 0, 1 / sq, sq);
+        } else {
+          const q = (k - 0.22) / 0.78;
+          const dx = dir * (8 + q * 30 + q * q * (outer ? 34 : 22));
+          const dy = q * q * (outer ? 110 : 90) - Math.sin(Math.min(1, q * 2.2) * Math.PI) * 10;
+          this.drawPart(i, hx + dx, hy + dy, dir * q * q * (outer ? 3.4 : 2.6));
+        }
+      }
+      return;
+    }
+
+    if (style === 'chute') {
+      // Separation motors puff at both ends, the boosters peel away, then float down on parachutes
+      if (k > 0.02) this.sepOnce('puff', () => order.forEach((i) => {
+        const [hx, hy, , h] = home(i);
+        this.puff(hx + side(i) * 2, hy - h / 2 + 3, 1);
+        this.puff(hx + side(i) * 2, hy + h / 2 - 4, 1);
+      }));
+      const kc = 0.38;
+      for (const i of order) {
+        const [hx, hy, , h] = home(i), dir = side(i), outer = isOuter(i), kk = Math.min(k, kc);
+        let dx = dir * (kk * 10 + kk * kk * (outer ? 40 : 28)), dy = kk * kk * 110, ang = dir * kk * 1.3;
+        if (k > kc) {
+          const q = (k - kc) / (1 - kc);
+          dx += dir * q * 6;
+          dy += q * 30;
+          ang *= Math.max(0, 1 - q * 2.5); // swings upright under the canopy
+          this.drawChute(hx + dx, hy + dy - h / 2, Math.min(1, q * 5));
+        }
+        if (k < 0.2) this.drawFlame(hx + dx, hy + dy + h / 2, 3, Math.round(6 * (1 - k * 5)), t, i);
+        this.drawPart(i, hx + dx, hy + dy, ang);
+      }
+      return;
+    }
+
+    if (style === 'drones') {
+      // Boosters stay lit and peel off in formation, leaving neon streaks
+      const [bright, main, accent] = this.glow || ['#e8ffff', '#6afcff', '#ff5ae0'];
+      for (const i of order) {
+        const [hx, hy, , h] = home(i), dir = side(i), outer = isOuter(i);
+        const at = (kk) => {
+          const ang = dir * kk * 0.9;
+          const x = hx + dir * (kk * 6 + kk * kk * (outer ? 70 : 52)), y = hy - kk * kk * (outer ? 40 : 70) + kk * 6;
+          return [x, y, ang, x - Math.sin(ang) * h / 2, y + Math.cos(ang) * h / 2];
+        };
+        for (let j = 12; j >= 1; j--) {
+          const kk = k - j * 0.02;
+          if (kk < 0) continue;
+          const [, , , tx, ty] = at(kk);
+          c.globalAlpha = (1 - j / 12) * 0.9;
+          c.fillStyle = j < 4 ? bright : main;
+          c.fillRect(Math.round(tx), Math.round(ty), 1, 1);
+          if (j % 3 === 0) { c.fillStyle = accent; c.fillRect(Math.round(tx) + dir, Math.round(ty), 1, 1); }
+        }
+        c.globalAlpha = 1;
+        const [x, y, ang, tx, ty] = at(k);
+        this.drawFlame(tx, ty, 3, 5, t, i);
+        this.drawPart(i, x, y, ang);
+      }
+      return;
+    }
+
+    // spread (the Classic): side boosters tumble outward
+    if (k > 0.02) this.sepOnce('puff', () => { this.puff(rx + 8, ry + 34, 4); this.puff(rx + 30, ry + 34, 4); });
+    for (const i of [0, 1, 3, 4]) {
+      const [hx, hy, , h] = home(i), dir = side(i), outer = isOuter(i);
+      const dx = dir * (k * 10 + k * k * (outer ? 46 : 30));
+      const dy = k * k * (outer ? 150 : 120);
+      if (k < 0.25) this.drawFlame(hx + dx, hy + dy + h / 2, 3, Math.round(6 * (1 - k * 4)), t, i);
+      this.drawPart(i, hx + dx, hy + dy, dir * k * k * (outer ? 2.6 : 1.9));
+    }
+  }
+
+  /** A coiled spring between two x positions, as a zigzag of pixels. */
+  drawSpring(xa, xb, y) {
+    const c = this.ctx, s = Math.sign(xb - xa) || 1, n = Math.abs(Math.round(xb - xa));
+    for (let i = 0; i <= n; i++) {
+      const m = i % 4;
+      c.fillStyle = m === 0 ? '#ffffff' : '#ccd6ec';
+      c.fillRect(Math.round(xa + s * i), y + (m === 0 ? -1 : m === 2 ? 1 : 0), 1, 1);
+    }
+  }
+
+  /** A red and white parachute opening (s = 0..1) above a booster whose nose is at (x, top). */
+  drawChute(x, top, s) {
+    const c = this.ctx;
+    const w = Math.max(2, Math.round(11 * s)), h = Math.max(1, Math.round(5 * s));
+    const cx = Math.round(x), cy = Math.round(top) - 12;
+    for (let j = 0; j < h; j++) {
+      const hw = Math.round((Math.sqrt(1 - ((h - j - 0.5) / h) ** 2) * w) / 2);
+      for (let i = -hw; i < hw; i++) {
+        c.fillStyle = Math.floor((i + 20) / 2) % 2 ? '#e84848' : '#ffffff';
+        c.fillRect(cx + i, cy + j, 1, 1);
+      }
+    }
+    // Shroud lines from the canopy's rim to the booster's nose
+    const l = cx - Math.floor(w / 2), r = cx + Math.floor(w / 2) - 1, b = cy + h, n = Math.round(top) - b;
+    c.fillStyle = '#aeb2c4';
+    for (let j = 0; j <= n; j++) {
+      const f = n ? j / n : 1;
+      c.fillRect(Math.round(l + (cx - 1 - l) * f), b + j, 1, 1);
+      c.fillRect(Math.round(r + (cx + 1 - r) * f), b + j, 1, 1);
+    }
+  }
+
+  /** The escape tower flying off on its own motor, q = 0..1 through the jettison. */
+  drawTower(rx, ry, q, t) {
+    const tw = this.tower;
+    const hx = rx + tw.ox + tw.buf.w / 2, hy = ry + tw.oy + tw.buf.h / 2;
+    if (!this.towerPuffed) {
+      this.towerPuffed = true;
+      this.sparks(hx, hy + tw.buf.h / 2, '#ffffff', 8);
+    }
+    const dx = q * q * 26, dy = -q * 16 - q * q * 50, ang = q * q * 1.2;
+    if (q < 0.6) this.drawFlame(hx + dx - (Math.sin(ang) * tw.buf.h) / 2, hy + dy + (Math.cos(ang) * tw.buf.h) / 2, 2, 4, t, 7);
+    const cv = this.rotated('tower', tw.buf, ang);
+    this.ctx.drawImage(cv, Math.round(hx + dx - cv.width / 2), Math.round(hy + dy - cv.height / 2));
   }
 
   /** Where the space rocket's centre is, for the game's collision checks. */
