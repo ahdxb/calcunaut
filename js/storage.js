@@ -4,7 +4,7 @@ const KEY = 'calcunaut.v1';
 const MAX_RECORDS = 300;
 
 function blank() {
-  return { players: [], records: {}, boardForget: [], settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto' } };
+  return { players: [], records: {}, boardForget: [], feedbackOut: [], feedbackForget: [], settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto', feedback: false, feedbackKey: null } };
 }
 
 let state = load();
@@ -106,6 +106,46 @@ export function forgetLater(key) {
 
 export function unforget(key) {
   state.boardForget = (state.boardForget || []).filter((k) => k !== key);
+  persist();
+}
+
+// Feedback messages written on this device and not sent yet: [{ id, message, mood }].
+const MAX_QUEUED = 10;
+
+export function feedbackOut() {
+  return (state.feedbackOut || []).slice();
+}
+
+export function queueFeedback(msg) {
+  state.feedbackOut ||= [];
+  state.feedbackOut.push(msg);
+  if (state.feedbackOut.length > MAX_QUEUED) state.feedbackOut.splice(0, state.feedbackOut.length - MAX_QUEUED);
+  persist();
+}
+
+export function dropFeedback(id) {
+  state.feedbackOut = (state.feedbackOut || []).filter((m) => m.id !== id);
+  persist();
+}
+
+export function clearFeedback() {
+  state.feedbackOut = [];
+  persist();
+}
+
+// Feedback keys whose messages should be deleted from the server on the next sync.
+export function feedbackToForget() {
+  return (state.feedbackForget || []).slice();
+}
+
+export function forgetFeedbackLater(key) {
+  state.feedbackForget ||= [];
+  if (!state.feedbackForget.includes(key)) state.feedbackForget.push(key);
+  persist();
+}
+
+export function unforgetFeedback(key) {
+  state.feedbackForget = (state.feedbackForget || []).filter((k) => k !== key);
   persist();
 }
 

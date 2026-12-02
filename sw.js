@@ -1,5 +1,5 @@
 // Offline support: serve the app from cache, refresh it in the background.
-const VERSION = 'calcunaut-v8';
+const VERSION = 'calcunaut-v9';
 const SHELL = [
   './',
   'index.html',
@@ -10,7 +10,9 @@ const SHELL = [
   'js/exercises.js',
   'js/storage.js',
   'js/config.js',
+  'js/api.js',
   'js/leaderboard.js',
+  'js/feedback.js',
   'js/trivia.js',
   'js/sightings.js',
   'js/audio.js',

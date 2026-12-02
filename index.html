@@ -32,7 +32,10 @@
   <div id="side">
     <!-- HOME -->
     <section id="view-home" class="view">
-      <h2 class="h">WHO'S FLYING?</h2>
+      <div class="hrow">
+        <h2 class="h">WHO'S FLYING?</h2>
+        <button id="btn-feedback" class="btn small" hidden>FEEDBACK</button>
+      </div>
       <div id="players" class="players"></div>
       <div class="hrow">
         <h2 class="h">CHOOSE YOUR MISSION</h2>
@@ -143,6 +146,37 @@
       <div class="row">
         <button id="np-save" class="btn btn-go">SAVE</button>
         <button id="np-cancel" class="btn">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback -->
+  <div id="modal-feedback" class="overlay full" hidden>
+    <div class="dialog">
+      <h2 id="fb-title" class="h center">FEEDBACK</h2>
+      <div id="fb-optin" class="fb-pane">
+        <p class="sub">Tell the people who make Calcunaut what you like and what they should fix. Only they can read your messages.</p>
+        <p class="sub">Ask a grown-up before you turn this on. Don't write your full name, where you live or anything else private.</p>
+        <div class="row">
+          <button id="fb-on" class="btn btn-go">TURN ON</button>
+          <button id="fb-later" class="btn">NOT NOW</button>
+        </div>
+      </div>
+      <div id="fb-write" class="fb-pane">
+        <div id="fb-moods" class="moods" role="group" aria-label="How do you like Calcunaut?"></div>
+        <label class="field">YOUR MESSAGE
+          <textarea id="fb-text" rows="5" maxlength="500" autocomplete="off" placeholder="What do you like? What should we fix?"></textarea>
+        </label>
+        <div class="fb-meta"><span id="fb-err" class="err"></span><span id="fb-count"></span></div>
+        <div class="row">
+          <button id="fb-send" class="btn btn-go">SEND</button>
+          <button id="fb-cancel" class="btn">CANCEL</button>
+        </div>
+        <button id="fb-off" class="tiny-btn">TURN OFF FEEDBACK</button>
+      </div>
+      <div id="fb-done" class="fb-pane">
+        <p id="fb-done-text" class="sub center"></p>
+        <button id="fb-ok" class="btn btn-go big">OK</button>
       </div>
     </div>
   </div>

@@ -1,26 +1,11 @@
 // World leaderboard: reads the top scores per mission and sends opted-in astronauts' best scores.
 // Sending is idempotent: each sync compares local bests with what was last sent, so offline
 // missions simply go up the next time the app is online. Schema: supabase/leaderboard.sql.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { enabled, call, rpc, refused, hex, randomKey } from './api.js';
 import { LEVELS } from './exercises.js';
 import * as store from './storage.js';
 
-export const enabled = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
-
-const base = () => SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1';
-const headers = () => ({ apikey: SUPABASE_KEY, 'Content-Type': 'application/json' });
-
-class HttpError extends Error {
-  constructor(status, text) { super(`HTTP ${status}: ${text}`); this.status = status; }
-}
-
-async function call(path, init = {}) {
-  const r = await fetch(base() + path, { ...init, headers: headers() });
-  if (!r.ok) throw new HttpError(r.status, await r.text().catch(() => ''));
-  return r.status === 204 ? null : r.json();
-}
-
-const rpc = (fn, args) => call('/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
+export { enabled };
 
 /** Top scores for a mission: [{ pid, name, color, score, updated_at }], best first. */
 export function top(levelId, limit = 25) {
@@ -32,8 +17,6 @@ export function top(levelId, limit = 25) {
   });
   return call('/leaderboard?' + q);
 }
-
-const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 async function sha256(text) {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -48,7 +31,7 @@ export function myPids() {
 export async function join(playerId) {
   const p = store.getPlayer(playerId);
   if (!p) return;
-  const key = p.boardKey || hex(crypto.getRandomValues(new Uint8Array(16)));
+  const key = p.boardKey || randomKey();
   store.unforget(key);
   store.updatePlayer(playerId, { board: true, boardKey: key, boardPid: await sha256(key), boardSent: {} });
   return sync();
@@ -92,7 +75,7 @@ async function doSync() {
         });
       } catch (e) {
         // The server turned this score down (4xx): don't retry it forever. Anything else: try later.
-        if (!(e instanceof HttpError) || e.status >= 500) throw e;
+        if (!refused(e)) throw e;
         console.warn(`Leaderboard refused ${p.name}'s ${lv.id} score:`, e.message);
       }
       const cur = store.getPlayer(p.id);

@@ -24,6 +24,15 @@ Each mission has a world top 25, stored in Supabase. Astronauts only appear once
 
 With `js/config.js` left empty the WORLD BOARD button stays hidden. The server rejects impossible scores, but scores are worked out on the device, so a determined cheat could still post a fake one; delete it from the Table Editor.
 
+## Feedback (optional)
+
+The FEEDBACK button on the home screen lets players send a short message (and an optional LOVE IT / IT'S OK / NOT FUN) to you. It stays off until someone taps TURN ON on that iPad, after a note asking them to check with a grown-up and keep private details out. Only you can read the messages; nobody else who plays sees them. Messages written offline go out the next time the app is online, and TURN OFF FEEDBACK deletes that iPad's messages from the server.
+
+1. With the leaderboard's Supabase project set up, open SQL Editor, paste `supabase/feedback.sql` and run it.
+2. Read the messages in Table Editor → `feedback`.
+
+Feedback uses the same `js/config.js` connection, so the button is hidden while it is empty. The server limits each iPad to one message every 10 seconds and 20 a day.
+
 ## Tuning
 
 - Missions, question types and countdown slack: `js/exercises.js`

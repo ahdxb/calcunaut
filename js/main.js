@@ -11,6 +11,7 @@ import { ROCKETS, rocketById, buildRocket } from './render/rockets.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
 import * as board from './leaderboard.js';
+import * as feedback from './feedback.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -103,6 +104,7 @@ function renderPlayers() {
   }
   $('btn-progress').hidden = selectedPlayer === 'guest';
   $('btn-board').hidden = !board.enabled();
+  $('btn-feedback').hidden = !feedback.enabled();
   showHomeRocket(chosenRocket());
 }
 
@@ -491,7 +493,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) keypad.addEvent
 });
 
 document.addEventListener('keydown', (e) => {
-  if (!$('modal-player').hidden) return;
+  if (!$('modal-player').hidden || !$('modal-feedback').hidden) return;
   if (!$('overlay-unlock').hidden) {
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); closeUnlock(); }
     return;
@@ -845,7 +847,98 @@ function renderBoardMe() {
 
 $('btn-board').onclick = openBoard;
 $('btn-board-back').onclick = () => { sfx.key(); goHome(); };
-window.addEventListener('online', () => board.sync());
+window.addEventListener('online', () => { board.sync(); feedback.sync(); });
+
+// ------------------------------------------------------------------ feedback
+
+const MOOD_LABELS = { love: [':D', 'LOVE IT'], ok: [':|', "IT'S OK"], meh: [':(', 'NOT FUN'] };
+let fbMood = null;
+
+function fbPane(name, title = 'FEEDBACK') {
+  for (const id of ['optin', 'write', 'done']) $('fb-' + id).hidden = id !== name;
+  $('fb-title').textContent = title;
+}
+
+function openFeedback() {
+  sfx.key();
+  $('modal-feedback').hidden = false;
+  if (feedback.isOn()) startFeedback();
+  else fbPane('optin');
+}
+
+function closeFeedback() {
+  $('modal-feedback').hidden = true;
+  $('fb-text').blur();
+}
+
+function startFeedback() {
+  fbPane('write');
+  fbMood = null;
+  $('fb-text').value = '';
+  $('fb-err').textContent = '';
+  $('fb-send').disabled = false;
+  $('fb-send').textContent = 'SEND';
+  renderMoods();
+  renderFbCount();
+}
+
+function renderMoods() {
+  const wrap = $('fb-moods');
+  wrap.innerHTML = '';
+  for (const m of feedback.MOODS) {
+    const b = document.createElement('button');
+    b.className = m === fbMood ? 'sel' : '';
+    b.setAttribute('aria-pressed', String(m === fbMood));
+    b.innerHTML = '<i></i><span></span>';
+    b.querySelector('i').textContent = MOOD_LABELS[m][0];
+    b.querySelector('span').textContent = MOOD_LABELS[m][1];
+    b.onclick = () => { sfx.key(); fbMood = fbMood === m ? null : m; renderMoods(); };
+    wrap.appendChild(b);
+  }
+}
+
+function renderFbCount() {
+  const n = $('fb-text').value.trim().length;
+  $('fb-count').textContent = `${n} / ${feedback.MAX_LENGTH}`;
+  $('fb-count').style.color = n > feedback.MAX_LENGTH ? 'var(--bad)' : '';
+}
+
+async function sendFeedback() {
+  const text = $('fb-text').value.trim();
+  if (!text) { $('fb-err').textContent = 'Write a message first.'; return; }
+  if (text.length > feedback.MAX_LENGTH) { $('fb-err').textContent = 'That message is too long.'; return; }
+  $('fb-err').textContent = '';
+  $('fb-send').disabled = true;
+  $('fb-send').textContent = 'SENDING…';
+  // A slow network shouldn't keep the dialog open: the message is already saved and keeps trying.
+  const slow = new Promise((resolve) => setTimeout(() => resolve('queued'), 8000));
+  const result = await Promise.race([feedback.send(text, fbMood), slow]);
+  if (result === 'refused') {
+    $('fb-send').disabled = false;
+    $('fb-send').textContent = 'SEND';
+    $('fb-err').textContent = "Mission control couldn't take that message.";
+    return;
+  }
+  sfx.start();
+  $('fb-done-text').textContent = result === 'sent'
+    ? 'Mission control got your message.'
+    : 'Your message is saved. It will fly to mission control the next time this iPad is online.';
+  fbPane('done', 'THANK YOU!');
+}
+
+$('btn-feedback').onclick = openFeedback;
+$('fb-on').onclick = () => { feedback.turnOn(); sfx.start(); startFeedback(); setTimeout(() => $('fb-text').focus(), 50); };
+$('fb-later').onclick = () => { sfx.key(); closeFeedback(); };
+$('fb-cancel').onclick = () => { sfx.key(); closeFeedback(); };
+$('fb-ok').onclick = () => { sfx.key(); closeFeedback(); };
+$('fb-send').onclick = sendFeedback;
+$('fb-text').addEventListener('input', () => { $('fb-err').textContent = ''; renderFbCount(); });
+$('fb-off').onclick = () => {
+  if (!confirm('Turn off feedback? Messages sent from this iPad will be deleted.')) return;
+  sfx.key();
+  feedback.turnOff();
+  closeFeedback();
+};
 
 // ------------------------------------------------------------------ wake lock & SW
 
@@ -911,6 +1004,7 @@ renderSkyBtn();
 goHome();
 requestAnimationFrame(frame);
 board.sync();
+feedback.sync();
 
 // Handy for debugging in the console
 window.calcunaut = { scene, get game() { return game; }, countdownSeconds, handleMilestone, showHomeRocket };
