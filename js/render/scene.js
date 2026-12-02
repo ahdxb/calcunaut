@@ -1132,10 +1132,13 @@ export class Scene {
     else if (lt < 0.6) c.drawImage(this.arms, Math.round(lt * 30), 0);
     const lit = v.boosters || [false, false, false, false, false];
     const count = lit.filter(Boolean).length;
-    let rise = 0;
-    if (lifting) rise = (this.padTop - 73 - this.flightY) * ease(clamp((lt - 0.4) / (v.liftDur - 0.4)) ** 1.6);
+    // Climb progress 0..1; it also drifts the rocket from the pad over to where drawFlightPhase draws it
+    // (centred, swaying), so the hand-over to flight has no sideways jump
+    const f = lifting ? ease(clamp((lt - 0.4) / (v.liftDur - 0.4)) ** 1.6) : 0;
+    const rise = (this.padTop - 73 - this.flightY) * f;
     const shake = !lifting && count >= 4 ? (((t / 45) | 0) % 2) : 0;
-    const rx = this.padCx - 19 + shake;
+    const sway = Math.round(Math.sin(t / 500) * 2);
+    const rx = this.padCx + (this.W / 2 - this.padCx + sway) * f - 19 + shake;
     const ry = this.padTop - 73 - rise;
     // Smoke
     const smoke = lifting ? 5 + Math.min(10, lt * 6) : v.phase === 'abort' ? 6 : count;
