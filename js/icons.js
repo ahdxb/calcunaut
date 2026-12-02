@@ -310,3 +310,51 @@ export function rankURL(index, top, scale = 3) {
   }
   return cache.get(k);
 }
+
+// ---------------------------------------------------------------- home footer buttons
+
+// 12×12 one-colour glyphs, drawn as inline SVG in currentColor so a palette change recolours them.
+// '#' = the glyph, 'x' = the "off" mark, drawn at full strength while the rest is dimmed.
+const GLYPHS = {
+  progress: ['........###.', '........###.', '........###.', '........###.', '....###.###.', '....###.###.', '....###.###.', '....###.###.', '###.###.###.', '###.###.###.', '###.###.###.', '############'],
+  auto: ['...#........', '.#...#......', '..###.......', '#.###.#.....', '..###.......', '.#...#......', '...#....###.', '.......##...', '......##....', '......##....', '.......##...', '........###.'],
+  day: ['.....##.....', '.....##.....', '.#........#.', '..#.####.#..', '...######...', '##.######.##', '##.######.##', '...######...', '..#.####.#..', '.#........#.', '.....##.....', '.....##.....'],
+  dusk: ['............', '.....##.....', '.#...##...#.', '..#......#..', '....####....', '...######...', '..########..', '############', '............', '..########..', '............', '....####....'],
+  night: ['....####....', '..#####.....', '.####.......', '.###........', '####.....#..', '###.....###.', '###......#..', '####........', '.###........', '.####.......', '..#####.....', '....####....'],
+  music: ['............', '....#######.', '....#######.', '....#.....#.', '....#.....#.', '....#.....#.', '....#.....#.', '..###...###.', '.####..####.', '.####..####.', '..##....##..', '............'],
+  sound: ['............', '.....#......', '....##...#..', '...###....#.', '######..#..#', '######...#.#', '######...#.#', '######..#..#', '...###....#.', '....##...#..', '.....#......', '............'],
+  soundOff: ['............', '.....#......', '....##......', '...###......', '######.x...x', '######..x.x.', '######...x..', '######..x.x.', '...###.x...x', '....##......', '.....#......', '............'],
+};
+
+function glyphRects(rows, ch) {
+  let r = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      if (row[x] !== ch) { x++; continue; }
+      let w = 1;
+      while (row[x + w] === ch) w++;
+      r += `<rect x="${x}" y="${y}" width="${w}" height="1"/>`;
+      x += w;
+    }
+  });
+  return r;
+}
+
+/** A footer button glyph as SVG markup: 'progress', a sky ('auto', 'day', 'dusk', 'night'), 'music' or 'sound'. off = dimmed and crossed out. */
+export function glyphSVG(name, off = false, scale = 3) {
+  const s = 12 * scale;
+  let body;
+  if (name === 'music' && off) {
+    // The note dimmed, then a thick slash with a gap cut around it in the button's face colour.
+    let cut = '', slash = '';
+    for (let i = 0; i < 12; i++) {
+      cut += `<rect x="${i - 1}" y="${i}" width="4" height="1"/>`;
+      slash += `<rect x="${i}" y="${i}" width="2" height="1"/>`;
+    }
+    body = `<g opacity=".45">${glyphRects(GLYPHS.music, '#')}</g><g fill="var(--btn-sh)">${cut}</g>${slash}`;
+  } else {
+    const rows = GLYPHS[name === 'sound' && off ? 'soundOff' : name];
+    body = `<g opacity="${off ? 0.45 : 1}">${glyphRects(rows, '#')}</g>${glyphRects(rows, 'x')}`;
+  }
+  return `<svg viewBox="0 0 12 12" width="${s}" height="${s}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+}

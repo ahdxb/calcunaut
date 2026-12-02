@@ -6,7 +6,7 @@ import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
 import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
-import { iconURL, avatarURL, avatarPixels, guestURL, patchURL, rankURL, LOOK_PARTS, normLook } from './icons.js';
+import { iconURL, avatarURL, avatarPixels, guestURL, patchURL, rankURL, LOOK_PARTS, normLook, glyphSVG } from './icons.js';
 import { ROCKETS, PAINTS, rocketById, paintById, buildRocket, silhouette } from './render/rockets.js';
 import { TRAILS, TrailFx, trailById, trailIconURL } from './render/trails.js';
 import { scaledURL } from './render/pixel.js';
@@ -157,20 +157,33 @@ function nextTrivia() {
 }
 
 function renderSoundBtn() {
-  const m = store.setting('muted');
-  $('btn-sound').textContent = m ? 'SOUND: OFF' : 'SOUND: ON';
+  const m = !!store.setting('muted');
+  setSwitch($('btn-sound'), 'sound', 'Sound', !m);
   setMuted(m);
 }
 
 function renderMusicBtn() {
   const on = store.setting('music') !== false;
-  $('btn-music').textContent = on ? 'MUSIC: ON' : 'MUSIC: OFF';
+  setSwitch($('btn-music'), 'music', 'Music', on);
   setMusicOn(on);
 }
 
 const THEMES = ['auto', 'day', 'dusk', 'night'];
 function renderSkyBtn() {
-  $('btn-sky').textContent = 'SKY: ' + (store.setting('theme') || 'auto').toUpperCase();
+  const t = store.setting('theme') || 'auto';
+  const b = $('btn-sky');
+  b.innerHTML = glyphSVG(t);
+  b.title = 'Sky: ' + t;
+  b.setAttribute('aria-label', b.title);
+}
+
+// Footer switches: the icon shows the state, and a switch that is off stays pushed in.
+function setSwitch(b, glyph, name, on) {
+  b.innerHTML = glyphSVG(glyph, !on);
+  b.classList.toggle('off', !on);
+  b.setAttribute('aria-label', name);
+  b.title = `${name}: ${on ? 'on' : 'off'}`;
+  b.setAttribute('aria-pressed', on);
 }
 
 function goHome() {
@@ -1301,12 +1314,8 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
 // Re-check the sky every minute while on the home screen
 setInterval(() => { if (view === 'home') applyPalette(wantedPalette()); }, 60000);
 
-// Sky override button lives in the home footer
-const skyBtn = document.createElement('button');
-skyBtn.id = 'btn-sky';
-skyBtn.className = 'btn small';
-$('btn-music').before(skyBtn);
-skyBtn.onclick = () => {
+$('btn-progress').innerHTML = glyphSVG('progress');
+$('btn-sky').onclick = () => {
   const cur = store.setting('theme') || 'auto';
   store.setSetting('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   renderSkyBtn();
