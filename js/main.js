@@ -34,9 +34,10 @@ if (selectedPlayer !== 'guest' && !store.getPlayer(selectedPlayer)) selectedPlay
 const LEVEL_DESC = {
   laika: 'Bonds to 10 · Doubles · + and − up to 10 · Crossing 10 · Steps of 1, 2, 10',
   gagarin: 'Facts to 20 both ways · Halves · Tens · Sums to 100 · 4 + 4 + 4',
-  armstrong: 'Multiplications up to 10 · Subtractions up to 100',
-  musk: 'Additions up to 1000 · Multiplications up to 20',
-  quill: 'Divisions up to 100 · GCD and LCM up to 100',
+  tereshkova: 'Times tables both ways · Adding 9 · Hundreds · 52 − 8 · Halves · 14 × 6',
+  armstrong: 'Divisions · 47 × 6 · × and ÷ by 10, 100, 1000 · Fractions · % · Decimals',
+  musk: 'GCD, LCM · 23 × 14 · Squares, roots, powers · Negatives · Equations · %',
+  quill: '58 × 73 · 347 × 6 · Squares and roots · 4 digits ÷ 1 · 645 + 378 · % · Cubes',
 };
 
 // ------------------------------------------------------------------ theme and stage
@@ -145,7 +146,7 @@ function renderMissions() {
       </div>
       <div class="best">${selectedPlayer !== 'guest' ? `BEST<b>${best || '—'}</b>` : ''}</div>`;
     b.querySelector('.name span').textContent = lv.name.toUpperCase();
-    b.querySelector('.inc').textContent = LEVEL_DESC[lv.id] + (i > 0 ? ' + all easier' : '');
+    b.querySelector('.inc').textContent = LEVEL_DESC[lv.id] + (i > 0 ? ' + easier' : '');
     b.onclick = () => { selectedLevel = lv.id; store.setSetting('lastLevel', lv.id); sfx.key(); renderMissions(); };
     wrap.appendChild(b);
   });
@@ -702,7 +703,8 @@ function startGame() {
   const p = store.getPlayer(selectedPlayer);
   $('g-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2, p.look) : guestURL(2)}"><span></span>`;
   $('g-player').querySelector('span').textContent = (p ? p.name : 'Guest').toUpperCase();
-  $('g-mission').textContent = LEVELS[levelIndex(selectedLevel)].name.toUpperCase();
+  const glv = LEVELS[levelIndex(selectedLevel)];
+  $('g-mission').textContent = (glv.short || glv.name).toUpperCase();
   $('g-score').textContent = '0';
   lastStatus = '';
   setFeedback('', '', 0);
@@ -995,7 +997,7 @@ function drawChart(cv, recs) {
   const max = Math.max(...recs.map((x) => x.score), 10);
   const n = recs.length;
   const bw = Math.max(2, Math.floor((W - 8) / Math.max(n, 8)) - 2);
-  const colors = ['#7fe0a0', '#ffe066', '#ffa84a', '#ff6a6a', '#c88aff'];
+  const colors = ['#7fe0a0', '#c8ec6a', '#ffe066', '#ffa84a', '#ff6a6a', '#c88aff']; // the .d0–.d5 badge colours
   c.fillStyle = styles.getPropertyValue('--frame2');
   for (let y = 4; y < H - 4; y += 10) c.fillRect(4, y, W - 8, 1);
   recs.forEach((x, i) => {

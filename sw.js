@@ -1,6 +1,6 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Keep the number in step with js/version.js, which players see on the home screen.
-const VERSION = 'calcunaut-v18';
+const VERSION = 'calcunaut-v19';
 const SHELL = [
   './',
   'index.html',
@@ -35,7 +35,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never keeps an old file.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

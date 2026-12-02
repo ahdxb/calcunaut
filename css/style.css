@@ -92,7 +92,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mission .best b { display: block; font-size: 12px; color: var(--acc); font-weight: 400; margin-top: 4px; }
 .mission.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
 .badge { font-family: var(--pixel); font-size: 8px; padding: 4px 6px; color: #1a1028; }
-.d0 { background: #7fe0a0; } .d1 { background: #ffe066; } .d2 { background: #ffa84a; } .d3 { background: #ff6a6a; } .d4 { background: #c88aff; }
+.d0 { background: #7fe0a0; } .d1 { background: #c8ec6a; } .d2 { background: #ffe066; } .d3 { background: #ffa84a; } .d4 { background: #ff6a6a; } .d5 { background: #c88aff; }
 .home-actions { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; }
 .home-foot { display: flex; gap: 12px; justify-content: space-between; }
 .version { font-family: var(--pixel); font-size: 8px; color: var(--muted); text-align: right; margin-top: -4px; }
@@ -211,7 +211,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hrow .btn.small { font-size: 9px; padding: 8px 10px; margin: -6px 0; } /* as tall as the heading, so the row takes no extra room */
 .hbtns { display: flex; gap: 10px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } /* six missions: two even rows */
 .tabs button { font-family: var(--pixel); font-size: 9px; border: 0; padding: 9px 8px; color: #1a1028; opacity: .55; }
 .tabs button.sel { opacity: 1; box-shadow: 0 0 0 3px var(--fg); }
 .board-mission { display: flex; align-items: center; gap: 10px; font-size: 22px; color: var(--muted); }

@@ -11,7 +11,7 @@
 create table if not exists public.leaderboard (
   player_key  text        not null check (player_key ~ '^[0-9a-f]{32}$'),
   pid         text        not null,                -- sha256 of player_key: a public id the app uses to spot its own rows
-  level       text        not null check (level in ('laika', 'gagarin', 'armstrong', 'musk', 'quill')),
+  level       text        not null check (level in ('laika', 'gagarin', 'tereshkova', 'armstrong', 'musk', 'quill')),
   name        text        not null check (char_length(name) between 1 and 14),
   color       text        not null check (color ~ '^#[0-9a-fA-F]{6}$'),
   score       integer     not null check (score >= 0),
@@ -19,6 +19,10 @@ create table if not exists public.leaderboard (
   last_submit timestamptz not null default now(),
   primary key (player_key, level)
 );
+
+-- The mission list changes as missions are added; replace the check so re-running this file updates it.
+alter table public.leaderboard drop constraint if exists leaderboard_level_check;
+alter table public.leaderboard add constraint leaderboard_level_check check (level in ('laika', 'gagarin', 'tereshkova', 'armstrong', 'musk', 'quill'));
 
 create index if not exists leaderboard_level_score on public.leaderboard (level, score desc, updated_at);
 
@@ -39,15 +43,15 @@ declare
   v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
 begin
   if p_key is null or p_key !~ '^[0-9a-f]{32}$' then raise exception 'bad player key'; end if;
-  if p_level not in ('laika', 'gagarin', 'armstrong', 'musk', 'quill') then raise exception 'unknown mission'; end if;
+  if p_level not in ('laika', 'gagarin', 'tereshkova', 'armstrong', 'musk', 'quill') then raise exception 'unknown mission'; end if;
   if char_length(v_name) not between 1 and 14 then raise exception 'bad name'; end if;
   if p_color is null or p_color !~ '^#[0-9a-fA-F]{6}$' then raise exception 'bad colour'; end if;
   if p_score is null or p_correct is null or p_duration is null
      or p_score < 0 or p_correct < 0 or p_duration < 1 then raise exception 'bad numbers'; end if;
-  -- Ceilings from js/game.js: at most 60 points per right answer (12 s question, fast bonus),
+  -- Ceilings from js/game.js: at most 100 points per right answer (20 s question, fast bonus),
   -- plus 50 for liftoff, 100 for space and 100 × n for each of the 10 milestones (5500).
   -- Nobody answers more than about two questions a second.
-  if p_score > 60 * p_correct + 5650 then raise exception 'score not possible'; end if;
+  if p_score > 100 * p_correct + 5650 then raise exception 'score not possible'; end if;
   if p_correct > 2 * p_duration + 5 then raise exception 'too many answers for the time'; end if;
 
   insert into public.leaderboard as b (player_key, pid, level, name, color, score)

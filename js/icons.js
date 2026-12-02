@@ -58,20 +58,36 @@ const ICONS = {
     '..oooooooo..',
     '...oooooo...',
   ], { o: '#e8744a', O: '#a84a30', r: '#e8454a', w: '#ffffff', f: '#ffd040' }],
-  tape: [[
+  // Tereshkova's call sign was Chaika, the seagull.
+  gull: [[
     '............',
-    'kkkkkkkkkkkk',
-    'kOOOOOOOOOOk',
-    'kOyyyyyyyyOk',
-    'kOwkwOOwkwOk',
-    'kOkkkOOkkkOk',
-    'kOwkwOOwkwOk',
-    'kOyyyyyyyyOk',
-    'kOOOOOOOOOOk',
-    'kOOkkkkkkOOk',
-    'kkkkkkkkkkkk',
+    'k..........k',
+    'kg........gk',
+    'kgg......ggk',
+    '.ggg....ggg.',
+    '.gggg..gggg.',
+    '..ggwwwwgg..',
+    '...wwwwww...',
+    '...wkwwkw...',
+    '...wwyyww...',
+    '....wyyw....',
+    '.....ww.....',
+  ], { g: '#a8b0c0', w: '#ffffff', k: '#1a1a2a', y: '#ffd040' }],
+  // Jones, Ripley's ginger cat.
+  cat: [[
     '............',
-  ], { O: '#ff8a3a', y: '#ffe066', w: '#ffffff', k: '#1a1a2a' }],
+    '.O........O.',
+    '.OO......OO.',
+    '.OpO....OpO.',
+    '.OOoOooOoOO.',
+    'OOOOOOOOOOOO',
+    'OOgkOOOOkgOO',
+    'OOggOOOOggOO',
+    'oOOOwppwOOOo',
+    '.OOwwwwwwOO.',
+    '..OOwwwwOO..',
+    '....OOOO....',
+  ], { O: '#f0a040', o: '#b8682a', w: '#fff4e0', g: '#7fe070', k: '#1a1a1a', p: '#ff7aa8' }],
 };
 
 const cache = new Map();
