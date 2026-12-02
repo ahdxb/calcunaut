@@ -5,6 +5,10 @@
 // is a rest. Drum parts use k (kick), s (snare), h (closed hat), o (open hat).
 // Parts may have different lengths; each loops on its own.
 //
+// Instead of `parts`, a track can have `sections` (name -> parts) and a `form`
+// listing the order they play in. A form entry that is a list picks one of its
+// sections at random each time round, so long loops don't repeat exactly.
+//
 // Part options: wave (pulse12, pulse25, square, triangle, sine), vol, gate
 // (fraction of the note length that sounds), sustain, decay, vibrato (depth).
 
@@ -20,43 +24,159 @@ const arp8 = (n) => [0, 1, 2, 3, 2, 1, 0, 1].map((i) => `${n[i]} .`).join(' ');
 const bounce = (root, oct) => Array.from({ length: 8 }, (_, i) => `${root}${oct + (i % 2)} .`).join(' ');
 
 export const TRACKS = {
-  // Home screen: calm, a little dreamy. Am F C G.
+  // Home screen: calm, a little dreamy. A is the main tune over Am F C G, A2 a
+  // livelier answer to it, B a bridge over new chords, C a quiet interlude.
   home: {
     bpm: 96,
-    parts: [
-      {
-        wave: 'pulse25', vol: 0.065, vibrato: 0.008, decay: 0.15, sustain: 0.6,
-        seq: bars(
-          'E5 - - - D5 - C5 - D5 - - - E5 - - -',
-          'C5 - - - . . A4 - C5 - - - - - - -',
-          'G4 - - - C5 - E5 - G5 - - - E5 - D5 -',
-          'D5 - - - - - - - . . . . . . . .',
-          'E5 - - - D5 - C5 - A5 - - - G5 - E5 -',
-          'F5 - - - E5 - C5 - A4 - - - - - - -',
-          'G4 - - - C5 - D5 - E5 - - - G5 - - -',
-          'D5 - - - - - B4 - D5 - - - - - - -',
-        ),
-      },
-      {
-        wave: 'pulse12', vol: 0.03, gate: 0.6,
-        seq: bars(
-          arp(['A3', 'C4', 'E4', 'A4', 'C5']),
-          arp(['F3', 'A3', 'C4', 'F4', 'A4']),
-          arp(['C4', 'E4', 'G4', 'C5', 'E5']),
-          arp(['G3', 'B3', 'D4', 'G4', 'B4']),
-        ),
-      },
-      {
-        wave: 'triangle', vol: 0.2, gate: 0.8,
-        seq: bars(
-          'A2 - - - . . A2 - E2 - - - . . A2 -',
-          'F2 - - - . . F2 - C3 - - - . . F2 -',
-          'C3 - - - . . C3 - G2 - - - . . C3 -',
-          'G2 - - - . . G2 - D3 - - - . . G2 -',
-        ),
-      },
-      { drums: true, vol: 0.16, seq: 'k . . . h . . . . . k . h . . .' },
-    ],
+    form: ['A', 'A2', 'B', 'C', ['A2', 'A'], ['B', 'C']],
+    sections: {
+      A: [
+        {
+          wave: 'pulse25', vol: 0.065, vibrato: 0.008, decay: 0.15, sustain: 0.6,
+          seq: bars(
+            'E5 - - - D5 - C5 - D5 - - - E5 - - -',
+            'C5 - - - . . A4 - C5 - - - - - - -',
+            'G4 - - - C5 - E5 - G5 - - - E5 - D5 -',
+            'D5 - - - - - - - . . . . . . . .',
+            'E5 - - - D5 - C5 - A5 - - - G5 - E5 -',
+            'F5 - - - E5 - C5 - A4 - - - - - - -',
+            'G4 - - - C5 - D5 - E5 - - - G5 - - -',
+            'D5 - - - - - B4 - D5 - - - - - - -',
+          ),
+        },
+        {
+          wave: 'pulse12', vol: 0.03, gate: 0.6,
+          seq: bars(
+            arp(['A3', 'C4', 'E4', 'A4', 'C5']),
+            arp(['F3', 'A3', 'C4', 'F4', 'A4']),
+            arp(['C4', 'E4', 'G4', 'C5', 'E5']),
+            arp(['G3', 'B3', 'D4', 'G4', 'B4']),
+          ),
+        },
+        {
+          wave: 'triangle', vol: 0.2, gate: 0.8,
+          seq: bars(
+            'A2 - - - . . A2 - E2 - - - . . A2 -',
+            'F2 - - - . . F2 - C3 - - - . . F2 -',
+            'C3 - - - . . C3 - G2 - - - . . C3 -',
+            'G2 - - - . . G2 - D3 - - - . . G2 -',
+          ),
+        },
+        { drums: true, vol: 0.16, seq: 'k . . . h . . . . . k . h . . .' },
+      ],
+
+      // Same chords, a higher answering tune, walking bass, a soft backbeat.
+      A2: [
+        {
+          wave: 'pulse25', vol: 0.06, vibrato: 0.008, decay: 0.15, sustain: 0.6,
+          seq: bars(
+            'C6 - - - B5 - A5 - E5 - - - A5 - - -',
+            'A5 - - - G5 - F5 - C5 - - - - - - -',
+            'E5 - - - G5 - C6 - - - - - B5 - G5 -',
+            'D5 - - - - - - - G5 - - - - - - -',
+            'C6 - - - B5 - A5 - E5 - - - C6 - - -',
+            'A5 - - - C6 - F6 - - - - - E6 - C6 -',
+            'G5 - - - E5 - C5 - G5 - - - E5 - D5 -',
+            'D5 - - - - - - - - - - - . . . .',
+          ),
+        },
+        {
+          wave: 'pulse12', vol: 0.03, gate: 0.7,
+          seq: bars(
+            arp8(['A3', 'C4', 'E4', 'A4']),
+            arp8(['F3', 'A3', 'C4', 'F4']),
+            arp8(['C4', 'E4', 'G4', 'C5']),
+            arp8(['G3', 'B3', 'D4', 'G4']),
+          ),
+        },
+        {
+          wave: 'triangle', vol: 0.2, gate: 0.85,
+          seq: bars(
+            'A2 - - - E3 - - - A2 - - - C3 - - -',
+            'F2 - - - C3 - - - F2 - - - A2 - - -',
+            'C3 - - - G2 - - - C3 - - - E3 - - -',
+            'G2 - - - D3 - - - G2 - - - B2 - - -',
+          ),
+        },
+        { drums: true, vol: 0.15, seq: 'k . h . s . h . . . k . s . h .' },
+      ],
+
+      // Bridge: new chords (F G Em Am, Dm G C E), long singing notes. The E
+      // major at the end leads back home to A minor.
+      B: [
+        {
+          wave: 'pulse25', vol: 0.06, vibrato: 0.01, decay: 0.2, sustain: 0.6,
+          seq: bars(
+            'C5 - - - - - - - A4 - - - C5 - - -',
+            'D5 - - - - - - - B4 - - - D5 - - -',
+            'E5 - - - - - G5 - - - - - B5 - - -',
+            'A5 - - - - - - - - - - - - - - -',
+            'F5 - - - - - E5 - D5 - - - - - - -',
+            'D5 - - - - - C5 - B4 - - - - - - -',
+            'C5 - - - E5 - - - G5 - - - C6 - - -',
+            'B5 - - - - - - - G#5 - - - - - - -',
+          ),
+        },
+        {
+          wave: 'pulse12', vol: 0.028, gate: 0.6,
+          seq: bars(
+            arp(['F3', 'A3', 'C4', 'F4', 'A4']),
+            arp(['G3', 'B3', 'D4', 'G4', 'B4']),
+            arp(['E3', 'G3', 'B3', 'E4', 'G4']),
+            arp(['A3', 'C4', 'E4', 'A4', 'C5']),
+            arp(['D4', 'F4', 'A4', 'D5', 'F5']),
+            arp(['G3', 'B3', 'D4', 'G4', 'B4']),
+            arp(['C4', 'E4', 'G4', 'C5', 'E5']),
+            arp(['E3', 'G#3', 'B3', 'E4', 'G#4']),
+          ),
+        },
+        {
+          wave: 'triangle', vol: 0.2, gate: 0.9,
+          seq: bars(
+            'F2 - - - - - - - - - - - C3 - - -',
+            'G2 - - - - - - - - - - - D3 - - -',
+            'E2 - - - - - - - - - - - B2 - - -',
+            'A2 - - - - - - - - - - - E2 - - -',
+            'D2 - - - - - - - - - - - A2 - - -',
+            'G2 - - - - - - - - - - - D3 - - -',
+            'C3 - - - - - - - - - - - G2 - - -',
+            'E2 - - - - - - - - - - - B2 - - -',
+          ),
+        },
+        { drums: true, vol: 0.14, seq: 'k . . . h . . . k . . . h . . .' },
+      ],
+
+      // Interlude: no tune and no drums, just the chords and a soft bell.
+      C: [
+        {
+          wave: 'triangle', vol: 0.06, decay: 0.4, sustain: 0.3,
+          seq: bars(
+            'A5 - - - - - - - . . . . E5 - - -',
+            'C6 - - - - - - - . . . . A5 - - -',
+            'G5 - - - - - - - . . . . E5 - - -',
+            'B5 - - - - - - - . . . . D5 - - -',
+          ),
+        },
+        {
+          wave: 'pulse12', vol: 0.03, gate: 0.7,
+          seq: bars(
+            arp8(['A3', 'C4', 'E4', 'A4']),
+            arp8(['F3', 'A3', 'C4', 'F4']),
+            arp8(['C4', 'E4', 'G4', 'C5']),
+            arp8(['G3', 'B3', 'D4', 'G4']),
+          ),
+        },
+        {
+          wave: 'triangle', vol: 0.18, gate: 1,
+          seq: bars(
+            'A2 - - - - - - - - - - - - - - -',
+            'F2 - - - - - - - - - - - - - - -',
+            'C3 - - - - - - - - - - - - - - -',
+            'G2 - - - - - - - - - - - - - - -',
+          ),
+        },
+      ],
+    },
   },
 
   // On the launch pad: a tense pulse while the countdown runs. D minor.

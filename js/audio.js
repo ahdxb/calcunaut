@@ -135,7 +135,8 @@ export function engine(level) {
 
 // ------------------------------------------------------------------ music
 //
-// A tiny step sequencer: tracks (js/music.js) are loops of 16th-note steps.
+// A tiny step sequencer: tracks (js/music.js) are loops of 16th-note steps,
+// optionally split into sections that play in a (partly random) order.
 // Notes are scheduled slightly ahead on the audio clock, so timing stays tight
 // even when the page's frame rate stutters.
 
@@ -223,7 +224,24 @@ function startTrack(name) {
     delay.connect(wet).connect(duckBus);
     echo = [delay, fb, wet];
   }
-  return { name, def, out, echo, parts: def.parts.map(parsePart), step: 0, next: ctx.currentTime + 0.05 };
+  // A track is either one loop of parts, or named sections played in the
+  // order of its form (an entry that is a list picks one of them at random).
+  const sections = {};
+  for (const [key, parts] of Object.entries(def.sections || { main: def.parts })) {
+    const parsed = parts.map(parsePart);
+    sections[key] = { parts: parsed, length: Math.max(...parsed.map((x) => x.length)) };
+  }
+  const tr = { name, def, out, echo, sections, form: def.form || ['main'], formIdx: -1, step: 0, next: ctx.currentTime + 0.05 };
+  nextSection(tr);
+  return tr;
+}
+
+function nextSection(tr) {
+  tr.formIdx = (tr.formIdx + 1) % tr.form.length;
+  const entry = tr.form[tr.formIdx];
+  const key = Array.isArray(entry) ? entry[Math.floor(Math.random() * entry.length)] : entry;
+  tr.section = tr.sections[key];
+  tr.step = 0;
 }
 
 function stopTrack(tr) {
@@ -247,12 +265,12 @@ function pump() {
   if (tr.next < now - 0.1) tr.next = now + 0.02;
   const dt = stepSecs(tr.def);
   while (tr.next < now + LOOKAHEAD) {
-    for (const p of tr.parts) {
+    for (const p of tr.section.parts) {
       const ev = p.events[tr.step % p.length];
       if (ev) playEvent(tr, p, ev, tr.next, dt);
     }
     tr.next += dt;
-    tr.step++;
+    if (++tr.step >= tr.section.length) nextSection(tr);
   }
 }
 
