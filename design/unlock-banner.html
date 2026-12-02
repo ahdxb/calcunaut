@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · unlock banners</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  /* Colours, buttons, question card and dialog copied from css/style.css so the page also works as a local file. */
+  :root {
+    --bg: #1e1838; --fg: #f4ecd8; --muted: #a898b8; --acc: #ffb454;
+    --btn: #e8743b; --btn-fg: #1e1838; --btn-hi: #ffa86a; --btn-sh: #a8482a;
+    --go: #ffd27a; --go-fg: #1e1838; --go-hi: #fff0b8; --go-sh: #c8923a;
+    --frame: #c99a4a; --frame2: #6a4a2a; --ans-bg: #120c26; --good: #7fe0a0; --bad: #ff7070;
+    --pixel: 'Press Start 2P', ui-monospace, monospace;
+    --read: 'VT323', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 48px; color: #eee; font-family: system-ui, sans-serif; }
+  header, section { max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 8px; color: var(--acc); }
+  .intro { color: #aaa; font-size: 15px; margin: 0 0 32px; max-width: 900px; line-height: 1.45; }
+  h2.part { font-family: var(--pixel); font-size: 13px; color: var(--acc); margin: 48px auto 18px; max-width: 1240px; }
+  section { margin-bottom: 40px; }
+  section > h3 { font-family: var(--pixel); font-size: 12px; margin: 0 0 6px; color: var(--fg); }
+  section > .sub { color: #aaa; font-size: 14px; margin: 0 0 12px; max-width: 900px; line-height: 1.45; }
+  .pros { color: #9c9; font-size: 13px; margin: 8px 0 0; } .cons { color: #c99; font-size: 13px; margin: 2px 0 0; }
+
+  /* ---------- one iPad-landscape game screen, drawn full size and zoomed down ---------- */
+  .frame { width: 1180px; height: 760px; display: flex; zoom: .62; font-family: var(--read); color: var(--fg); background: #000; position: relative; overflow: hidden; box-shadow: 0 0 0 2px #333; }
+  .stage { position: relative; flex: 1 1 50%; overflow: hidden;
+    background:
+      radial-gradient(circle, #fff 1.5px, transparent 2px) 0 0 / 97px 83px,
+      radial-gradient(circle, #9a9ad0 1.5px, transparent 2px) 40px 30px / 61px 71px,
+      linear-gradient(#05041a, #120c34 60%, #1e1450);
+  }
+  .stage .rocket { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); }
+  .stage .rocket svg { width: 108px; height: auto; display: block; }
+  .stage .rocket .flame { display: block; margin: -4px auto 0; width: 30px; height: 46px; background: linear-gradient(#fff0b8, #ffa040 40%, #e8454a 80%, transparent); clip-path: polygon(0 0, 100% 0, 60% 100%, 40% 100%); animation: flick .12s steps(2) infinite; }
+  @keyframes flick { 50% { transform: scaleY(.85); } }
+  .stage .alt { position: absolute; left: 16px; top: 14px; font-family: var(--pixel); font-size: 14px; color: #c8f8ff; }
+  .side { position: relative; flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; gap: 12px; background: var(--bg); border-left: 6px solid var(--frame); padding: 14px 18px; }
+
+  .game-top { display: flex; align-items: center; gap: 10px; }
+  .chip { font-family: var(--pixel); font-size: 10px; padding: 8px 10px; background: var(--frame2); white-space: nowrap; }
+  .chip.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--frame2); color: var(--muted); }
+  .spacer { flex: 1; }
+  .score { font-family: var(--pixel); font-size: 11px; color: var(--muted); }
+  .score b { color: var(--acc); font-weight: 400; font-size: 14px; margin-left: 6px; }
+  .btn { font-family: var(--pixel); font-size: 13px; border: 0; padding: 14px 16px; background: var(--btn); color: var(--btn-fg);
+    box-shadow: inset -4px -4px 0 var(--btn-sh), inset 4px 4px 0 var(--btn-hi), 0 0 0 3px var(--frame2); }
+  .btn.icon { padding: 10px 12px; min-width: 44px; }
+  .btn-go { background: var(--go); color: var(--go-fg); box-shadow: inset -4px -4px 0 var(--go-sh), inset 4px 4px 0 var(--go-hi), 0 0 0 3px var(--frame2); }
+  .btn.big { font-size: 22px; padding: 20px; }
+  .status { font-family: var(--pixel); font-size: 12px; min-height: 18px; display: flex; justify-content: space-between; gap: 8px; }
+  .status .hl { color: var(--acc); }
+  .qcard { padding: 16px; box-shadow: inset 0 0 0 4px var(--frame), inset 0 0 0 8px var(--frame2); display: flex; flex-direction: column; gap: 12px; }
+  .question { font-family: var(--pixel); font-size: 44px; line-height: 1.3; text-align: center; white-space: nowrap; }
+  .answer { font-family: var(--pixel); font-size: 40px; text-align: center; padding: 14px 8px 12px; min-height: 76px; background: var(--ans-bg); color: var(--acc); box-shadow: inset 0 0 0 4px var(--frame); }
+  .answer .caret { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .feedback { font-family: var(--pixel); font-size: 12px; text-align: center; min-height: 16px; color: var(--good); }
+  .keypad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 12px; padding: 4px; }
+  .keypad span { font-family: var(--pixel); font-size: 30px; display: grid; place-items: center; background: var(--btn); color: var(--btn-fg);
+    box-shadow: inset -5px -5px 0 var(--btn-sh), inset 5px 5px 0 var(--btn-hi), 0 0 0 3px var(--frame2); }
+  .keypad span.go { background: var(--go); box-shadow: inset -5px -5px 0 var(--go-sh), inset 5px 5px 0 var(--go-hi), 0 0 0 3px var(--frame2); }
+  .dim { opacity: .45; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .dialog { background: var(--bg); width: min(100%, 500px); padding: 22px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: inset 0 0 0 4px var(--frame), inset 0 0 0 8px var(--frame2), 0 0 0 4px #000; }
+  .dialog .h { font-family: var(--pixel); font-size: 18px; color: var(--acc); margin: 4px 0 0; font-weight: 400; text-align: center; }
+  .dialog .sub { font-size: 24px; margin: 0; color: var(--muted); text-align: center; line-height: 1.05; }
+  .unlock-name { font-family: var(--pixel); font-size: 20px; color: #ffd84a; text-shadow: 3px 3px 0 #8a3a1a; text-align: center; }
+  .showcase { width: 190px; height: 300px; align-self: center; background: #120c34; display: grid; place-items: center; box-shadow: inset 0 0 0 3px var(--frame2), 0 0 0 3px #000; }
+  .showcase svg { width: 90px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { padding: 10px 12px; box-shadow: inset 0 0 0 3px var(--frame2); }
+  .tile .k { font-family: var(--pixel); font-size: 8px; color: var(--muted); }
+  .tile .v { font-family: var(--pixel); font-size: 15px; color: var(--acc); margin-top: 8px; }
+  .row { display: flex; gap: 12px; } .row > * { flex: 1; }
+
+  /* pixel icons */
+  .ico svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
+
+  /* ---------- A: ribbon over the scoreboard ---------- */
+  .ribbon { position: absolute; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px 18px 12px;
+    background: var(--go); color: var(--go-fg); box-shadow: inset 0 -4px 0 var(--go-sh), inset 0 4px 0 var(--go-hi), 0 4px 0 var(--frame2), 0 7px 0 rgba(0,0,0,.35);
+    animation: ribbon 7s steps(1, end) infinite, ribbonSlide 7s ease-out infinite; }
+  .ribbon .ico { width: 34px; flex: none; }
+  .ribbon .t { font-family: var(--pixel); font-size: 10px; letter-spacing: 1px; color: #8a3a1a; }
+  .ribbon .n { font-family: var(--pixel); font-size: 18px; margin-top: 6px; }
+  .ribbon .x { margin-left: auto; font-size: 22px; color: #6a4a2a; text-align: right; line-height: .95; }
+  @keyframes ribbonSlide { 0% { transform: translateY(-110%); } 5%, 80% { transform: translateY(0); } 86%, 100% { transform: translateY(-110%); } }
+  @keyframes ribbon { }
+
+  /* ---------- B: toast in the sky ---------- */
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+    background: rgba(10, 8, 30, .86); color: #fff; box-shadow: inset 0 0 0 3px #ffd84a, 0 0 0 3px rgba(0,0,0,.5);
+    animation: toastSlide 7s ease-out infinite; }
+  .toast .ico { width: 40px; flex: none; }
+  .toast .t { font-family: var(--pixel); font-size: 10px; color: #ffd84a; }
+  .toast .n { font-family: var(--pixel); font-size: 18px; margin-top: 7px; }
+  .toast .x { font-size: 22px; color: #c8c0e0; margin-top: 4px; line-height: 1; }
+  @keyframes toastSlide { 0% { transform: translateY(140%); } 5%, 80% { transform: translateY(0); } 86%, 100% { transform: translateY(140%); } }
+  .toast.sparkle::after { content: ''; position: absolute; inset: -3px; box-shadow: 0 0 0 3px #fff; animation: flash 7s steps(1) infinite; pointer-events: none; }
+  @keyframes flash { 0%, 6% { opacity: 0; } 7%, 9% { opacity: 1; } 10%, 12% { opacity: 0; } 13%, 15% { opacity: 1; } 16%, 100% { opacity: 0; } }
+
+  /* ---------- C: corner badge on the scene ---------- */
+  .corner { position: absolute; right: 14px; top: 14px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px;
+    background: rgba(10, 8, 30, .86); box-shadow: inset 0 0 0 3px #ffd84a, 0 0 0 3px rgba(0,0,0,.5); animation: cornerPop 7s ease-out infinite; transform-origin: top right; }
+  .corner .ico { width: 26px; }
+  .corner .t { font-family: var(--pixel); font-size: 8px; color: #ffd84a; }
+  .corner .n { font-family: var(--pixel); font-size: 12px; color: #fff; margin-top: 5px; }
+  @keyframes cornerPop { 0% { transform: scale(0); } 4% { transform: scale(1.15); } 6%, 80% { transform: scale(1); } 85%, 100% { transform: scale(0); } }
+
+  /* ---------- D: earned strip on the results card ---------- */
+  .earned { padding: 12px 12px 10px; background: var(--ans-bg); box-shadow: inset 0 0 0 3px #ffd84a; }
+  .earned .lbl { font-family: var(--pixel); font-size: 9px; color: #ffd84a; }
+  .earned .items { display: flex; gap: 10px; margin-top: 10px; }
+  .earned .it { flex: 1; display: flex; align-items: center; gap: 10px; padding: 8px; box-shadow: inset 0 0 0 2px var(--frame2); animation: itemIn 7s ease-out infinite both; }
+  .earned .it:nth-child(2) { animation-delay: .25s; } .earned .it:nth-child(3) { animation-delay: .5s; }
+  .earned .it .ico { width: 28px; flex: none; }
+  .earned .it .k { font-family: var(--pixel); font-size: 7px; color: var(--muted); }
+  .earned .it .v { font-family: var(--pixel); font-size: 10px; color: var(--fg); margin-top: 5px; line-height: 1.3; }
+  @keyframes itemIn { 0% { transform: scale(0); } 6% { transform: scale(1.12); } 9%, 100% { transform: scale(1); } }
+
+  /* ---------- E: ribbons queued over the results ---------- */
+  .queue { position: absolute; left: 0; right: 0; top: 0; z-index: 20; }
+  .queue .ribbon { position: absolute; animation: none; transform: translateY(-110%); }
+  .queue .ribbon:nth-child(1) { animation: q1 9s ease-out infinite; }
+  .queue .ribbon:nth-child(2) { animation: q2 9s ease-out infinite; }
+  .queue .ribbon:nth-child(3) { animation: q3 9s ease-out infinite; }
+  @keyframes q1 { 0% { transform: translateY(-110%); } 3%, 28% { transform: translateY(0); } 32%, 100% { transform: translateY(-110%); } }
+  @keyframes q2 { 0%, 32% { transform: translateY(-110%); } 35%, 60% { transform: translateY(0); } 64%, 100% { transform: translateY(-110%); } }
+  @keyframes q3 { 0%, 64% { transform: translateY(-110%); } 67%, 92% { transform: translateY(0); } 96%, 100% { transform: translateY(-110%); } }
+
+  .pair { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { font-family: var(--pixel); font-size: 9px; color: var(--muted); margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UNLOCK BANNERS</h1>
+  <p class="intro">Today every unlock opens a full dialog: a new rocket pauses the flight mid-mission, and ranks, trails and patches each stack their own dialog on top of the results. These mockups swap them for banners that keep the game going. The banners slide in and out on a loop so you can see the motion. Screens are an iPad in landscape, scaled down.</p>
+</header>
+
+<section>
+  <h3>TODAY · full dialog, game paused</h3>
+  <p class="sub">For reference. It covers the whole math panel, stops the flight, and needs a tap on AWESOME! before play goes on.</p>
+  <div class="frame" id="today"></div>
+</section>
+
+<h2 class="part">DURING THE FLIGHT · new rocket</h2>
+
+<section>
+  <h3>A · ribbon over the scoreboard</h3>
+  <p class="sub">A GO-yellow strip slides down over the top row of the math panel (player, mission, score) for about 4 seconds, then slides back up. The question and keypad never move. No tap needed.</p>
+  <div class="frame" data-mid="ribbon"></div>
+  <p class="pros">+ Right where the eyes are, but only covers the row kids don't need while answering.</p>
+  <p class="cons">− Still on the math side, so it competes a little with the question.</p>
+</section>
+
+<section>
+  <h3>B · toast in the sky</h3>
+  <p class="sub">A dark box with a yellow frame rises from the bottom of the scene, in the same spot the space facts use on the home screen. White flash twice as it lands, then it sinks away. The math panel is untouched.</p>
+  <div class="frame" data-mid="toast"></div>
+  <p class="pros">+ Belongs to the rocket world, not the homework. Room for a short line ("flies on your next mission").</p>
+  <p class="cons">− Easy to miss when a kid is heads-down on the keypad. The jingle helps.</p>
+</section>
+
+<section>
+  <h3>C · badge in the corner</h3>
+  <p class="sub">The smallest option: a little framed badge pops into the top-right corner of the scene and stays a few seconds. The full story waits for the results card (see D).</p>
+  <div class="frame" data-mid="corner"></div>
+  <p class="pros">+ Barely any attention or space.</p>
+  <p class="cons">− On its own it may feel too quiet for something kids worked hard for; works best paired with D.</p>
+</section>
+
+<h2 class="part">AFTER THE MISSION · rank, trail, patch</h2>
+
+<section>
+  <h3>D · "you earned" strip on the results card</h3>
+  <p class="sub">Everything the mission earned sits together as one strip inside the results dialog, each item popping in one after the other. No extra dialogs to tap through.</p>
+  <div class="frame" data-end="earned"></div>
+  <p class="pros">+ One screen, one tap. Three unlocks cost three small tiles instead of three dialogs.</p>
+  <p class="cons">− Results card grows by one row; the showcase animation of the new paint or trail is gone (the hangar still has it).</p>
+</section>
+
+<section>
+  <h3>E · ribbons queued over the results</h3>
+  <p class="sub">The same ribbon as A, played one after another across the top of the screen while the results stay in view. Consistent with the in-flight banner.</p>
+  <div class="frame" data-end="queue"></div>
+  <p class="pros">+ Same look in flight and after; nothing to tap.</p>
+  <p class="cons">− With three unlocks it takes ~12 seconds; a kid who taps PLAY AGAIN right away skips them.</p>
+</section>
+
+<script>
+  // Tiny pixel-art icons: one character per pixel, '.' is empty.
+  const PAL = { R: '#e8454a', r: '#a82a3a', W: '#f4ecd8', w: '#b8b0c8', B: '#6ad8f0', b: '#3a8ad0', G: '#5a5274', Y: '#ffd84a', y: '#c8923a', O: '#ffa040', P: '#a878f0', p: '#7040c0', K: '#1e1838', T: '#5ee0c8' };
+  const ICONS = {
+    rocket: ['....R....', '...RRR...', '...WWW...', '..WWWWW..', '..WWBWW..', '..WBbBW..', '..WWBWW..', '..WWWWW..', '..WWWWW..', '..wRRRw..', '.RWWWWWR.', 'RRWWWWWRR', 'RR.GGG.RR', 'R..GGG..R'],
+    rank: ['.........', 'Y.......Y', 'YY.....YY', 'YyY...YyY', '.YyY.YyY.', '..YyYyY..', '...YyY...', 'Y...Y...Y', 'YY.....YY', 'YyY...YyY', '.YyY.YyY.', '..YyYyY..', '...YyY...', '....Y....'],
+    trail: ['....P....', '...PPP...', '....P....', '.........', 'P.....T..', '.....TTT.', '......T..', '..Y......', '.YYY.....', '..Y...P..', '.....PPP.', '......P..', '...T.....', '..TTT....'],
+    patch: ['...yyy...', '..yYYYy..', '.yYKKKYy.', 'yYKKWKKYy', 'yYKWRWKYy', 'yYKKWKKYy', 'yYKWWWKYy', '.yYKKKYy.', '..yYYYy..', '...yyy...', '...R.R...', '..RR.RR..', '..R...R..', '.........'],
+  };
+  const svg = (name) => {
+    const rows = ICONS[name];
+    let s = `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" xmlns="http://www.w3.org/2000/svg">`;
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (PAL[ch]) s += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${PAL[ch]}"/>`; }));
+    return s + '</svg>';
+  };
+  const ico = (n) => `<span class="ico">${svg(n)}</span>`;
+
+  const stage = (extra = '') => `<div class="stage"><div class="alt">MOON · 384,400 KM</div><div class="rocket">${svg('rocket')}<span class="flame"></span></div>${extra}</div>`;
+  const keypad = `<div class="keypad">${['7','8','9','4','5','6','1','2','3','⌫','0','GO'].map((k) => `<span class="${k === 'GO' ? 'go' : ''}">${k}</span>`).join('')}</div>`;
+  const side = (extra = '') => `<div class="side">
+      <div class="game-top"><span class="chip">MAYA</span><span class="chip ghost">GAGARIN</span><span class="spacer"></span><span class="score">SCORE <b>1240</b></span><span class="btn icon">II</span></div>
+      <div class="status"><span>STREAK <span class="hl">6</span></span><span>NEXT: MARS</span></div>
+      <div class="qcard"><div class="question">7 + 5 = ?</div><div class="answer">1<span class="caret">_</span></div><div class="feedback">&nbsp;</div></div>
+      ${keypad}${extra}</div>`;
+
+  // Today
+  document.getElementById('today').innerHTML = stage() + side(`<div class="overlay"><div class="dialog" style="align-items:center">
+      <h2 class="h">NEW ROCKET!</h2><div class="showcase">${svg('rocket')}</div><div class="unlock-name">TIN TOY</div>
+      <p class="sub">You reached the Moon! It's ready for your next mission.</p><span class="btn btn-go big" style="align-self:stretch;text-align:center">AWESOME!</span></div></div>`);
+
+  const MID = {
+    ribbon: () => stage() + side(`<div class="ribbon">${ico('rocket')}<div><div class="t">NEW ROCKET!</div><div class="n">TIN TOY</div></div><div class="x">flies on your<br>next mission</div></div>`),
+    toast: () => stage(`<div class="toast sparkle">${ico('rocket')}<div><div class="t">NEW ROCKET!</div><div class="n">TIN TOY</div><div class="x">You reached the Moon! It flies on your next mission.</div></div></div>`) + side(),
+    corner: () => stage(`<div class="corner">${ico('rocket')}<div><div class="t">NEW ROCKET!</div><div class="n">TIN TOY</div></div></div>`) + side(),
+  };
+
+  const results = (extra = '') => `<div class="overlay"><div class="dialog">
+      <h2 class="h">CRASHED!</h2>
+      <p class="sub">You flew past the Moon! The rocket ran out of thrust and fell back down.</p>
+      <div class="stats">${[['SCORE','1240'],['BEST','1240'],['REACHED','MOON'],['CORRECT','38/41'],['BEST STREAK','15'],['TIME','6:12']].map(([k,v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}</div>
+      ${extra}
+      <div class="row"><span class="btn btn-go" style="text-align:center">PLAY AGAIN</span><span class="btn" style="text-align:center">HOME</span></div></div></div>`;
+  const earnedItem = (icon, k, v) => `<div class="it">${ico(icon)}<div><div class="k">${k}</div><div class="v">${v}</div></div></div>`;
+  const ribbon = (icon, t, n, x) => `<div class="ribbon">${ico(icon)}<div><div class="t">${t}</div><div class="n">${n}</div></div><div class="x">${x}</div></div>`;
+
+  const END = {
+    earned: () => stage() + `<div class="side"><div class="game-top"><span class="chip">MAYA</span><span class="chip ghost">GAGARIN</span></div>${results(
+      `<div class="earned"><div class="lbl">YOU EARNED</div><div class="items">${earnedItem('rank', 'PROMOTED', 'PILOT<br>+ OCEAN PAINT')}${earnedItem('trail', 'NEW TRAIL', 'STARDUST')}${earnedItem('patch', 'PATCH', 'BRONZE')}</div></div>`)}</div>`,
+    queue: () => `<div class="queue">${ribbon('rank', 'PROMOTED!', 'PILOT', 'ocean paint<br>for your rocket')}${ribbon('trail', 'NEW TRAIL!', 'STARDUST', '15 right<br>in a row!')}${ribbon('patch', 'NEW PATCH!', 'GAGARIN: BRONZE', 'all the way to<br>the Space Station')}</div>`
+      + stage() + `<div class="side"><div class="game-top"><span class="chip">MAYA</span><span class="chip ghost">GAGARIN</span></div>${results()}</div>`,
+  };
+
+  document.querySelectorAll('[data-mid]').forEach((el) => { el.innerHTML = MID[el.dataset.mid](); });
+  document.querySelectorAll('[data-end]').forEach((el) => { el.innerHTML = END[el.dataset.end](); });
+
+  // Shrink the screens to fit narrow windows.
+  const fit = () => {
+    const z = Math.min(0.62, (document.querySelector('section').clientWidth) / 1184);
+    document.querySelectorAll('.frame').forEach((f) => { f.style.zoom = z; });
+  };
+  addEventListener('resize', fit);
+  fit();
+</script>
+</body>
+</html>

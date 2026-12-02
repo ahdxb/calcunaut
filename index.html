@@ -27,6 +27,10 @@
       <p id="trivia-text"></p>
       <button id="trivia-next" class="tiny-btn" aria-label="Show another space fact">NEXT FACT &gt;</button>
     </div>
+    <div id="toast" class="toast" role="status" hidden>
+      <img alt="">
+      <div><div class="t"></div><div class="n"></div><div class="x"></div></div>
+    </div>
   </div>
 
   <div id="side">
@@ -131,21 +135,17 @@
         <button id="btn-quit" class="btn">QUIT MISSION</button>
       </div>
     </div>
-    <div id="overlay-unlock" class="overlay unlock" hidden>
-      <div class="dialog">
-        <h2 id="u-title" class="h center">NEW ROCKET!</h2>
-        <canvas id="u-canvas" width="72" height="128"></canvas>
-        <div id="u-name" class="unlock-name"></div>
-        <p id="u-sub" class="center sub"></p>
-        <button id="btn-unlock-ok" class="btn btn-go big">AWESOME!</button>
-      </div>
-    </div>
     <div id="overlay-over" class="overlay" hidden>
       <div class="dialog">
         <h2 id="o-title" class="h center"></h2>
         <p id="o-sub" class="center sub"></p>
         <div id="o-stats" class="stats"></div>
         <div id="o-record" class="record" hidden>NEW RECORD!</div>
+        <div id="o-earned" class="earned" hidden>
+          <div class="trivia-label">YOU EARNED</div>
+          <div id="o-earned-items" class="earned-items"></div>
+          <div id="o-earned-guest" class="earned-guest">Make a player on the home screen to keep them.</div>
+        </div>
         <div class="trivia inline">
           <div id="o-trivia-label" class="trivia-label">SPACE FACT</div>
           <img id="o-trivia-img" class="spot-img" alt="" hidden>

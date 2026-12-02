@@ -340,9 +340,11 @@ function showcase(cv, { rocket, paint, trail, badge } = {}) {
 }
 
 // Unlocking: reaching a milestone for the first time can earn a new rocket mid-flight. Ranks (with their
-// paint jobs), trails and patches are worked out when the mission ends.
-const unlockQueue = []; // { kind, item, ... } waiting to be announced, oldest first
-let stopUnlockShow = null;
+// paint jobs), trails and patches are worked out when the mission ends. Nothing stops the game: a new rocket
+// gets a toast over the scene, and everything a mission earned is listed on the results card.
+const earned = []; // { kind, item, ... } this mission earned, oldest first
+const toastQueue = []; // unlocks waiting for their toast
+let toastTimer = 0;
 
 function handleMilestone(idx) {
   if (idx <= maxMilestone()) return;
@@ -352,67 +354,95 @@ function handleMilestone(idx) {
   const r = ROCKETS.find((x) => x.unlock === idx);
   if (!r) return;
   chooseRocket(r.id); // the new rocket flies on the next mission
-  unlockQueue.push({ kind: 'rocket', item: r, idx });
-  game.after(1.8, showUnlock); // let the milestone banner play first
+  const u = { kind: 'rocket', item: r, idx };
+  earned.push(u);
+  toastQueue.push(u);
+  game.after(1.8, showToast); // let the milestone banner play first
 }
 
-/** Queue what a finished mission earned, and put new paints and trails on the rocket straight away. */
-function queueHangarUnlocks(before, after) {
+/** Note what a finished mission earned, and put new paints and trails on the rocket straight away. */
+function addHangarUnlocks(before, after) {
   for (const u of hangar.newUnlocks(before, after)) {
     if (u.kind === 'rank' && u.paint) choose({ paint: u.paint.id });
     if (u.kind === 'trail') choose({ trail: u.item.id });
-    unlockQueue.push(u);
+    earned.push(u);
   }
 }
 
-const UNLOCK_TITLES = { rocket: 'NEW ROCKET!', rank: 'PROMOTED!', trail: 'NEW TRAIL!', patch: 'NEW PATCH!' };
-
-function unlockText(u) {
+/** [label, name, extra line, picture URL] for one unlock. */
+function unlockInfo(u) {
   switch (u.kind) {
     case 'rank':
-      return [u.item.name, `${u.item.answers} right answers! ` + (u.paint ? `You earned the ${u.paint.name} paint job for your rocket.` : '')];
+      return ['PROMOTED!', u.item.name, u.paint ? `+ ${u.paint.name} paint` : '', rankURL(u.index, hangar.RANKS.length - 1, 2)];
     case 'trail':
-      return [u.item.name + ' trail', `${u.item.streak} right answers in a row! Your rocket has a brand new trail.`];
+      return ['NEW TRAIL!', u.item.name, `${u.item.streak} in a row`, trailIconURL(u.item.id)];
     case 'patch':
-      return [`${u.level.name}: ${u.item.name}`, `You flew the ${u.level.name} mission all the way to ${placeName(u.item.milestone)}!`];
+      return ['NEW PATCH!', u.item.name, u.level.short || u.level.name, patchURL(u.level.icon, u.tier, false, 2)];
     default:
-      return [u.item.name, `${reachedText(u.idx)} It's ready for your next mission.`];
+      return ['NEW ROCKET!', u.item.name, 'Flies next mission', rocketThumb(u.item.id, look().paint, false)];
   }
 }
 
-function showUnlock() {
-  if (!unlockQueue.length || !$('overlay-unlock').hidden) return;
-  const u = unlockQueue.shift();
-  if (game && !game.over) { game.paused = true; engine(0); }
-  const guest = !store.getPlayer(selectedPlayer);
-  const [name, sub] = unlockText(u);
-  $('u-title').textContent = UNLOCK_TITLES[u.kind];
-  $('u-name').textContent = name.toUpperCase();
-  $('u-sub').textContent = sub + (guest ? ' Make a player on the home screen to keep it.' : '');
-  $('overlay-unlock').hidden = false;
+/** The toast's longer line, written for a kid who is still flying. */
+function toastLine(u) {
+  switch (u.kind) {
+    case 'rank': return `${u.item.answers} right answers!` + (u.paint ? ` You earned the ${u.paint.name} paint job.` : '');
+    case 'trail': return `${u.item.streak} right answers in a row!`;
+    case 'patch': return `You flew the ${u.level.name} mission all the way to ${placeName(u.item.milestone)}!`;
+    default: return `${reachedText(u.idx)} It flies on your next mission.`;
+  }
+}
+
+/** Slide the next waiting unlock in over the bottom of the scene for a few seconds. */
+function showToast() {
+  const el = $('toast');
+  if (!toastQueue.length || !el.hidden) return;
+  const u = toastQueue.shift();
+  const [label, name, , pic] = unlockInfo(u);
+  el.querySelector('img').src = pic;
+  el.querySelector('.t').textContent = label;
+  el.querySelector('.n').textContent = name.toUpperCase();
+  el.querySelector('.x').textContent = toastLine(u);
+  el.classList.toggle('tall', u.kind === 'rocket');
+  // On the home screen the space fact sits at the bottom of the scene, so the toast goes just above it.
+  el.style.bottom = $('trivia').hidden ? '' : $('trivia').offsetHeight + 24 + 'px';
+  el.classList.remove('out');
+  el.hidden = false;
   sfx.unlock();
-  if (stopUnlockShow) stopUnlockShow();
-  const lk = look();
-  if (u.kind === 'rocket') lk.rocket = u.item.id;
-  if (u.kind === 'trail') lk.trail = u.item.id;
-  if (u.kind === 'rank' && u.paint) lk.paint = u.paint.id;
-  stopUnlockShow = showcase($('u-canvas'), u.kind === 'patch'
-    ? { badge: patchURL(u.level.icon, u.tier, false, 3) }
-    : { ...lk, badge: u.kind === 'rank' ? rankURL(u.index, hangar.RANKS.length - 1, 2) : null });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add('out');
+    toastTimer = setTimeout(() => { el.hidden = true; showToast(); }, 400);
+  }, 4500);
 }
 
-function closeUnlock() {
-  if ($('overlay-unlock').hidden) return;
-  $('overlay-unlock').hidden = true;
-  if (stopUnlockShow) { stopUnlockShow(); stopUnlockShow = null; }
-  if (unlockQueue.length) { showUnlock(); return; }
-  if (game && !game.over && $('overlay-pause').hidden) { game.paused = false; engine(0.4); }
-  if (view === 'home') { renderPlayers(); renderMissions(); } // new ranks and patches
-  else if (view === 'hangar') renderHangar();
-  sfx.key();
+function clearToasts() {
+  toastQueue.length = 0;
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
 }
 
-$('btn-unlock-ok').onclick = closeUnlock;
+/** The "you earned" strip on the results card. */
+function renderEarned() {
+  const box = $('o-earned');
+  box.hidden = !earned.length;
+  if (!earned.length) return;
+  const items = earned.map((u, i) => {
+    const [label, name, extra, pic] = unlockInfo(u);
+    const el = document.createElement('div');
+    el.className = 'earned-item' + (u.kind === 'rocket' ? ' tall' : '');
+    el.style.animationDelay = `${0.3 + i * 0.25}s`;
+    el.innerHTML = '<img alt=""><div><div class="k"></div><b></b><span></span></div>';
+    el.querySelector('img').src = pic;
+    el.querySelector('.k').textContent = label.replace('!', '');
+    el.querySelector('b').textContent = name.toUpperCase();
+    el.querySelector('span').textContent = extra.toUpperCase();
+    return el;
+  });
+  $('o-earned-items').replaceChildren(...items);
+  $('o-earned-guest').hidden = !!store.getPlayer(selectedPlayer);
+  setTimeout(() => sfx.unlock(), 300);
+}
 
 // ------------------------------------------------------------------ new / edit player
 
@@ -656,10 +686,6 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) keypad.addEvent
 
 document.addEventListener('keydown', (e) => {
   if (!$('modal-player').hidden || !$('modal-feedback').hidden) return;
-  if (!$('overlay-unlock').hidden) {
-    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); closeUnlock(); }
-    return;
-  }
   if (view !== 'game' || !game) return;
   if (/^[0-9]$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('del');
@@ -724,7 +750,8 @@ function startGame() {
   setPilot();
   scene.setRocket(lk.rocket, false, lk);
   scene.trail.clear();
-  unlockQueue.length = 0;
+  earned.length = 0;
+  clearToasts();
   runSeen = [];
   runNew = [];
   game = new Game({ levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone });
@@ -760,9 +787,15 @@ function gameOver(rec) {
   } else if (!p) {
     guestCareer = after;
   }
-  queueHangarUnlocks(before, after);
+  addHangarUnlocks(before, after);
   releaseWakeLock();
-  if (rec.outcome === 'quit') { goHome(); showUnlock(); return; }
+  if (rec.outcome === 'quit') {
+    // No results card: anything new gets a toast on the home screen instead.
+    goHome();
+    toastQueue.push(...earned.filter((u) => u.kind !== 'rocket'));
+    showToast();
+    return;
+  }
   const [title, sub] = OUTCOME[rec.outcome] || OUTCOME.quit;
   $('o-title').textContent = title;
   let reached = sub;
@@ -787,9 +820,9 @@ function gameOver(rec) {
   $('o-trivia').textContent = spot ? spot.fact + (runNew.length > 1 ? ` (+${runNew.length - 1} more new in your log!)` : '') : randomTrivia();
   $('o-trivia-img').hidden = !spot;
   if (spot) $('o-trivia-img').src = sightingIconURL(spot.id);
+  renderEarned();
   $('overlay-over').hidden = false;
   playMusic('home');
-  showUnlock(); // anything this mission earned
 }
 
 $('btn-launch').onclick = () => { initAudio(); startGame(); };
