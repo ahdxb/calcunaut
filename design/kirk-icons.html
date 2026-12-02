@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · Kirk icon</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --pixel: 'Press Start 2P', ui-monospace, monospace; --read: 'VT323', ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 48px; color: #eee; font-family: system-ui, sans-serif; }
+  header, section, .menus, .zoom { max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 8px; color: #ffb454; }
+  .intro { color: #aaa; font-size: 15px; margin: 0 0 24px; max-width: 900px; line-height: 1.45; }
+  img { image-rendering: pixelated; display: block; }
+
+  .menus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 28px; }
+  .menu { padding: 14px; font-family: var(--read); background: var(--bg); color: var(--fg); }
+  .menu .t { font-family: var(--pixel); font-size: 11px; color: var(--acc); margin: 0 0 10px; }
+  .menu.day { --bg: #fff4d6; --fg: #5a3a2a; --muted: #9a7a62; --acc: #ff5a90; --frame2: #ffcf8a; }
+  .menu.dusk { --bg: #1e1838; --fg: #f4ecd8; --muted: #a898b8; --acc: #ffb454; --frame2: #6a4a2a; }
+  .menu.night { --bg: #0c0c28; --fg: #e0e4ff; --muted: #8088c0; --acc: #ffd84a; --frame2: #2a2a5a; }
+  .mission { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 3px var(--frame2); margin-bottom: 8px; }
+  .mission.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
+  .micon { width: 48px; height: 48px; display: grid; place-items: center; }
+  .mission .name { font-family: var(--pixel); font-size: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mission .inc { font-size: 18px; color: var(--muted); margin-top: 4px; }
+  .badge { font-family: var(--pixel); font-size: 7px; padding: 4px 6px; color: #1a1028; }
+  .d2 { background: #ffe066; } .d3 { background: #ffa84a; } .d4 { background: #ff6a6a; }
+
+  .zoom { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; color: #aaa; font-size: 12px; margin-bottom: 36px; }
+  .zoom figure { margin: 0; } .zoom figcaption { margin-top: 6px; font-family: var(--pixel); font-size: 8px; color: #ffb454; }
+
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .opt { background: #1a1a1a; border: 0; padding: 12px; text-align: left; color: #eee; cursor: pointer; box-shadow: inset 0 0 0 2px #333; font: inherit; }
+  .opt.on { box-shadow: inset 0 0 0 3px #ffb454; background: #221c10; }
+  .opt .row { display: flex; align-items: center; margin-bottom: 10px; }
+  .opt .sw { padding: 8px; display: grid; place-items: center; }
+  .opt b { font-family: var(--pixel); font-size: 9px; font-weight: 400; display: block; margin-bottom: 6px; color: #ffb454; }
+  .opt span { font-size: 13px; color: #bbb; line-height: 1.4; }
+  @media (max-width: 800px) { .menus { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kirk icon · 16×16</h1>
+  <p class="intro">Kirk still uses the Mars left over from the old mission, at 12×12. These are 16×16 proposals drawn at 3 px per pixel in the 48 px slot, like the new Laika and Gagarin, with the same dark outline. All originals: no starship from the show, no delta badge. Click one to put it in the menus (between Armstrong and Quill, on the day, dusk and night skies).</p>
+</header>
+
+<div class="menus" id="menus"></div>
+<div class="zoom" id="zoom"></div>
+<section><div class="opts" id="opts"></div></section>
+
+<script>
+const S = {};
+
+function gen(fn, n = 16) {
+  const rows = [];
+  for (let y = 0; y < n; y++) { let r = ''; for (let x = 0; x < n; x++) r += fn(x + 0.5, y + 0.5) || '.'; rows.push(r); }
+  return rows;
+}
+function ring(x, y, cx, cy, rx, ry, deg, w = 0.2) {
+  const a = deg * Math.PI / 180, dx = x - cx, dy = y - cy;
+  const u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a);
+  const e = Math.sqrt((u / rx) ** 2 + (v / ry) ** 2);
+  return { on: Math.abs(e - 1) < w, front: v > 0 };
+}
+/** Dark outline on the empty cells next to any of `solid`. */
+function outline(rows, solid, ch = 'o') {
+  const g = rows.map((r) => [...r]);
+  const is = (x, y) => solid.includes(rows[y]?.[x]);
+  for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++)
+    if (g[y][x] === '.' && (is(x + 1, y) || is(x - 1, y) || is(x, y + 1) || is(x, y - 1))) g[y][x] = ch;
+  return g.map((r) => r.join(''));
+}
+
+// ---- the current one (12×12, from js/icons.js)
+S.mars = [[
+  '..........r.',
+  '.........rw.',
+  '........rw..',
+  '...ooooo.f..',
+  '..oooooooo..',
+  '.ooOooooooo.',
+  '.oooooOoooo.',
+  'ooooooooOooo',
+  'ooOoooooooo.',
+  '.ooooooOoo..',
+  '..oooooooo..',
+  '...oooooo...',
+], { o: '#e8744a', O: '#a84a30', r: '#e8454a', w: '#ffffff', f: '#ffd040' }];
+
+// ---- A. Captain's tunic: gold shirt, black V collar, a silver inverted-V pin, braid on both cuffs.
+S.tunic16 = [[
+  '....oooooooo....',
+  '..ooYYkkkkyyoo..',
+  '.oYYyyykkyyyyyo.',
+  'oYyAyyyyyyyyAyyo',
+  'oyyAyyyyywyyAyyo',
+  'oyyAyyyysssyAyyo',
+  'oyyAyyyssyssAyyo',
+  'oyyAyyysAyAsAyyo',
+  'oyyAyyyAyyyAAyyo',
+  'oyyAyyyyyyyyAyyo',
+  'oyyAyyyyyyyyAyyo',
+  'oBBAyyyyyyyyABBo',
+  'okkAyyyyyyyyAkko',
+  'oBBAyyyyyyyyABBo',
+  'ooooyyyyyyyyoooo',
+  '...oooooooooo...',
+], { o: '#3a2a10', y: '#f0c030', Y: '#ffe48a', A: '#b8860e', k: '#1a1a1a', B: '#fff0a0', s: '#eef2fa', w: '#ffffff' }];
+
+// ---- B. The captain's chair: tall red back, armrests with the ship's buttons, on a pedestal.
+S.chair16 = [[
+  '....oooooooo....',
+  '...oggggggggo...',
+  '...ogchhcccgo...',
+  '...ogchccccgo...',
+  '...ogccccccgo...',
+  '...ogccccccgo...',
+  '...ogccccccgo...',
+  'oooogccccccgoooo',
+  'oRaBgccccccgGaYo',
+  'oaaagddddddgaaao',
+  'oooogddddddgoooo',
+  '....oooooooo....',
+  '......oaao......',
+  '......oaao......',
+  '....ooaaaaoo....',
+  '...oaaaaaaaao...',
+], { o: '#2a2a3a', g: '#9aa0b8', c: '#c8384a', h: '#ff7a8a', d: '#8a2030', a: '#6a6e88', R: '#ff4a4a', B: '#4ab0ff', G: '#5ae07a', Y: '#ffd84a' }];
+
+// ---- C. Warp: an original dart-shaped ship leaving streaks of stretched stars behind it.
+S.warp16 = (() => {
+  const body = gen((x, y) => {
+    const dy = Math.abs(y - 8);
+    if (x > 10 && x < 13 && dy < 1) return x < 11.5 ? 'h' : 'k';            // cockpit
+    if (x >= 4 && x < 15 && dy < Math.min(2.6, (15.2 - x) * 0.45)) return y > 8 ? 'd' : 's';
+    if (x >= 4 && x < 9 && dy >= 2 && dy < 2.6 + (9 - x) * 0.85) return y > 8 ? 'D' : 'f'; // swept fins
+  });
+  const g = outline(body, 'hkdsDf').map((r) => [...r]);
+  // engine glow behind the hull
+  for (const y of [6, 7, 8, 9]) { g[y][2] = 'B'; g[y][1] = 'b'; }
+  for (const y of [7, 8]) g[y][0] = 'b';
+  // stretched stars
+  const streak = (y, x0, x1) => { for (let x = x0; x <= x1; x++) if (g[y][x] === '.') g[y][x] = x === x1 ? 'W' : 'y'; };
+  streak(1, 0, 4); streak(14, 0, 4); streak(3, 0, 1); streak(12, 0, 1); streak(0, 9, 13); streak(15, 9, 13);
+  return [g.map((r) => r.join('')), { o: '#2a2a3a', s: '#dfe3ee', d: '#9aa0b8', f: '#e8454a', D: '#a82a30', h: '#c8f0ff', k: '#2a6ad8', B: '#5ae0ff', b: '#2a8ad8', y: '#ffd84a', W: '#ffffff' }];
+})();
+
+// ---- D. New worlds: a purple ringed planet, the old 12×12 idea redrawn with room for shading.
+S.planet16 = (() => {
+  const t = -22 * Math.PI / 180;
+  const body = gen((x, y) => {
+    const dx = x - 8, dy = y - 8;
+    const u = dx * Math.cos(t) + dy * Math.sin(t), v = -dx * Math.sin(t) + dy * Math.cos(t);
+    const e = Math.hypot(u / 7.7, v / 2.6), d = Math.hypot(dx, dy);
+    if (e > 0.74 && e < 1.02 && (v > 0 || d >= 4.7)) return v > 0 ? 'y' : 'Y'; // ring: front over the planet, back behind it
+    if (d < 4.7) return dx + dy < -3 ? 'h' : Math.floor((v + 6) / 1.6) % 2 ? 'p' : 'P'; // bands follow the ring
+  });
+  const g = outline(body, 'pPhyY').map((r) => [...r]);
+  for (const [x, y] of [[1, 1], [14, 2], [2, 14]]) g[y][x] = 'w';
+  return [g.map((r) => r.join('')), { o: '#2a1a4a', p: '#9a6ae8', P: '#6a3ab8', h: '#c8a8ff', y: '#ffd27a', Y: '#c89a4a', w: '#ffffff' }];
+})();
+
+// ---- E. Mixed: the gold tunic's star pin, big, as a mission patch shape. A gold shield with a silver star.
+S.shield16 = [[
+  '..oooooooooooo..',
+  '.oYYYYYYYYYYYYo.',
+  '.oYyyyyywyyyyAo.',
+  '.oYyyyyysyyyyAo.',
+  '.oYyyyysssyyyAo.',
+  '.oYysssssssssAo.',
+  '.oYyysssssssyAo.',
+  '.oYyyysssssyyAo.',
+  '.oYyyyssyssyyAo.',
+  '.oYyyssyyyssyAo.',
+  '.oyyyyyyyyyyyAo.',
+  '..oyyyyyyyyyAo..',
+  '..oyyyyyyyyyAo..',
+  '...oyyyyyyyAo...',
+  '....ooyyyAoo....',
+  '......oooo......',
+], { o: '#3a2a10', y: '#f0c030', Y: '#ffe48a', A: '#b8860e', s: '#dfe6f4', w: '#ffffff' }];
+
+// ---- F. The split-finger salute, with the gold tunic's cuff at the wrist.
+S.salute16 = [[
+  '....oo....oo....',
+  '.ooosso..osso...',
+  'ossFsso..ossooo.',
+  'ossFsso..ossFsso',
+  '.ossFssoossFsso.',
+  '.ossFssoossFsso.',
+  '.ossFssSsssFsso.',
+  'oosssssssssssso.',
+  'ssSssssssssssso.',
+  'ssSssssssssssso.',
+  'osSssssssssssso.',
+  '.osssssssssssso.',
+  '..osssssssssso..',
+  '.oBBBBBBBBBBBBo.',
+  '.oyyyyyyyyyyyyo.',
+  '.oyyyyyyyyyyyyo.',
+], { o: '#4a2a1a', s: '#f4c8a0', F: '#c8906a', S: '#d8a07a', y: '#f0c030', B: '#fff0a0' }];
+
+const OPTS = [
+  ['mars', 'Current · 12×12', 'Mars with a flag, left over from the old Musk mission. Nothing to do with Kirk.'],
+  ['tunic16', 'A · Captain\'s tunic', 'Gold shirt, black V collar, a silver inverted-V pin on the chest, light braid on both cuffs. A big gold block that reads on all three skies.'],
+  ['chair16', 'B · Captain\'s chair', 'Tall red back, silver frame, coloured buttons on the armrests, on a pedestal. "Captain" without a ship.'],
+  ['warp16', 'C · Warp', 'An original dart-shaped ship with a blue engine glow, stars stretched into streaks behind it. Red fins so it doesn\'t read as the show\'s ship.'],
+  ['planet16', 'D · New worlds', 'The purple ringed planet from the 12×12 list, now with shading, a back and front ring, and a few stars.'],
+  ['salute16', 'F · Split-finger salute', 'A raised hand, fingers parted in two pairs, thumb out, with a gold cuff from the tunic. Very recognisable, but it is Spock\'s greeting, not Kirk\'s.'],
+  ['shield16', 'E · Captain\'s shield', 'A gold shield with a silver star: a rank badge shape of our own, not the delta.'],
+];
+
+let pick = 'tunic16';
+
+function url([rows, colors], scale) {
+  const c = document.createElement('canvas'); c.width = rows[0].length * scale; c.height = rows.length * scale;
+  const x = c.getContext('2d');
+  rows.forEach((row, ry) => [...row].forEach((ch, rx) => { if (colors[ch]) { x.fillStyle = colors[ch]; x.fillRect(rx * scale, ry * scale, scale, scale); } }));
+  return c.toDataURL();
+}
+function img(sp, px) {
+  const n = sp[0].length, s = Math.max(1, Math.round(px / n));
+  return `<img alt="" src="${url(sp, s)}" width="${n * s}" height="${n * s}">`;
+}
+// The hangar's gold patch, same maths as patchURL in js/icons.js (sized from the icon).
+const GOLD = ['#8a6010', '#e8b830', '#fff0a0'];
+function patch([rows, colors], scale = 3) {
+  const n = rows.length, N = n + 6, c0 = N / 2 - 0.5, rIn = n / 2 + 0.9, rOut = n / 2 + 2.6;
+  const c = document.createElement('canvas'); c.width = c.height = N * scale;
+  const x = c.getContext('2d');
+  const px = (X, Y, col) => { x.fillStyle = col; x.fillRect(X * scale, Y * scale, scale, scale); };
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) {
+    const dx = X + 0.5 - c0, dy = Y + 0.5 - c0, d = Math.hypot(dx, dy);
+    if (d > rOut) continue;
+    if (d > rIn) { const l = (-dx - dy) / d; px(X, Y, l > 0.45 ? GOLD[2] : l < -0.45 ? GOLD[0] : GOLD[1]); continue; }
+    px(X, Y, '#1e2448');
+    const ch = rows[Y - 3]?.[X - 3];
+    if (ch && colors[ch]) px(X, Y, colors[ch]);
+  }
+  px(5, 2, '#ffffff'); px(4, 3, GOLD[2]);
+  return `<img alt="" src="${c.toDataURL()}" width="${N * scale}" height="${N * scale}">`;
+}
+
+// Neighbours in the menu, so Kirk is seen next to the icons around it.
+const ARM = S.moon = [[
+  '.......f....', '.......fRRR.', '.......fRWR.', '...yyyyf....', '..yyyyyfyy..', '.yyccyyfyyy.',
+  '.yyyyyyyycy.', 'yyyyyccyyyyy', 'yycyyyyyyyyy', '.yyyyyycyyy.', '..yyyyyyyy..', '...yyyyyy...',
+], { f: '#c8c8d8', R: '#e8454a', W: '#ffffff', y: '#e8e4c8', c: '#a8a48a' }];
+const TAPE = [[
+  '............', 'kkkkkkkkkkkk', 'kOOOOOOOOOOk', 'kOyyyyyyyyOk', 'kOwkwOOwkwOk', 'kOkkkOOkkkOk',
+  'kOwkwOOwkwOk', 'kOyyyyyyyyOk', 'kOOOOOOOOOOk', 'kOOkkkkkkOOk', 'kkkkkkkkkkkk', '............',
+], { O: '#ff8a3a', y: '#ffe066', w: '#ffffff', k: '#1a1a2a' }];
+
+function renderMenus() {
+  const rows = [[ARM, 'ARMSTRONG', 'MEDIUM', 2, 'Times tables · Numbers to 1000'], [S[pick], 'KIRK', 'HARD', 3, 'Division · Fractions · Decimals'], [TAPE, 'QUILL', 'VERY HARD', 4, 'Powers · Negatives · Equations']];
+  document.getElementById('menus').innerHTML = ['day', 'dusk', 'night'].map((s) => `<div class="menu ${s}"><p class="t">${s.toUpperCase()}</p>${
+    rows.map(([sp, n, d, i, inc]) => `<div class="mission${n === 'KIRK' ? ' sel' : ''}"><div class="micon">${img(sp, 48)}</div>
+      <div><div class="name"><span>${n}</span><span class="badge d${i}">${d}</span></div><div class="inc">${inc}</div></div></div>`).join('')
+  }</div>`).join('');
+  document.getElementById('zoom').innerHTML = OPTS.filter(([k]) => k !== 'mars').map(([k, t]) =>
+    `<figure>${img(S[k], 160)}<figcaption>${t.split(' · ')[0]} · ×10</figcaption></figure>`).join('');
+}
+function renderOpts() {
+  document.getElementById('opts').innerHTML = OPTS.map(([k, t, d]) => `<button class="opt${pick === k ? ' on' : ''}" data-k="${k}">
+    <div class="row">
+      <div class="sw" style="background:#fff4d6">${img(S[k], 48)}</div>
+      <div class="sw" style="background:#1e1838">${img(S[k], 48)}</div>
+      <div class="sw" style="background:#0c0c28">${img(S[k], 48)}</div>
+    </div>
+    <div class="row">
+      <div class="sw" style="background:#1e1838">${img(S[k], 32)}</div>
+      <div class="sw" style="background:#1e1838">${patch(S[k], 3)}</div>
+    </div>
+    <b>${t}</b><span>${d}</span></button>`).join('');
+}
+document.getElementById('opts').addEventListener('click', (e) => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  pick = b.dataset.k; renderMenus(); renderOpts();
+});
+renderMenus(); renderOpts();
+</script>
+</body>
+</html>

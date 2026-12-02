@@ -526,7 +526,7 @@ export const LEVELS = [
     slack: 1.6, flightSlack: 1.2,
   },
   {
-    id: 'armstrong', name: 'Kirk', diff: 'Hard', icon: 'mars',
+    id: 'armstrong', name: 'Kirk', diff: 'Hard', icon: 'tunic',
     types: ['div100', 'mul2d1', 'pow10', 'pm1000', 'fracof', 'percent', 'halfdbl', 'x5x25', 'dec'],
     weights: { div100: 3, mul2d1: 2, pow10: 2, pm1000: 2, fracof: 2, percent: 1, halfdbl: 1, x5x25: 1, dec: 1 },
     // A good Grade 5 student. Average t is 6.4 s, so a 50 s countdown; a solid player reaches space in about 75 s.
