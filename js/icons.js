@@ -99,21 +99,26 @@ const ICONS = {
     '...kbbbbbbbSk...',
     '...kkkkkkkkkk...',
   ], { k: '#1a1a2a', b: '#4a8ae0', s: '#dcdce8', S: '#8a8aa0', R: '#e8454a', w: '#ffffff', g: '#3a3a4a', m: '#c8c8d8', F: '#ff8a3a', f: '#c85a1a' }],
-  // Jones, Ripley's ginger cat.
-  cat: [[
-    '............',
-    '.O........O.',
-    '.OO......OO.',
-    '.OpO....OpO.',
-    '.OOoOooOoOO.',
-    'OOOOOOOOOOOO',
-    'OOgkOOOOkgOO',
-    'OOggOOOOggOO',
-    'oOOOwppwOOOo',
-    '.OOwwwwwwOO.',
-    '..OOwwwwOO..',
-    '....OOOO....',
-  ], { O: '#f0a040', o: '#b8682a', w: '#fff4e0', g: '#7fe070', k: '#1a1a1a', p: '#ff7aa8' }],
+  // HAL's camera eye: a red lens with a hot yellow centre in a black panel, framed in silver so it shows on the night sky.
+  // An original look-alike of the film computer.
+  hal: [[
+    '................',
+    '..ssssssssssss..',
+    '.sSSSSSSSSSSSSs.',
+    '.sSkkkkkkkkkkSs.',
+    '.sSkkkrrrrkkkSs.',
+    '.sSkkrRRRRrkkSs.',
+    '.sSkrRRyyRRrkSs.',
+    '.sSkrRyYYyRrkSs.',
+    '.sSkrRyYYyRrkSs.',
+    '.sSkrRRyyRRrkSs.',
+    '.sSkkrRRRRrkkSs.',
+    '.sSkkkrrrrkkkSs.',
+    '.sSkkkkkkkkkkSs.',
+    '.sSkkkkkkkkkkSs.',
+    '.sSSSSSSSSSSSSs.',
+    '..ssssssssssss..',
+  ], { s: '#5a5a6a', S: '#c8c8d8', k: '#0e0e14', r: '#6a0a0a', R: '#e8202a', y: '#ff8a3a', Y: '#ffe080' }],
 };
 
 const cache = new Map();

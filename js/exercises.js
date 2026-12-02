@@ -411,7 +411,7 @@ export const TYPES = {
     },
   },
 
-  // Ripley: an adult who is very good at mental calculation.
+  // HAL: an adult who is very good at mental calculation.
   mul2d2: {
     label: 'Two digits × two digits', sym: 'nn×nn', t: 20,
     gen() {
@@ -541,7 +541,7 @@ export const LEVELS = [
     slack: 1.3, flightSlack: 1.4,
   },
   {
-    id: 'quill', name: 'Ripley', diff: 'Nightmare', icon: 'cat',
+    id: 'quill', name: 'HAL', diff: 'Nightmare', icon: 'hal',
     types: ['mul2d2', 'mul3d1', 'sq2d', 'root4', 'div4d1', 'pm3d', 'pct3', 'chain', 'cubes'],
     weights: { mul2d2: 3, mul3d1: 2, sq2d: 2, root4: 1, div4d1: 2, pm3d: 2, pct3: 1, chain: 1, cubes: 1 },
     // An adult who is very good at mental calculation. Average t is 11.6 s, so a 65 s countdown;
