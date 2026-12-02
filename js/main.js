@@ -152,14 +152,12 @@ function renderPlayers() {
 function renderMissions() {
   const wrap = $('missions');
   wrap.innerHTML = '';
-  const c = career();
   LEVELS.forEach((lv, i) => {
     const b = document.createElement('button');
     b.className = 'mission' + (lv.id === selectedLevel ? ' sel' : '');
     const best = selectedPlayer !== 'guest' ? store.bestScore(selectedPlayer, lv.id) : 0;
-    const tier = hangar.patchTier(c, lv.id);
     b.innerHTML = `
-      <span class="micon"><img alt="" src="${iconURL(lv.icon)}">${tier >= 0 ? `<img class="mpatch" alt="${hangar.PATCH_TIERS[tier].name} patch" src="${patchURL(lv.icon, tier, false, 2)}">` : ''}</span>
+      <span class="micon"><img alt="" src="${iconURL(lv.icon)}"></span>
       <div>
         <div class="name"><span></span><span class="badge d${i}">${lv.diff.toUpperCase()}</span></div>
         <div class="inc"></div>
@@ -1067,7 +1065,7 @@ function openProgress() {
   body.innerHTML = `
     <div class="tiles">${tiles.map(([k]) => `<div class="tile"><div class="k">${k}</div><div class="v"></div></div>`).join('')}</div>
     <h2 class="h">BEST BY MISSION</h2>
-    <div class="bars">${missions.map((m) => `<div class="mbest"><img alt="" src="${iconURL(m.lv.icon)}"><span><span class="mn"></span><br><small style="color:var(--muted)">${m.n ? `${m.n} flight${m.n > 1 ? 's' : ''} · farthest: ${m.far}` : 'not flown yet'}</small></span><b>${m.best || '—'}</b></div>`).join('')}</div>
+    <div class="bars">${missions.map((m) => `<div class="mbest"><img alt="" src="${iconURL(m.lv.icon, 32)}"><span><span class="mn"></span><br><small style="color:var(--muted)">${m.n ? `${m.n} flight${m.n > 1 ? 's' : ''} · farthest: ${m.far}` : 'not flown yet'}</small></span><b>${m.best || '—'}</b></div>`).join('')}</div>
     <h2 class="h">ACCURACY BY EXERCISE</h2>
     <div class="bars">${typeOrder.map((t) => {
       const x = per[t];
@@ -1169,7 +1167,7 @@ async function renderBoard() {
     b.onclick = () => { if (l.id === boardLevel) return; sfx.key(); boardLevel = l.id; renderBoard(); };
     tabs.appendChild(b);
   });
-  $('b-mission').innerHTML = `<img alt="" src="${iconURL(lv.icon)}"><span><b></b><br></span>`;
+  $('b-mission').innerHTML = `<img alt="" src="${iconURL(lv.icon, 32)}"><span><b></b><br></span>`;
   $('b-mission').querySelector('b').textContent = lv.name.toUpperCase();
   $('b-mission').querySelector('span').append(LEVEL_DESC[lv.id]);
   renderBoardMe();

@@ -1,35 +1,46 @@
 // Small pixel icons (missions, player helmets) rendered to data URLs for use in the HTML UI.
+// Mission icons are 12×12 or 16×16: the home screen draws them 48 px wide, so 4 or 3 screen pixels per pixel.
 import { Buf, lerpHex, scaledURL } from './render/pixel.js';
 
 const ICONS = {
-  dog: [[
-    '.BB......BB.',
-    '.BBB....BBB.',
-    '.BBbbbbbbBB.',
-    '..bbbbbbbb..',
-    '.bbwkbbwkbb.',
-    '.bbwwbbwwbb.',
-    '.bbbbbbbbbb.',
-    '..bbbkkbbb..',
-    '..bbwkkwbb..',
-    '...bwwwwb...',
-    '....bppb....',
-    '.....pp.....',
-  ], { B: '#6a3a1a', b: '#c88a4a', w: '#ffffff', k: '#1a1a1a', p: '#ff7aa8' }],
-  helmet: [[
-    '...wwwwww...',
-    '..wwwwwwww..',
-    '.wwrrrrrrww.',
-    '.wrvvvvvvrw.',
-    'wwvvvvvvvvww',
-    'wwvhvvvvvvww',
-    'wwvvvvvvvvww',
-    'wwrvvvvvvrww',
-    '.wwrrrrrrww.',
-    '.wwwwwwwwww.',
-    '..gggggggg..',
-    '..gggggggg..',
-  ], { w: '#f4f4fa', r: '#e8454a', v: '#2a3a7a', h: '#8ab0ff', g: '#9a9ab0' }],
+  // Laika as in her photos: brown ears and eye patches, white blaze and muzzle, red collar with a tag.
+  laika: [[
+    '.O............O.',
+    '.OO..........OO.',
+    '.ObO........ObO.',
+    '.ObpO......OpbO.',
+    '.ObppO....OppbO.',
+    '.ObppbOOOObppbO.',
+    'ObbbbbbwwbbbbbbO',
+    'ObbBBbbwwbbBBbbO',
+    'ObBhkBbwwbBhkBbO',
+    'ObBkkBwwwwBkkBbO',
+    'ObbBBwwwwwwBBbbO',
+    '.ObbwwwwwwwwbbO.',
+    '.OwwwwkkkkwwwwO.',
+    '..OswwwkkwwwsO..',
+    '...ORrrrrrrRO...',
+    '.......yY.......',
+  ], { O: '#3a2010', b: '#a8683a', B: '#5a3018', p: '#ff9ab8', w: '#fff8ec', s: '#e0c8a8', k: '#1a1a1a', h: '#ffffff', r: '#e8454a', R: '#a82a30', y: '#ffd040', Y: '#c8922a' }],
+  // Gagarin's own helmet: red CCCP lettering on the brow (a hint at this size), dark visor, orange suit.
+  gagarin: [[
+    '....oooooooo....',
+    '..oowwwwwwwwoo..',
+    '.owwwwwwwwwwwwo.',
+    'owrrwrrwrrwrrwwo',
+    'owrrwrrwrrwrwwwo',
+    'owwwwwwwwwwwwwwo',
+    'owwvvvvvvvvvvwwo',
+    'owvhhvvvvvvvvvwo',
+    'owvhvvvvvvvvvvwo',
+    'owvvvvvvvvvvvvwo',
+    'owvvvvvvvvvvvvwo',
+    'owwwvvvvvvvvwwwo',
+    '.owwwwwwwwwwwwo.',
+    '..gggggggggggg..',
+    '.OOOOOOOOOOOOOO.',
+    'OOOOOOOOOOOOOOOO',
+  ], { o: '#6a6a80', w: '#f4f4fa', r: '#e8454a', v: '#1e2a5a', h: '#8ab0ff', g: '#9a9ab0', O: '#f0802a' }],
   moon: [[
     '.......f....',
     '.......fRRR.',
@@ -58,21 +69,21 @@ const ICONS = {
     '..oooooooo..',
     '...oooooo...',
   ], { o: '#e8744a', O: '#a84a30', r: '#e8454a', w: '#ffffff', f: '#ffd040' }],
-  // Tereshkova's call sign was Chaika, the seagull.
-  gull: [[
+  // Quill's cassette of his favourite songs.
+  tape: [[
     '............',
-    'k..........k',
-    'kg........gk',
-    'kgg......ggk',
-    '.ggg....ggg.',
-    '.gggg..gggg.',
-    '..ggwwwwgg..',
-    '...wwwwww...',
-    '...wkwwkw...',
-    '...wwyyww...',
-    '....wyyw....',
-    '.....ww.....',
-  ], { g: '#a8b0c0', w: '#ffffff', k: '#1a1a2a', y: '#ffd040' }],
+    'kkkkkkkkkkkk',
+    'kOOOOOOOOOOk',
+    'kOyyyyyyyyOk',
+    'kOwkwOOwkwOk',
+    'kOkkkOOkkkOk',
+    'kOwkwOOwkwOk',
+    'kOyyyyyyyyOk',
+    'kOOOOOOOOOOk',
+    'kOOkkkkkkOOk',
+    'kkkkkkkkkkkk',
+    '............',
+  ], { O: '#ff8a3a', y: '#ffe066', w: '#ffffff', k: '#1a1a2a' }],
   // Jones, Ripley's ginger cat.
   cat: [[
     '............',
@@ -98,12 +109,12 @@ function toURL(rows, colors, scale) {
   return b.canvas.toDataURL();
 }
 
-export function iconURL(name, scale = 4) {
+/** Mission icon for an <img> shown `px` CSS pixels wide, drawn at the nearest whole scale. */
+export function iconURL(name, px = 48) {
+  const [rows, colors] = ICONS[name];
+  const scale = Math.max(1, Math.round(px / rows.length));
   const k = name + scale;
-  if (!cache.has(k)) {
-    const [rows, colors] = ICONS[name];
-    cache.set(k, toURL(rows, colors, scale));
-  }
+  if (!cache.has(k)) cache.set(k, toURL(rows, colors, scale));
   return cache.get(k);
 }
 
@@ -238,22 +249,22 @@ const RIMS = [
 export function patchURL(icon, tier, locked = false, scale = 3) {
   const k = `patch${icon}${tier}${locked}${scale}`;
   if (!cache.has(k)) {
-    const S = 18, c = 8.5;
-    const b = new Buf(S, S);
     const [rows, colors] = ICONS[icon];
+    const n = rows.length, S = n + 6, c = S / 2 - 0.5, rIn = n / 2 + 0.9, rOut = n / 2 + 2.6; // 18×18 around a 12×12 icon
+    const b = new Buf(S, S);
     const rim = locked ? ['#3a3456', '#4a4468', '#5a5478'] : RIMS[tier];
     for (let y = 0; y < S; y++)
       for (let x = 0; x < S; x++) {
         const dx = x + 0.5 - c, dy = y + 0.5 - c, d = Math.hypot(dx, dy);
-        if (d > 8.6) continue;
-        if (d > 6.9) {
+        if (d > rOut) continue;
+        if (d > rIn) {
           const light = (-dx - dy) / d; // lit from the top left
           b.set(x, y, light > 0.45 ? rim[2] : light < -0.45 ? rim[0] : rim[1]);
           continue;
         }
         b.set(x, y, locked ? '#1c1830' : '#1e2448');
         const ch = rows[y - 3]?.[x - 3];
-        if (ch && colors[ch] && d < 6.9) b.set(x, y, locked ? '#3a3456' : colors[ch]);
+        if (ch && colors[ch] && d < rIn) b.set(x, y, locked ? '#3a3456' : colors[ch]);
       }
     if (!locked) { b.set(5, 2, '#ffffff'); b.set(4, 3, rim[2]); } // shine
     cache.set(k, scaledURL(b, scale));

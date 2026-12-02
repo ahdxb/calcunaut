@@ -501,7 +501,7 @@ export const TYPES = {
 // music: soundtrack style; uses tracks like 'flight-calm' from js/music.js where they exist.
 export const LEVELS = [
   {
-    id: 'laika', name: 'Laika', diff: 'Very easy', icon: 'dog', music: 'calm',
+    id: 'laika', name: 'Laika', diff: 'Very easy', icon: 'laika', music: 'calm',
     types: ['add10', 'bond10', 'double', 'cross10', 'sub10', 'steps'],
     weights: { add10: 3, bond10: 2, double: 1, cross10: 2, sub10: 2, steps: 2 },
     // Average t is 5 s, so a 50 s countdown. Flight only climbs for a child who knows the facts
@@ -509,7 +509,7 @@ export const LEVELS = [
     slack: 2.0, flightSlack: 1.5,
   },
   {
-    id: 'gagarin', name: 'Yuri Gagarin', diff: 'Easy', icon: 'helmet',
+    id: 'gagarin', name: 'Gagarin', diff: 'Easy', icon: 'gagarin',
     types: ['sub20', 'miss20', 'halves', 'tens', 'next10', 'add100', 'repeat'],
     weights: { sub20: 3, miss20: 2, halves: 1, tens: 2, next10: 2, add100: 3, repeat: 1 },
     // Average t is 5.4 s with Laika's questions mixed in, so a 45 s countdown. Laika's easier
@@ -518,7 +518,7 @@ export const LEVELS = [
     slack: 1.7, flightSlack: 1.3,
   },
   {
-    id: 'tereshkova', name: 'Valentina Tereshkova', short: 'Tereshkova', diff: 'Medium', icon: 'gull',
+    id: 'tereshkova', name: 'Armstrong', diff: 'Medium', icon: 'moon', // ids stay with their difficulty: saved scores and the world board use them
     types: ['mul10', 'mulback', 'pm9', 'hundreds', 'sub100', 'half200', 'times10', 'teenx', 'next100'],
     weights: { mul10: 4, mulback: 2, pm9: 2, hundreds: 2, sub100: 2, half200: 1, times10: 1, teenx: 1, next100: 1 },
     // End of Grade 2: times tables by heart both ways, mental work up to 1000. Average t is 5.7 s,
@@ -526,14 +526,14 @@ export const LEVELS = [
     slack: 1.6, flightSlack: 1.2,
   },
   {
-    id: 'armstrong', name: 'Neil Armstrong', diff: 'Hard', icon: 'moon',
+    id: 'armstrong', name: 'Kirk', diff: 'Hard', icon: 'mars',
     types: ['div100', 'mul2d1', 'pow10', 'pm1000', 'fracof', 'percent', 'halfdbl', 'x5x25', 'dec'],
     weights: { div100: 3, mul2d1: 2, pow10: 2, pm1000: 2, fracof: 2, percent: 1, halfdbl: 1, x5x25: 1, dec: 1 },
     // A good Grade 5 student. Average t is 6.4 s, so a 50 s countdown; a solid player reaches space in about 75 s.
     slack: 1.5, flightSlack: 1.25,
   },
   {
-    id: 'musk', name: 'James Kirk', diff: 'Very hard', icon: 'mars', // id kept from its old name: saved scores and the world board use it
+    id: 'musk', name: 'Quill', diff: 'Very hard', icon: 'tape',
     types: ['gcd', 'lcm', 'mul2d2e', 'squares', 'roots', 'powers', 'neg', 'eq', 'order', 'pct2'],
     weights: { gcd: 1, lcm: 1, mul2d2e: 2, squares: 2, roots: 1, powers: 1, neg: 2, eq: 2, order: 2, pct2: 1 },
     // A very good Grade 9 student. Average t is 8.1 s, so a 50 s countdown. Answers are slower, so the
@@ -541,7 +541,7 @@ export const LEVELS = [
     slack: 1.3, flightSlack: 1.4,
   },
   {
-    id: 'quill', name: 'Ellen Ripley', diff: 'Nightmare', icon: 'cat', // id kept from Peter Quill: saved scores and the world board use it
+    id: 'quill', name: 'Ripley', diff: 'Nightmare', icon: 'cat',
     types: ['mul2d2', 'mul3d1', 'sq2d', 'root4', 'div4d1', 'pm3d', 'pct3', 'chain', 'cubes'],
     weights: { mul2d2: 3, mul3d1: 2, sq2d: 2, root4: 1, div4d1: 2, pm3d: 2, pct3: 1, chain: 1, cubes: 1 },
     // An adult who is very good at mental calculation. Average t is 11.6 s, so a 65 s countdown;

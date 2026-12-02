@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · mission icons</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --pixel: 'Press Start 2P', ui-monospace, monospace; --read: 'VT323', ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 48px; color: #eee; font-family: system-ui, sans-serif; }
+  header, section, .menus { max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 8px; color: #ffb454; }
+  .intro { color: #aaa; font-size: 15px; margin: 0 0 24px; max-width: 900px; line-height: 1.45; }
+  img { image-rendering: pixelated; display: block; }
+
+  /* the three mission menus (day, dusk, night palettes from js/render/palettes.js), updated by the picks below */
+  .menus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 40px; }
+  .menu { padding: 14px; font-family: var(--read); background: var(--bg); color: var(--fg); }
+  .menu .t { font-family: var(--pixel); font-size: 11px; color: var(--acc); margin: 0 0 10px; }
+  .menu.day { --bg: #fff4d6; --fg: #5a3a2a; --muted: #9a7a62; --acc: #ff5a90; --frame2: #ffcf8a; }
+  .menu.dusk { --bg: #1e1838; --fg: #f4ecd8; --muted: #a898b8; --acc: #ffb454; --frame2: #6a4a2a; }
+  .menu.night { --bg: #0c0c28; --fg: #e0e4ff; --muted: #8088c0; --acc: #ffd84a; --frame2: #2a2a5a; }
+  .mission { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 3px var(--frame2); margin-bottom: 8px; }
+  .mission.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
+  .micon { position: relative; width: 48px; height: 48px; display: grid; place-items: center; }
+  /* taller bands: a 64 px icon slot */
+  .menus.big .mission { grid-template-columns: 64px 1fr; gap: 14px; padding: 10px 14px; }
+  .menus.big .micon { width: 64px; height: 64px; }
+  .menus.big .mission .name { font-size: 11px; }
+  .menus.big .mission .inc { font-size: 20px; }
+  .bandpick { max-width: 1240px; margin: 0 auto 10px; display: flex; gap: 8px; align-items: center; color: #aaa; font-size: 14px; }
+  .bandpick button { font-family: var(--pixel); font-size: 9px; padding: 8px 10px; background: #222; color: #ddd; border: 0; box-shadow: inset 0 0 0 2px #444; cursor: pointer; }
+  .bandpick button.on { box-shadow: inset 0 0 0 3px #ffb454; color: #ffb454; }
+  .zoom { max-width: 1240px; margin: 0 auto 40px; display: flex; gap: 24px; align-items: flex-end; color: #aaa; font-size: 13px; }
+  .zoom figure { margin: 0; } .zoom figcaption { margin-top: 6px; }
+  .mission .name { font-family: var(--pixel); font-size: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mission .inc { font-size: 18px; color: var(--muted); margin-top: 4px; }
+  .badge { font-family: var(--pixel); font-size: 7px; padding: 4px 6px; color: #1a1028; }
+  .d0 { background: #7fe0a0; } .d1 { background: #c8ec6a; } .d2 { background: #ffe066; } .d3 { background: #ffa84a; } .d4 { background: #ff6a6a; } .d5 { background: #c88aff; }
+
+  /* one block of options per mission */
+  section { margin-bottom: 36px; }
+  section h2 { font-family: var(--pixel); font-size: 12px; margin: 0 0 4px; color: #f4ecd8; display: flex; gap: 10px; align-items: center; }
+  section .why { color: #aaa; font-size: 14px; margin: 0 0 12px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .opt { background: #1a1a1a; border: 0; padding: 12px; text-align: left; color: #eee; cursor: pointer; box-shadow: inset 0 0 0 2px #333; font: inherit; }
+  .opt.on { box-shadow: inset 0 0 0 3px #ffb454; background: #221c10; }
+  .opt .row { display: flex; gap: 0; align-items: center; margin-bottom: 10px; }
+  .opt .sw { padding: 8px; display: grid; place-items: center; }
+    .opt .sw.small img { width: 32px; height: 32px; }
+    .opt b { font-family: var(--pixel); font-size: 9px; font-weight: 400; display: block; margin-bottom: 6px; color: #ffb454; }
+  .opt span { font-size: 13px; color: #bbb; line-height: 1.4; }
+  .opt .cur { color: #888; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mission icons</h1>
+  <p class="intro">Icons (12×12 as in the game, or 16×16 where marked) that tie to each mission's name. Click an option to put it in the three menus at the top (day, dusk and night skies). Each option shows the real 48 px menu size on the three backgrounds, the 32 px world-board size, and the gold patch from the hangar, which crops the corners.</p>
+</header>
+
+<div class="bandpick">Mission bands: <button data-band="small" class="on">CURRENT · 48 PX</button><button data-band="big">TALLER · 64 PX</button>
+  <span>In the taller bands a 16×16 icon is drawn at 4×, a 12×12 one at 5×.</span></div>
+<div class="menus" id="menus"></div>
+<div class="zoom" id="zoom"></div>
+<div id="sections"></div>
+
+<script>
+// ------------------------------------------------------------------ sprites (12×12, same format as js/icons.js)
+
+const S = {};
+
+// ---- Laika
+S.dog = [[
+  '.BB......BB.',
+  '.BBB....BBB.',
+  '.BBbbbbbbBB.',
+  '..bbbbbbbb..',
+  '.bbwkbbwkbb.',
+  '.bbwwbbwwbb.',
+  '.bbbbbbbbbb.',
+  '..bbbkkbbb..',
+  '..bbwkkwbb..',
+  '...bwwwwb...',
+  '....bppb....',
+  '.....pp.....',
+], { B: '#6a3a1a', b: '#c88a4a', w: '#ffffff', k: '#1a1a1a', p: '#ff7aa8' }];
+
+// Laika's real colouring: pale face, dark ears and eye patches, red collar with a tag.
+S.laika = [[
+  '.B........B.',
+  '.BB......BB.',
+  '.BpB....BpB.',
+  '.BBBbwwbBBB.',
+  '.Bbkbwwbkbb.',
+  '.bbbbwwbbbb.',
+  '.owwwwwwwwo.',
+  '.owwwkkwwwo.',
+  '..owwkkwwo..',
+  '...owwwwo...',
+  '...rrrrrr...',
+  '.....yy.....',
+], { B: '#5a3018', b: '#a8683a', w: '#fff8ec', o: '#c8a07a', k: '#1a1a1a', p: '#ff7aa8', r: '#e8454a', y: '#ffd040' }];
+
+// Laika at 16×16: dark outline, brown ears and eye patches with pink insides,
+// white blaze and muzzle, black nose and mouth, red collar with a gold tag.
+S.laika16 = [[
+  '.O............O.',
+  '.OO..........OO.',
+  '.ObO........ObO.',
+  '.ObpO......OpbO.',
+  '.ObppO....OppbO.',
+  '.ObppbOOOObppbO.',
+  'ObbbbbbwwbbbbbbO',
+  'ObbBBbbwwbbBBbbO',
+  'ObBhkBbwwbBhkBbO',
+  'ObBkkBwwwwBkkBbO',
+  'ObbBBwwwwwwBBbbO',
+  '.ObbwwwwwwwwbbO.',
+  '.OwwwwkkkkwwwwO.',
+  '..OswwwkkwwwsO..',
+  '...ORrrrrrrRO...',
+  '.......yY.......',
+], { O: '#3a2010', b: '#a8683a', B: '#5a3018', p: '#ff9ab8', w: '#fff8ec', s: '#e0c8a8', k: '#1a1a1a', h: '#ffffff', r: '#e8454a', R: '#a82a30', y: '#ffd040', Y: '#c8922a' }];
+
+// A paw print: pairs with Armstrong's boot print.
+S.paw = [[
+  '..bbb..bbb..',
+  '..bbb..bbb..',
+  '...b....b...',
+  'bb........bb',
+  'bbb......bbb',
+  'bbb.bbbb.bbb',
+  '.b.bbbbbb.b.',
+  '..bbbbbbbb..',
+  '.bbbbbbbbbb.',
+  '.bbbbbbbbbb.',
+  '.bbbbbbbbbb.',
+  '..bbb..bbb..',
+], { b: '#b8703a' }];
+
+// ---- Gagarin
+S.helmet = [[
+  '...wwwwww...',
+  '..wwwwwwww..',
+  '.wwrrrrrrww.',
+  '.wrvvvvvvrw.',
+  'wwvvvvvvvvww',
+  'wwvhvvvvvvww',
+  'wwvvvvvvvvww',
+  'wwrvvvvvvrww',
+  '.wwrrrrrrww.',
+  '.wwwwwwwwww.',
+  '..gggggggg..',
+  '..gggggggg..',
+], { w: '#f4f4fa', r: '#e8454a', v: '#2a3a7a', h: '#8ab0ff', g: '#9a9ab0' }];
+
+// Vostok 1: the ball-shaped capsule on its cone.
+S.vostok = [[
+  '.....a......',
+  '.....a......',
+  '...ssssss...',
+  '..sshsssss..',
+  '.sshsssssdd.',
+  '.ssssskksdd.',
+  '.ssssskksdd.',
+  '..sssssssd..',
+  '...ssssdd...',
+  '...rrrrrr...',
+  '..rrwrrrrr..',
+  '.rrrrrrrrrr.',
+], { s: '#dfe3ee', h: '#ffffff', d: '#9aa0b8', k: '#2a3a7a', a: '#9a9ab0', r: '#e8454a', w: '#ff9a9a' }];
+
+// ---- Tereshkova (call sign Chaika, the seagull)
+S.gull = [[
+  '............',
+  'k..........k',
+  'kg........gk',
+  'kgg......ggk',
+  '.ggg....ggg.',
+  '.gggg..gggg.',
+  '..ggwwwwgg..',
+  '...wwwwww...',
+  '...wkwwkw...',
+  '...wwyyww...',
+  '....wyyw....',
+  '.....ww.....',
+], { g: '#a8b0c0', w: '#ffffff', k: '#1a1a2a', y: '#ffd040' }];
+
+// A gull in flight, side view: grey wing up, white body, yellow beak.
+const GULL = [
+  '............',
+  '.kk.........',
+  '.kgg........',
+  '..ggg.......',
+  '..gggg......',
+  '...gggg.ww..',
+  '....gggwwKwy',
+  '.wwwwwwwwww.',
+  '...wwwwww...',
+];
+const GULL_C = { k: '#1a1a2a', g: '#a8b0c8', w: '#ffffff', K: '#1a1a2a', y: '#ffb020' };
+function over(bg, fg, dy = 0) { return bg.map((row, y) => [...row].map((ch, x) => { const f = fg[y - dy]?.[x]; return f && f !== '.' ? f : ch; }).join('')); }
+
+// ... across a sky disc.
+S.gullSky = [over([
+  '...bbbbbb...',
+  '.bbbbbbbbbb.',
+  '.bbbbbbbbbb.',
+  'bbbbbbbbbbbb',
+  'bbbbbbbbbbbb',
+  'bbbbbbbbbbbb',
+  'bbbbbbbbbbbb',
+  'bbbbbbbbbbbb',
+  'bbbbbbbbbbbb',
+  '.bbbbbbbbbb.',
+  '.bbbbbbbbbb.',
+  '...bbbbbb...',
+], GULL, 1), { ...GULL_C, b: '#5a9ae0' }];
+
+// ... in space, above the Earth: Chaika in orbit.
+S.gullEarth = [over([
+  '...nnnnnn...',
+  '.nnnnnnnnyn.',
+  '.nnnnnnnnnn.',
+  'nnnnnnnnnnnn',
+  'nnnnnnnnnnnn',
+  'nnnnnnnnnnnn',
+  'nnnnnnnnnnnn',
+  'nnnnnnnnnnnn',
+  'nnnnnnnnnnnn',
+  '.nnnbbbbbbn.',
+  '.bbbbbbGbbb.',
+  '...bbGGbb...',
+], GULL, 0), { ...GULL_C, n: '#1e2448', y: '#ffd84a', b: '#3a8ae8', G: '#5ad06a', g: '#a8b0c8' }];
+
+// ---- Armstrong
+S.moon = [[
+  '.......f....',
+  '.......fRRR.',
+  '.......fRWR.',
+  '...yyyyf....',
+  '..yyyyyfyy..',
+  '.yyccyyfyyy.',
+  '.yyyyyyyycy.',
+  'yyyyyccyyyyy',
+  'yycyyyyyyyyy',
+  '.yyyyyycyyy.',
+  '..yyyyyyyy..',
+  '...yyyyyy...',
+], { f: '#c8c8d8', R: '#e8454a', W: '#ffffff', y: '#e8e4c8', c: '#a8a48a' }];
+
+// "One small step": two ribbed boot prints, left then right.
+S.boot = [[
+  '.......kkk..',
+  '......kcccc.',
+  '......kkkkk.',
+  '......kcccc.',
+  '.kkk...kkk..',
+  'kcccc..kkk..',
+  'kkkkk.kcccc.',
+  'kcccc..kkk..',
+  '.kkk........',
+  '.kkk........',
+  'kcccc.......',
+  '.kkk........',
+], { k: '#6a6a7a', c: '#c8c8d0' }];
+
+// The lunar module, gold foil and splayed legs.
+S.lander = [[
+  '....ssss....',
+  '...sskkss...',
+  '..ssssssss..',
+  '..ssshssss..',
+  '.gggggggggg.',
+  '.gGggggggGg.',
+  '.gggggggggg.',
+  '.l.gGGGGg.l.',
+  'l...gggg...l',
+  'l..........l',
+  'l..........l',
+  'll........ll',
+], { s: '#c8c8d8', h: '#ffffff', k: '#2a2a3a', g: '#e8b830', G: '#a87a10', l: '#9a9ab0' }];
+
+// ---- Kirk
+S.mars = [[
+  '..........r.',
+  '.........rw.',
+  '........rw..',
+  '...ooooo.f..',
+  '..oooooooo..',
+  '.ooOooooooo.',
+  '.oooooOoooo.',
+  'ooooooooOooo',
+  'ooOoooooooo.',
+  '.ooooooOoo..',
+  '..oooooooo..',
+  '...oooooo...',
+], { o: '#e8744a', O: '#a84a30', r: '#e8454a', w: '#ffffff', f: '#ffd040' }];
+
+// An original starship going to warp, stars streaking past.
+S.warp = [[
+  '............',
+  'yy..dd......',
+  '.....dd.....',
+  '.yyy..sss...',
+  '..bbsssssh..',
+  'bbbbssskkhss',
+  'bbbbssssssss',
+  '..bbsssssss.',
+  '.yyy..sss...',
+  '.....dd.....',
+  'yy..dd......',
+  '............',
+], { s: '#c8d0e0', h: '#ffffff', d: '#8a94b0', k: '#2a6ad8', b: '#5ae0ff', y: '#ffd84a' }];
+
+// The captain's gold tunic: black collar, a star pin, braid on the cuffs.
+S.tunic = [[
+  '............',
+  '...kkkkkk...',
+  '.yyykkkkyyy.',
+  'yyyyykkyyyyy',
+  'yyyyyyyyyyyy',
+  'yyAyyyyswyAy',
+  'yyAyyyyssyAy',
+  'yyAyyyyyyyAy',
+  'yyAyyyyyyyAy',
+  'kkAyyyyyyyAk',
+  'yyAyyyyyyyAy',
+  'kkAyyyyyyyAk',
+], { y: '#f0c030', A: '#b88a10', k: '#1a1a1a', s: '#d8e0f0', w: '#ffffff' }];
+
+// ---- Quill
+S.tape = [[
+  '............',
+  'kkkkkkkkkkkk',
+  'kOOOOOOOOOOk',
+  'kOyyyyyyyyOk',
+  'kOwkwOOwkwOk',
+  'kOkkkOOkkkOk',
+  'kOwkwOOwkwOk',
+  'kOyyyyyyyyOk',
+  'kOOOOOOOOOOk',
+  'kOOkkkkkkOOk',
+  'kkkkkkkkkkkk',
+  '............',
+], { O: '#ff8a3a', y: '#ffe066', w: '#ffffff', k: '#1a1a2a' }];
+
+// ---- Ripley
+S.cat = [[
+  '............',
+  '.O........O.',
+  '.OO......OO.',
+  '.OpO....OpO.',
+  '.OOoOooOoOO.',
+  'OOOOOOOOOOOO',
+  'OOgkOOOOkgOO',
+  'OOggOOOOggOO',
+  'oOOOwppwOOOo',
+  '.OOwwwwwwOO.',
+  '..OOwwwwOO..',
+  '....OOOO....',
+], { O: '#f0a040', o: '#b8682a', w: '#fff4e0', g: '#7fe070', k: '#1a1a1a', p: '#ff7aa8' }];
+
+// Eyes in the dark: a black cat that almost disappears on the night sky.
+S.blackCat = [[
+  '............',
+  '.k........k.',
+  '.kk......kk.',
+  '.kpk....kpk.',
+  '.kkkkkkkkkk.',
+  'kkkkkkkkkkkk',
+  'kgggkkkkgggk',
+  'kgKgkkkkgKgk',
+  'kkkkkkkkkkkk',
+  '.kkkkppkkkk.',
+  '..kkkkkkkk..',
+  '....kkkk....',
+], { k: '#2e2840', g: '#9aff60', K: '#0a0a0a', p: '#c86a90' }];
+
+// ---- generated ones
+
+function gen(fn, n = 12) {
+  const rows = [];
+  for (let y = 0; y < n; y++) { let r = ''; for (let x = 0; x < n; x++) r += fn(x + 0.5, y + 0.5) || '.'; rows.push(r); }
+  return rows;
+}
+function ring(x, y, cx, cy, rx, ry, deg, w = 0.2) {
+  const a = deg * Math.PI / 180, dx = x - cx, dy = y - cy;
+  const u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a);
+  const e = Math.sqrt((u / rx) ** 2 + (v / ry) ** 2);
+  return { on: Math.abs(e - 1) < w, front: v > 0 };
+}
+
+// Gagarin: the first trip around the Earth.
+S.orbit = [gen((x, y) => {
+  if (Math.abs(x - 10) < 1 && Math.abs(y - 2.5) < 1) return 'w';
+  const r = ring(x, y, 6, 6.3, 6.2, 2.2, -28, 0.16);
+  const earth = Math.hypot(x - 6, y - 6.3) < 4.3;
+  if (r.on && (r.front || !earth)) return 'r';
+  if (earth) return (Math.sin(x * 1.4) + Math.cos(y * 1.2 + x * 0.5) > 0.7) ? 'g' : 'b';
+}), { b: '#3a8ae8', g: '#5ad06a', r: '#e8454a', w: '#ffffff' }];
+
+// ---- Gagarin at 16×16
+
+// His own helmet: white, red CCCP across the brow, dark visor, orange suit at the neck.
+S.gagarin16old = [[
+  '....oooooooo....',
+  '..oowwwwwwwwoo..',
+  '.owwwwwwwwwwwwo.',
+  'owrrwrrwrrwrrwwo',
+  'owrwwrwwrwwrrwwo',
+  'owrrwrrwrrwrwwwo',
+  'owwwwwwwwwwwwwwo',
+  'owwvvvvvvvvvvwwo',
+  'owvhhvvvvvvvvvwo',
+  'owvhvvvvvvvvvvwo',
+  'owvvvvvvvvvvvvwo',
+  'owwwvvvvvvvvwwwo',
+  '.owwwwwwwwwwwwo.',
+  '..gggggggggggg..',
+  '.OOOOOOOOOOOOOO.',
+  'OOOOOOOOOOOOOOOO',
+], { o: '#6a6a80', w: '#f4f4fa', r: '#e8454a', v: '#1e2a5a', h: '#8ab0ff', g: '#9a9ab0', O: '#f0802a' }];
+// Smaller lettering (two rows, a hint of CCCP) so the visor gets six rows.
+S.gagarin16 = [[
+  '....oooooooo....',
+  '..oowwwwwwwwoo..',
+  '.owwwwwwwwwwwwo.',
+  'owrrwrrwrrwrrwwo',
+  'owrrwrrwrrwrwwwo',
+  'owwwwwwwwwwwwwwo',
+  'owwvvvvvvvvvvwwo',
+  'owvhhvvvvvvvvvwo',
+  'owvhvvvvvvvvvvwo',
+  'owvvvvvvvvvvvvwo',
+  'owvvvvvvvvvvvvwo',
+  'owwwvvvvvvvvwwwo',
+  '.owwwwwwwwwwwwo.',
+  '..gggggggggggg..',
+  '.OOOOOOOOOOOOOO.',
+  'OOOOOOOOOOOOOOOO',
+], { o: '#6a6a80', w: '#f4f4fa', r: '#e8454a', v: '#1e2a5a', h: '#8ab0ff', g: '#9a9ab0', O: '#f0802a' }];
+
+// The same helmet at 24×24, for 2 px pixels in the 48 px slot: shaded shell, grey rim round the visor,
+// a visor reflection, 3×4 letters, neck ring and suit shoulders.
+S.gagarin24 = (() => {
+  const n = 24, g = Array.from({ length: n }, () => Array(n).fill('.'));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const px = x + 0.5, py = y + 0.5;
+    if (((px - 12) / 10.2) ** 2 + ((py - 10.6) / 10.2) ** 2 < 1) g[y][x] = (px - 12) * 0.6 + (py - 10.6) * 0.8 > 6.4 ? 'W' : 'w';
+    if (((px - 12) / 8) ** 4 + ((py - 13.2) / 4.3) ** 4 < 1) g[y][x] = 'v';
+    if (y >= 19 && y <= 20 && x >= 6 && x <= 17) g[y][x] = y === 19 ? 'g' : 'G';
+    if (y >= 21) { const hw = 7.5 + (y - 21) * 1.6; if (Math.abs(px - 12) < hw) g[y][x] = Math.abs(px - 12) > hw - 1.6 ? 'Q' : 'O'; }
+  }
+  // grey rim where the shell meets the visor
+  const near = (x, y, ch) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => g[y + b]?.[x + a] === ch);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if ((g[y][x] === 'w' || g[y][x] === 'W') && near(x, y, 'v')) g[y][x] = 'm';
+  // dark outline round the helmet and neck ring
+  const solid = new Set(['w', 'W', 'm', 'g', 'G']);
+  const out = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (g[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => solid.has(g[y + b]?.[x + a]))) out.push([x, y]);
+  for (const [x, y] of out) g[y][x] = 'o';
+  // CCCP, 3×4 letters
+  const C = ['rrr', 'r..', 'r..', 'rrr'], P = ['rrr', 'r.r', 'rrr', 'r..'];
+  [C, C, C, P].forEach((L, i) => L.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'r') g[4 + r][5 + i * 4 + c] = 'r'; })));
+  // shine on the shell and the visor
+  for (const [x, y] of [[6, 3], [5, 4], [4, 5]]) g[y][x] = 'H';
+  for (const [x, y] of [[6, 10], [7, 10], [8, 10], [6, 11], [6, 12], [16, 16], [17, 15]]) g[y][x] = 'h';
+  return [g.map((r) => r.join('')), { o: '#4a4a60', w: '#f4f4fa', W: '#c8cce0', H: '#ffffff', m: '#8a8ea8', v: '#1e2a5a', h: '#8ab0ff', r: '#e8454a', g: '#b8b8cc', G: '#7a7a90', O: '#f0802a', Q: '#b85a1a' }];
+})();
+
+// Vostok 1: the ball with its whip antennas and a porthole, on the cone of its service module.
+S.vostok16 = [gen((x, y) => {
+  const X = x - 0.5, Y = y - 0.5;
+  if ([[2, 0], [3, 1], [4, 2], [13, 0], [12, 1], [11, 2]].some(([a, b]) => a === X && b === Y)) return 'a';
+  const dx = x - 8, dy = y - 6.5, d = Math.hypot(dx, dy);
+  if (d < 5.4) {
+    if (Math.abs(x - 10) < 1 && Math.abs(y - 7) < 1) return 'k';
+    if (Math.hypot(x - 5.5, y - 4) < 1) return 'h';
+    return dx + dy > 3.2 ? 'd' : 's';
+  }
+  if (y > 12) { const hw = 3 + (y - 12) * 0.8; if (Math.abs(x - 8) < hw) return x - 8 > hw - 1.6 ? 'R' : 'r'; }
+}, 16), { s: '#dfe3ee', h: '#ffffff', d: '#9aa0b8', k: '#2a3a7a', a: '#9a9ab0', r: '#e8454a', R: '#a82a30' }];
+
+// First orbit: the Earth with a red orbit and the capsule going round it.
+S.orbit16 = [gen((x, y) => {
+  if (Math.abs(x - 13) < 1 && Math.abs(y - 4) < 1) return 'w';
+  const r = ring(x, y, 8, 8.5, 8.2, 2.9, -28, 0.14);
+  const earth = Math.hypot(x - 8, y - 8.5) < 5.6;
+  if (r.on && (r.front || !earth)) return 'r';
+  if (earth) return (Math.sin(x * 1.05) + Math.cos(y * 0.9 + x * 0.4) > 0.7) ? 'g' : (x + y < 13 ? 'B' : 'b');
+}, 16), { b: '#3a8ae8', B: '#6ab0ff', g: '#5ad06a', r: '#e8454a', w: '#ffffff' }];
+
+// ---- Tereshkova at 16×16: Chaika, the seagull, in flight (side view)
+const GULL16 = [
+  '................',
+  '.kk.............',
+  '.kkg............',
+  '..kggg..........',
+  '...gggg.........',
+  '....gggg........',
+  '....Ggggg..www..',
+  '.....Ggggwwwwww.',
+  '......GggwwwwKwy',
+  'GGwwwwwwwwwwwwy.',
+  '..wwwwwwwwwwww..',
+  '....wwwwwwww....',
+];
+const GULL16_C = { k: '#1a1a2a', g: '#b8c0d4', G: '#7a8298', w: '#ffffff', K: '#1a1a2a', y: '#ffb020' };
+const blank16 = Array(16).fill('.'.repeat(16));
+
+// ... across a sky disc, breaking out of it at the wing tip.
+S.gullSky16 = [over(gen((x, y) => {
+  const d = Math.hypot(x - 8, y - 8);
+  if (d < 7.6) return y < 6 && Math.hypot(x - 11, y - 4) < 2.2 ? 'c' : 'b';
+}, 16), GULL16, 1), { ...GULL16_C, b: '#5a9ae0', c: '#8ac0f0' }];
+
+// ... in space above the Earth: Chaika in orbit.
+S.gullEarth16 = [[
+  '.....nnnnnn.....',
+  '...nnnnnnnnnn...',
+  '..knnnnnnnnsnn..',
+  '.kkgnnnnnnnnnnn.',
+  '.nkgggnnnnnnnnn.',
+  'nnnggggnnnnnnnnn',
+  'nnnnggggnnnnnnsn',
+  'nnnnGggggnnwwwnn',
+  'nnnnnGgggwwwwwwn',
+  'nnsnnnGggwwwwKwy',
+  'GGwwwwwwwwwwwwyn',
+  '.nwwwwwwwwwwwwn.',
+  '.nnnwwwwwwwwnnn.',
+  '..nnneeeLeennn..',
+  '...eeeeLLLeee...',
+  '.....eeLLee.....',
+], { ...GULL16_C, n: '#1e2448', s: '#ffd84a', e: '#3a8ae8', L: '#5ad06a' }];
+
+// ... on its own, with a dark outline so the white reads on the day sky.
+S.gull16 = (() => {
+  const g = over(blank16, GULL16, 2).map((r) => [...r]);
+  const out = [];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++)
+    if (g[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const c = g[y + b]?.[x + a]; return c && c !== '.' && c !== 'o'; })) out.push([x, y]);
+  for (const [x, y] of out) g[y][x] = 'o';
+  return [g.map((r) => r.join('')), { ...GULL16_C, o: '#3a3a52' }];
+})();
+
+// ---- Tereshkova, other ideas
+
+// She was picked as a skilled amateur parachutist: a striped canopy and a cosmonaut in orange below it.
+S.parachute = [gen((x, y) => {
+  const X = x - 0.5, Y = y - 0.5;
+  const d = Math.hypot(x - 8, y - 7.5);
+  if (y < 7.5 && d < 7.6) {
+    if (Y === 6 && (X % 4 === 3 || X % 4 === 0)) return; // scalloped hem
+    const gore = Math.floor((Math.atan2(y - 7.5, x - 8) + Math.PI) / (Math.PI / 7));
+    return gore % 2 ? 'w' : 'r';
+  }
+  const lines = [[1, 7, 7, 12], [14, 7, 8, 12], [5, 7, 7, 12], [10, 7, 8, 12]];
+  for (const [x0, y0, x1, y1] of lines) if (Y > y0 && Y < y1) { const t = (Y - y0) / (y1 - y0); if (Math.round(x0 + (x1 - x0) * t) === X) return 'l'; }
+  const fig = { '12': '.......ww.......', '13': '......OOOO......', '14': '.......OO.......', '15': '......O..O......' }[Y];
+  if (fig && fig[X] !== '.') return fig[X];
+}, 16), { r: '#e8454a', w: '#fff4e8', l: '#9a9ab0', O: '#f0802a' }];
+
+// First woman in space: the sign for woman, its circle drawn as the Earth.
+S.venus = [gen((x, y) => {
+  const d = Math.hypot(x - 8, y - 5.5);
+  if (d < 5.4) return d > 4.3 ? 'p' : (Math.sin(x * 1.1) + Math.cos(y * 1.3 + x * 0.3) > 0.8 ? 'L' : 'e');
+  const X = x - 0.5, Y = y - 0.5;
+  if ((X === 7 || X === 8) && Y >= 11) return 'p';
+  if ((Y === 12 || Y === 13) && X >= 4 && X <= 11) return 'p';
+}, 16), { p: '#ff6aa8', e: '#3a8ae8', L: '#5ad06a' }];
+
+// Chaika as a mission patch: a white gull mark on a red disc with a gold rim and a star.
+S.chaikaPatch = [gen((x, y) => {
+  const d = Math.hypot(x - 8, y - 8);
+  if (d >= 7.9) return;
+  if (d > 6.7) return 'y';
+  const X = x - 0.5, Y = y - 0.5;
+  const mark = {
+    6: '..www......www..',
+    7: '.w...ww..ww...w.',
+    8: '.......ww.......',
+  }[Y];
+  if (mark && mark[X] === 'w') return 'w';
+  if ([[8, 2], [7, 3], [8, 3], [9, 3], [8, 4]].some(([a, b]) => a === X && b === Y)) return 'y';
+  return 'r';
+}, 16), { r: '#d83a40', y: '#ffd040', w: '#ffffff' }];
+
+// Her helmet: like Gagarin's, with the gull mark on the brow instead of CCCP and a gold visor.
+S.helmetGull = [[
+  '....oooooooo....',
+  '..oowwwwwwwwoo..',
+  '.owwwwwwwwwwwwo.',
+  'owwwrrwwwwrrwwwo',
+  'owwrwwrrrrwwrwwo',
+  'owwwwwwwwwwwwwwo',
+  'owwvvvvvvvvvvwwo',
+  'owvhhvvvvvvvvvwo',
+  'owvhvvvvvvvvvvwo',
+  'owvvvvvvvvvvvvwo',
+  'owvvvvvvvvvvvvwo',
+  'owwwvvvvvvvvwwwo',
+  '.owwwwwwwwwwwwo.',
+  '..gggggggggggg..',
+  '.OOOOOOOOOOOOOO.',
+  'OOOOOOOOOOOOOOOO',
+], { o: '#6a6a80', w: '#f4f4fa', r: '#e8454a', v: '#c8902a', h: '#fff0a0', g: '#9a9ab0', O: '#f0802a' }];
+
+// Just the head: a herring gull in profile, yellow beak with its red spot, grey back of the neck.
+const GULL_HEAD = [
+  '................',
+  '..oooooo........',
+  '.owwwwwwoo......',
+  'owwwwwwwwwo.....',
+  'owwwwwwkwwwo....',
+  'owwwwwwwwwwBBBB.',
+  'owwwwwwwwwyyyyyB',
+  'owwwwwwwwwwyyryB',
+  '.owwwwwwwwoBBB..',
+  '.owwwwwwwwo.....',
+  '.ogwwwwwwwo.....',
+  '.oggwwwwwwwo....',
+  '.ogggwwwwwwwo...',
+  'ogGgggwwwwwwwo..',
+  'oGGggggwwwwwwwo.',
+  'oGGGggggwwwwwwwo',
+];
+const GULL_HEAD_C = { o: '#3a3a52', w: '#ffffff', g: '#b8c0d4', G: '#8a92a8', k: '#1a1a2a', y: '#ffc020', B: '#b87a10', r: '#e8454a' };
+S.gullHead = [GULL_HEAD, GULL_HEAD_C];
+
+// ... the same head on a sky disc, without the outline.
+S.gullHeadSky = [S.gullEarth16[0].map((row, y) => [...row].map((ch, x) => {
+  if (ch === '.') return '.';
+  const h = GULL_HEAD[y][x];
+  return h !== '.' && h !== 'o' ? h : 'b';
+}).join('')), { ...GULL_HEAD_C, b: '#5a9ae0' }];
+
+// Kirk: strange new worlds, a ringed planet.
+S.planet = [gen((x, y) => {
+  const r = ring(x, y, 6, 6, 6.1, 1.9, -18, 0.17);
+  const d = Math.hypot(x - 6, y - 6);
+  if (r.on && (r.front || d > 3.8)) return 'y';
+  if (d < 3.8) return (Math.floor(y + x * 0.35) % 3 === 0) ? 'P' : (x + y < 10 ? 'h' : 'p');
+}), { p: '#9a6ae8', P: '#6a3ab8', h: '#c8a8ff', y: '#ffd27a' }];
+
+// Ripley: the motion tracker, blips closing in.
+S.tracker = [gen((x, y) => {
+  const d = Math.hypot(x - 6, y - 6);
+  if (d > 6) return;
+  const blips = [[3, 3], [9, 3], [8, 8]];
+  for (const [bx, by] of blips) if (Math.abs(x - bx) < 1 && Math.abs(y - by) < 1) return 'B';
+  if (d > 5) return 'G';
+  if (Math.abs(d - 3) < 0.5 && y < 6) return 'g';
+  if (d < 1) return 'G';
+  return 'n';
+}), { n: '#0a1a10', g: '#2a6a3a', G: '#4aa85a', B: '#f0ffb0' }];
+
+// ------------------------------------------------------------------ drawing
+
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function url([rows, colors], scale = 4) {
+  const c = canvas(rows[0].length * scale, rows.length * scale), x = c.getContext('2d');
+  rows.forEach((row, ry) => [...row].forEach((ch, rx) => { if (colors[ch]) { x.fillStyle = colors[ch]; x.fillRect(rx * scale, ry * scale, scale, scale); } }));
+  return c.toDataURL();
+}
+// The hangar's gold patch (same maths as patchURL in js/icons.js).
+const GOLD = ['#8a6010', '#e8b830', '#fff0a0'];
+function patch([rows, colors], scale = 3) {
+  const n = rows.length, N = n + 6, c0 = N / 2 - 0.5, rIn = n / 2 + 0.9, rOut = n / 2 + 2.6;
+  const c = canvas(N * scale, N * scale), x = c.getContext('2d');
+  const px = (X, Y, col) => { x.fillStyle = col; x.fillRect(X * scale, Y * scale, scale, scale); };
+  for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) {
+    const dx = X + 0.5 - c0, dy = Y + 0.5 - c0, d = Math.hypot(dx, dy);
+    if (d > rOut) continue;
+    if (d > rIn) { const l = (-dx - dy) / d; px(X, Y, l > 0.45 ? GOLD[2] : l < -0.45 ? GOLD[0] : GOLD[1]); continue; }
+    px(X, Y, '#1e2448');
+    const ch = rows[Y - 3]?.[X - 3];
+    if (ch && colors[ch]) px(X, Y, colors[ch]);
+  }
+  px(5, 2, '#ffffff'); px(4, 3, GOLD[2]);
+  const u = c.toDataURL();
+  return `<img alt="" src="${u}" width="${N * scale}" height="${N * scale}"`;
+}
+/** An <img> of the icon at an integer scale. */
+function img(sp, scale, extra = '') {
+  const [rows] = sp;
+  return `<img alt="" src="${url(sp, scale)}" width="${rows[0].length * scale}" height="${rows.length * scale}" ${extra}>`;
+}
+
+// ------------------------------------------------------------------ page
+
+const MISSIONS = [
+  { name: 'Laika', diff: 'Very easy', inc: 'Plus and minus to 10', why: 'The dog who went first. Current icon is a generic brown dog.', opts: [
+    ['dog', 'Current', 'Brown dog face.'],
+    ['laika', 'Laika\'s colours', 'Pale face, dark ears and eye patches like her photos, red collar and tag.'],
+    ['laika16', 'Laika\'s colours · 16×16', 'Same idea with room for detail: outline, pink ear insides, white blaze, eye shine, a nose and mouth.'],
+    ['paw', 'Paw print', 'One bold shape; pairs with Armstrong\'s boot print.'],
+  ] },
+  { name: 'Gagarin', diff: 'Easy', inc: 'Plus and minus to 20', why: 'First human in orbit (Vostok 1, 1961). Current icon is a generic white helmet.', opts: [
+    ['helmet', 'Current', 'White helmet, red band. Reads as "astronaut", not as Gagarin.'],
+    ['vostok', 'Vostok 1', 'His ball-shaped capsule sitting on its cone.'],
+    ['orbit', 'First orbit', 'The Earth with a red orbit and a capsule going round it once.'],
+    ['gagarin24', 'His helmet · 24×24 (2 px)', 'The same helmet with 2 px pixels: room for shading, a rim round the visor and a reflection.'],
+    ['gagarin16', 'His helmet · 16×16', 'White helmet with red CCCP on the brow, as in his photos, and the orange suit at the neck.'],
+    ['vostok16', 'Vostok 1 · 16×16', 'The ball with whip antennas and a porthole, on its red cone.'],
+    ['orbit16', 'First orbit · 16×16', 'Earth, a red orbit, and the capsule on its way round.'],
+  ] },
+  { name: 'Armstrong', diff: 'Medium', inc: 'Times tables · Numbers to 1000', why: 'First steps on the Moon.', opts: [
+    ['moon', 'Current', 'Moon with a flag.'],
+    ['boot', 'Footsteps', '"One small step": two ribbed boot prints, left then right.'],
+    ['lander', 'Lunar module', 'Gold foil, silver cabin, splayed legs. Thin legs are 1 px.'],
+  ] },
+  { name: 'Kirk', diff: 'Hard', inc: 'Division · Fractions · Decimals', why: 'Starship captain. The current Mars is left over from the old "Musk" mission. Originals only: no Enterprise, no delta badge.', opts: [
+    ['mars', 'Current', 'Mars with a flag: belonged to the old mission.'],
+    ['warp', 'Warp', 'An original starship jumping to warp, stars streaking.'],
+    ['tunic', 'Captain\'s tunic', 'Gold shirt, black collar, a plain star pin, sleeve braid.'],
+    ['planet', 'New worlds', 'A purple ringed planet: going where nobody has been.'],
+  ] },
+  { name: 'Quill', diff: 'Very hard', inc: 'Powers · Negatives · Equations', why: 'Back in the roster. Space adventurer with a cassette of his favourite songs. Originals only: no film characters or logos.', opts: [
+    ['tape', 'Current', 'His cassette tape, the old Quill icon.'],
+  ] },
+  { name: 'Ripley', diff: 'Nightmare', inc: 'Big multiplications · Roots · Cubes', why: 'Nightmare level. Jones the cat survives with her. Originals only: no alien.', opts: [
+    ['cat', 'Current', 'Jones, the ginger cat.'],
+    ['blackCat', 'Eyes in the dark', 'A black cat: on the night sky only the green eyes show.'],
+    ['tracker', 'Motion tracker', 'Green radar with blips closing in. Tense, not gory.'],
+  ] },
+];
+
+const picks = MISSIONS.map((m) => m.opts[0][0]);
+picks[0] = 'laika16';
+picks[1] = 'gagarin16';
+
+let band = 'small';
+
+function menuScale([rows]) { return Math.floor((band === 'big' ? 64 : 48) / rows.length); }
+function renderZoom() {
+  document.getElementById('zoom').innerHTML = [['laika16', 'Laika'], ['gagarin16', 'Gagarin']].map(([k, t]) =>
+    `<figure>${img(S[k], 48 / S[k][0].length)}<figcaption>real size</figcaption></figure><figure>${img(S[k], 192 / S[k][0].length)}<figcaption>${t} · zoomed ×4</figcaption></figure>`).join('');
+}
+function renderMenus() {
+  document.getElementById('menus').className = 'menus' + (band === 'big' ? ' big' : '');
+  const sky = ['day', 'dusk', 'night'];
+  document.getElementById('menus').innerHTML = sky.map((s) => `<div class="menu ${s}"><p class="t">CHOOSE YOUR MISSION · ${s.toUpperCase()}</p>${
+    MISSIONS.map((m, i) => `<div class="mission${i === 2 ? ' sel' : ''}"><div class="micon">${img(S[picks[i]], menuScale(S[picks[i]]))}</div>
+      <div><div class="name"><span>${m.name.toUpperCase()}</span><span class="badge d${i}">${m.diff.toUpperCase()}</span></div><div class="inc">${m.inc}</div></div></div>`).join('')
+  }</div>`).join('');
+}
+
+function renderSections() {
+  document.getElementById('sections').innerHTML = MISSIONS.map((m, i) => `<section><h2>${m.name.toUpperCase()} <span class="badge d${i}">${m.diff.toUpperCase()}</span></h2><p class="why">${m.why}</p><div class="opts">${
+    m.opts.map(([k, t, d]) => `<button class="opt${picks[i] === k ? ' on' : ''}" data-m="${i}" data-k="${k}">
+      <div class="row">
+        <div class="sw" style="background:#fff4d6">${img(S[k], Math.floor(48 / S[k][0].length))}</div>
+        <div class="sw" style="background:#1e1838">${img(S[k], Math.floor(48 / S[k][0].length))}</div>
+        <div class="sw" style="background:#0c0c28">${img(S[k], Math.floor(48 / S[k][0].length))}</div>
+      </div>
+      <div class="row">
+        <div class="sw small" style="background:#1e1838">${img(S[k], Math.max(1, Math.floor(32 / S[k][0].length)), 'style="width:32px;height:32px"')}</div>
+        <div class="sw patch" style="background:#1e1838">${patch(S[k], 3)}></div>
+      </div>
+      <b>${t}</b><span>${d}</span></button>`).join('')
+  }</div></section>`).join('');
+}
+
+document.getElementById('sections').addEventListener('click', (e) => {
+  const b = e.target.closest('.opt');
+  if (!b) return;
+  picks[+b.dataset.m] = b.dataset.k;
+  renderMenus(); renderSections();
+});
+
+document.querySelector('.bandpick').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  band = b.dataset.band;
+  document.querySelectorAll('.bandpick button').forEach((x) => x.classList.toggle('on', x === b));
+  renderMenus();
+});
+
+renderMenus(); renderSections(); renderZoom();
+</script>
+</body>
+</html>
