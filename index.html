@@ -159,19 +159,27 @@
     </div>
   </div>
 
-  <!-- New player -->
+  <!-- New player / edit player -->
   <div id="modal-player" class="overlay full" hidden>
     <div class="dialog">
-      <h2 class="h center">NEW ASTRONAUT</h2>
-      <label class="field">NAME
-        <input id="np-name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Luna">
-      </label>
+      <h2 id="np-title" class="h center">NEW ASTRONAUT</h2>
+      <div class="np-top">
+        <img id="np-preview" alt="">
+        <label class="field">NAME
+          <input id="np-name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Luna">
+        </label>
+      </div>
       <div id="np-err" class="err" hidden>Type a name first.</div>
-      <div id="np-colors" class="colors"></div>
+      <div class="look-part" data-part="helmet"><span class="look-label">HELMET</span><div class="colors"></div></div>
+      <div class="look-part" data-part="face"><span class="look-label">FACE</span><div class="colors"></div></div>
+      <div class="look-part" data-part="ears"><span class="look-label">EARS</span><div class="colors"></div></div>
+      <div class="look-part" data-part="shell"><span class="look-label">SHELL</span><div class="colors"></div></div>
+      <div class="look-part"><span class="look-label">COLOUR</span><div id="np-colors" class="colors"></div></div>
       <div class="row">
         <button id="np-save" class="btn btn-go">SAVE</button>
         <button id="np-cancel" class="btn">CANCEL</button>
       </div>
+      <button id="np-delete" class="btn small danger" hidden>DELETE ASTRONAUT</button>
     </div>
   </div>
 

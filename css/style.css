@@ -60,7 +60,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--frame2); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;
 }
 .chip.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--frame2); color: var(--muted); }
-.chip img { width: 20px; height: 20px; image-rendering: pixelated; }
+.chip img { width: 23px; height: 23px; image-rendering: pixelated; }
 
 /* ---------- Home ---------- */
 .players { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -69,13 +69,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: transparent; border: 0; box-shadow: inset 0 0 0 3px var(--frame2);
   font-family: var(--pixel); font-size: 9px; color: var(--fg);
 }
-.player img { width: 40px; height: 40px; image-rendering: pixelated; }
+.player img { width: 46px; height: 46px; image-rendering: pixelated; }
 .player span { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
 .player.add { color: var(--muted); font-size: 22px; justify-content: center; }
 .player { position: relative; }
 .player .rank { position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; }
 .player.add span { font-size: 9px; }
+.player .edit { position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; }
+#np-delete { align-self: center; }
 
 .missions { display: flex; flex-direction: column; gap: 8px; }
 .mission {
@@ -169,6 +171,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .err { font-family: var(--pixel); font-size: 10px; color: var(--bad); }
 .colors { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.look-part { display: flex; flex-direction: column; gap: 8px; }
+.look-part .colors { justify-content: flex-start; }
+.look-label { font-family: var(--pixel); font-size: 11px; color: var(--muted); }
+.np-top { display: flex; gap: 14px; align-items: flex-end; }
+.np-top .field { flex: 1; min-width: 0; }
+#np-preview { width: 72px; height: 72px; image-rendering: pixelated; padding: 4px; box-shadow: inset 0 0 0 3px var(--frame2); flex: none; }
 .colors button { width: 52px; height: 52px; border: 0; background: transparent; box-shadow: inset 0 0 0 3px var(--frame2); padding: 4px; }
 .colors button img { width: 100%; height: 100%; image-rendering: pixelated; }
 .colors button.sel { box-shadow: inset 0 0 0 3px var(--acc); background: var(--frame2); }

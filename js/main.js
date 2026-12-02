@@ -6,7 +6,7 @@ import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
 import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
-import { iconURL, avatarURL, guestURL, patchURL, rankURL } from './icons.js';
+import { iconURL, avatarURL, guestURL, patchURL, rankURL, LOOK_PARTS, normLook } from './icons.js';
 import { ROCKETS, PAINTS, rocketById, paintById, buildRocket, silhouette } from './render/rockets.js';
 import { TRAILS, TrailFx, trailById, trailIconURL } from './render/trails.js';
 import { scaledURL } from './render/pixel.js';
@@ -94,7 +94,7 @@ function renderPlayers() {
   const top = hangar.RANKS.length - 1;
   const list = [
     { id: 'guest', name: 'Guest', img: guestURL() },
-    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color), rank: hangar.rankIndex(career(p.id)) })),
+    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color, 4, p.look), rank: hangar.rankIndex(career(p.id)) })),
   ];
   wrap.innerHTML = '';
   for (const p of list) {
@@ -106,7 +106,16 @@ function renderPlayers() {
       const r = Object.assign(new Image(), { className: 'rank', src: rankURL(p.rank, top, 2), alt: hangar.RANKS[p.rank].name });
       b.appendChild(r);
     }
-    b.onclick = () => { selectedPlayer = p.id; store.setSetting('lastPlayer', p.id); sfx.key(); renderPlayers(); renderMissions(); };
+    const editable = p.id !== 'guest' && p.id === selectedPlayer;
+    if (editable) {
+      b.appendChild(Object.assign(new Image(), { className: 'edit', src: iconURL('pencil', 2), alt: '' }));
+      b.setAttribute('aria-label', `${p.name}: change helmet or name`);
+    }
+    // First tap picks the player; tapping the picked player again opens their editor.
+    b.onclick = () => {
+      if (editable) { openPlayerEditor(p.id); return; }
+      selectedPlayer = p.id; store.setSetting('lastPlayer', p.id); sfx.key(); renderPlayers(); renderMissions();
+    };
     wrap.appendChild(b);
   }
   if (store.players().length < 8) {
@@ -400,41 +409,89 @@ function closeUnlock() {
 
 $('btn-unlock-ok').onclick = closeUnlock;
 
-// ------------------------------------------------------------------ new player
+// ------------------------------------------------------------------ new / edit player
 
 let npColor = store.AVATAR_COLORS[0];
+let npLook = normLook(null);
+let npEditing = null; // id of the player being edited, null when making a new one
 function openNewPlayer() {
-  sfx.key();
-  $('modal-player').hidden = false;
-  $('np-name').value = '';
-  $('np-err').hidden = true;
-  npColor = store.AVATAR_COLORS[store.players().length % store.AVATAR_COLORS.length];
-  renderColors();
-  setTimeout(() => $('np-name').focus(), 50);
+  openPlayerModal(null);
 }
-function renderColors() {
+function openPlayerEditor(id) {
+  if (store.getPlayer(id)) openPlayerModal(id);
+}
+function openPlayerModal(id) {
+  sfx.key();
+  const p = id ? store.getPlayer(id) : null;
+  npEditing = p ? p.id : null;
+  $('np-title').textContent = p ? 'EDIT ASTRONAUT' : 'NEW ASTRONAUT';
+  $('np-delete').hidden = !p;
+  $('modal-player').hidden = false;
+  $('np-name').value = p ? p.name : '';
+  $('np-err').hidden = true;
+  npColor = p ? p.color : store.AVATAR_COLORS[store.players().length % store.AVATAR_COLORS.length];
+  npLook = normLook(p?.look);
+  renderLook();
+  if (!p) setTimeout(() => $('np-name').focus(), 50);
+}
+
+const LOOK_NAMES = {
+  classic: 'Classic helmet', dark: 'Dark space knight', knight: 'Knight helmet',
+  frog: 'Frog', penguin: 'Penguin', cat: 'Cat ears', bunny: 'Bunny ears', plain: 'Plain shell', two: 'Two-tone shell',
+};
+
+/** One pick button in the editor, showing the helmet it would give. */
+function lookButton(color, look, selected, label, onPick) {
+  const b = document.createElement('button');
+  b.className = selected ? 'sel' : '';
+  b.setAttribute('aria-label', label);
+  b.setAttribute('aria-pressed', selected);
+  b.innerHTML = `<img alt="" src="${avatarURL(color, 4, look)}">`;
+  b.onclick = () => { sfx.key(); onPick(); renderLook(); };
+  return b;
+}
+
+/** Redraw the editor: the big preview and every row of choices. */
+function renderLook() {
+  npLook = normLook(npLook);
+  $('np-preview').src = avatarURL(npColor, 6, npLook);
+  for (const row of document.querySelectorAll('#modal-player .look-part[data-part]')) {
+    const part = row.dataset.part;
+    row.hidden = part === 'face' && npLook.helmet !== 'classic'; // the knights have no open visor
+    const wrap = row.querySelector('.colors');
+    wrap.innerHTML = '';
+    for (const opt of LOOK_PARTS[part]) {
+      const look = { ...npLook, [part]: opt };
+      wrap.appendChild(lookButton(npColor, look, npLook[part] === opt, opt === 'none' ? `No ${part}` : LOOK_NAMES[opt], () => { npLook = look; }));
+    }
+  }
   const wrap = $('np-colors');
   wrap.innerHTML = '';
-  for (const c of store.AVATAR_COLORS) {
-    const b = document.createElement('button');
-    b.className = c === npColor ? 'sel' : '';
-    b.setAttribute('aria-label', 'Helmet colour');
-    b.innerHTML = `<img alt="" src="${avatarURL(c)}">`;
-    b.onclick = () => { npColor = c; renderColors(); };
-    wrap.appendChild(b);
-  }
+  for (const c of store.AVATAR_COLORS) wrap.appendChild(lookButton(c, npLook, c === npColor, 'Helmet colour', () => { npColor = c; }));
 }
 $('np-name').addEventListener('input', () => { $('np-err').hidden = true; });
 $('np-save').onclick = () => {
   const name = $('np-name').value.trim();
   if (!name) { $('np-err').hidden = false; return; }
-  const p = store.addPlayer(name, npColor);
-  selectedPlayer = p.id;
-  store.setSetting('lastPlayer', p.id);
+  const cur = npEditing && store.getPlayer(npEditing);
+  if (cur) {
+    const changed = name.slice(0, 14) !== cur.name || npColor !== cur.color;
+    // Resend this player's bests so the world board shows the new name and colour.
+    store.updatePlayer(cur.id, { name: name.slice(0, 14), color: npColor, look: { ...npLook }, ...(changed && cur.board ? { boardSent: {} } : {}) });
+    if (changed && cur.board) board.sync();
+  } else {
+    const p = store.addPlayer(name, npColor, { ...npLook });
+    selectedPlayer = p.id;
+    store.setSetting('lastPlayer', p.id);
+  }
   $('modal-player').hidden = true;
   sfx.start();
   renderPlayers();
   renderMissions();
+};
+$('np-delete').onclick = () => {
+  const p = npEditing && store.getPlayer(npEditing);
+  if (p && deletePlayer(p)) $('modal-player').hidden = true;
 };
 $('np-cancel').onclick = () => { $('modal-player').hidden = true; };
 $('np-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('np-save').click(); });
@@ -636,7 +693,7 @@ function startGame() {
   initAudio();
   applyPalette(wantedPalette());
   const p = store.getPlayer(selectedPlayer);
-  $('g-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2) : guestURL(2)}"><span></span>`;
+  $('g-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2, p.look) : guestURL(2)}"><span></span>`;
   $('g-player').querySelector('span').textContent = (p ? p.name : 'Guest').toUpperCase();
   $('g-mission').textContent = LEVELS[levelIndex(selectedLevel)].name.toUpperCase();
   $('g-score').textContent = '0';
@@ -775,7 +832,7 @@ function pickTile(img, label, { sel, locked, dim, onPick }) {
 
 function renderHangar() {
   const p = store.getPlayer(selectedPlayer);
-  $('h-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2) : guestURL(2)}"><span></span>`;
+  $('h-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2, p.look) : guestURL(2)}"><span></span>`;
   $('h-player').querySelector('span').textContent = (p ? p.name : 'Guest').toUpperCase();
   const c = career(), lk = look();
 
@@ -840,7 +897,7 @@ function openProgress() {
   if (!p) return;
   sfx.key();
   show('progress');
-  $('p-player').innerHTML = `<img alt="" src="${avatarURL(p.color, 2)}"><span></span>`;
+  $('p-player').innerHTML = `<img alt="" src="${avatarURL(p.color, 2, p.look)}"><span></span>`;
   $('p-player').querySelector('span').textContent = p.name.toUpperCase();
   const recs = store.records(p.id);
   const body = $('p-body');
@@ -906,15 +963,19 @@ function removeBtn(p) {
   const b = document.createElement('button');
   b.className = 'btn small danger';
   b.textContent = 'REMOVE ' + p.name.toUpperCase();
-  b.onclick = () => {
-    if (!confirm(`Remove ${p.name} and all their scores? This can't be undone.`)) return;
-    if (p.board && p.boardKey) store.forgetLater(p.boardKey);
-    store.removePlayer(p.id);
-    board.sync();
-    selectedPlayer = 'guest';
-    goHome();
-  };
+  b.onclick = () => deletePlayer(p);
   return b;
+}
+
+/** Ask, then remove a player with all their scores and go home. Returns true if they were removed. */
+function deletePlayer(p) {
+  if (!confirm(`Remove ${p.name} and all their scores? This can't be undone.`)) return false;
+  if (p.board && p.boardKey) store.forgetLater(p.boardKey);
+  store.removePlayer(p.id);
+  board.sync();
+  selectedPlayer = 'guest';
+  goHome();
+  return true;
 }
 
 function drawChart(cv, recs) {

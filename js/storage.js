@@ -38,8 +38,9 @@ export function getPlayer(id) {
   return state.players.find((p) => p.id === id) || null;
 }
 
-export function addPlayer(name, color) {
-  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.trim().slice(0, 14), color, created: Date.now() };
+/** look = the helmet parts picked in the editor: { helmet, face, ears, shell }. */
+export function addPlayer(name, color, look) {
+  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.trim().slice(0, 14), color, look, created: Date.now() };
   state.players.push(p);
   state.records[p.id] = [];
   persist();
