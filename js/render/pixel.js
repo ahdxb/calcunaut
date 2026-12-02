@@ -83,6 +83,15 @@ export class Buf {
   }
 }
 
+/** A Buf scaled up by a whole number with crisp pixels, as a PNG data URL (for <img> tags). */
+export function scaledURL(buf, scale) {
+  const c = makeCanvas(buf.w * scale, buf.h * scale);
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(buf.canvas, 0, 0, c.width, c.height);
+  return c.toDataURL();
+}
+
 /** '#rrggbb' + alpha (0..1) -> '#rrggbbaa' */
 export function withAlpha(hex, a) {
   return hex.slice(0, 7) + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');

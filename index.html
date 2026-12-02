@@ -34,7 +34,10 @@
     <section id="view-home" class="view">
       <div class="hrow">
         <h2 class="h">WHO'S FLYING?</h2>
-        <button id="btn-feedback" class="btn small" hidden>FEEDBACK</button>
+        <span class="hbtns">
+          <button id="btn-hangar" class="btn small">HANGAR</button>
+          <button id="btn-feedback" class="btn small" hidden>FEEDBACK</button>
+        </span>
       </div>
       <div id="players" class="players"></div>
       <div class="hrow">
@@ -85,6 +88,27 @@
       <div id="p-body"></div>
     </section>
 
+    <!-- HANGAR -->
+    <section id="view-hangar" class="view scroll" hidden>
+      <div class="game-top">
+        <button id="btn-hangar-back" class="btn small">&lt; BACK</button>
+        <span class="spacer"></span>
+        <span id="h-player" class="chip"></span>
+      </div>
+      <div class="hangar-top">
+        <canvas id="h-canvas" width="72" height="128"></canvas>
+        <div id="h-rank" class="hangar-rank"></div>
+      </div>
+      <h2 class="h">ROCKET</h2>
+      <div id="h-rockets" class="picks"></div>
+      <h2 class="h">PAINT JOB</h2>
+      <div id="h-paints" class="picks"></div>
+      <h2 class="h">TRAIL</h2>
+      <div id="h-trails" class="picks"></div>
+      <h2 id="h-patch-title" class="h">MISSION PATCHES</h2>
+      <div id="h-patches" class="patches"></div>
+    </section>
+
     <!-- WORLD LEADERBOARD -->
     <section id="view-board" class="view" hidden>
       <div class="game-top">
@@ -108,8 +132,8 @@
     </div>
     <div id="overlay-unlock" class="overlay unlock" hidden>
       <div class="dialog">
-        <h2 class="h center">NEW ROCKET!</h2>
-        <canvas id="u-canvas" width="72" height="104"></canvas>
+        <h2 id="u-title" class="h center">NEW ROCKET!</h2>
+        <canvas id="u-canvas" width="72" height="128"></canvas>
         <div id="u-name" class="unlock-name"></div>
         <p id="u-sub" class="center sub"></p>
         <button id="btn-unlock-ok" class="btn btn-go big">AWESOME!</button>

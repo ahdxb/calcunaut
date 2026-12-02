@@ -39,5 +39,8 @@ Feedback uses the same `js/config.js` connection, so the button is hidden while 
 - Game balance (thrust, decay, force field, milestones): `TUNING` and `MILESTONES` in `js/game.js`
 - Space facts: `js/trivia.js`
 - Rocket designs and the milestone that unlocks each one: `ROCKETS` in `js/render/rockets.js`
+- Paint jobs and the rank that unlocks each one: `PAINTS` in `js/render/rockets.js`
+- Exhaust trails and the answer streak that unlocks each one: `TRAILS` in `js/render/trails.js`
+- Ranks (right answers needed) and mission patch tiers: `RANKS` and `PATCH_TIERS` in `js/hangar.js`
 - Home-screen icons: `node tools/make-icons.mjs`
 - After changing files, bump `VERSION` in `sw.js` so installed copies update.

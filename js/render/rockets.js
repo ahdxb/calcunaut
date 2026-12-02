@@ -19,6 +19,22 @@ export const ROCKETS = [
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
 
+/**
+ * Paint jobs: a 4-colour ramp (dark..light) that replaces each design's main colour (the Classic's
+ * red trim, Bubble Buddy's mint body, Tin Toy's red, Heavy Lifter's orange tank, Nova's neon).
+ * rank = index into RANKS (hangar.js) that unlocks the paint, or null if always available.
+ */
+export const PAINTS = [
+  { id: 'factory', name: 'Factory', rank: null, ramp: null, swatch: ['#e8454a', '#5ee0c8', '#ffa040'] },
+  { id: 'ocean', name: 'Ocean', rank: 1, ramp: ['#1a3a7a', '#2a6ad0', '#4aa8f0', '#a8e0ff'] },
+  { id: 'sunset', name: 'Sunset', rank: 2, ramp: ['#8a2a1a', '#e0602a', '#ffa040', '#ffe0a0'] },
+  { id: 'lime', name: 'Lime', rank: 3, ramp: ['#2a6a1a', '#4ab02a', '#8ae04a', '#d8ffa0'] },
+  { id: 'grape', name: 'Grape', rank: 4, ramp: ['#3a1a6a', '#7040c0', '#a878f0', '#e0c8ff'] },
+  { id: 'gold', name: 'Gold', rank: 5, ramp: ['#7a5010', '#c89020', '#f0c840', '#fff4a0'] },
+];
+
+export const paintById = (id) => PAINTS.find((p) => p.id === id) || PAINTS[0];
+
 // ---------------------------------------------------------------- drawing helpers
 
 const dk = (r) => [lerpHex(r[0], '#000000', 0.35), r[0], r[1], r[2]];
@@ -81,9 +97,9 @@ const nb = () => new Buf(W, H);
 // ---------------------------------------------------------------- designs
 // Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep }.
 
-function bubble(T) {
+function bubble(T, paint) {
   const o = T('#1e2440');
-  const Mn = ['#1a6a78', '#2ea8a0', '#5ee0c8', '#b0fff0'].map(T);
+  const Mn = (paint || ['#1a6a78', '#2ea8a0', '#5ee0c8', '#b0fff0']).map(T);
   const Y = ['#9a6018', '#e0a020', '#ffd84a', '#fff8b0'].map(T);
   const P = ['#7a2448', '#c83a6a', '#ff6a9a', '#ffb8d4'].map(T);
   const M = ['#4a4e70', '#7a80a8', '#b0b6d8', '#e0e4f8'].map(T);
@@ -123,9 +139,9 @@ function bubble(T) {
   };
 }
 
-function tin(T) {
+function tin(T, paint) {
   const o = T('#2a1420');
-  const R = ['#6a1830', '#a82838', '#e03c3c', '#ff7a6a'].map(T);
+  const R = (paint || ['#6a1830', '#a82838', '#e03c3c', '#ff7a6a']).map(T);
   const C = ['#8a6a68', '#c8a888', '#f4dcb4', '#fff2d8'].map(T);
   const M = ['#4a5478', '#8a98bc', '#ccd6ec', '#ffffff'].map(T);
   const glass = T('#6adcff'), glint = T('#ffffff');
@@ -160,11 +176,11 @@ function tin(T) {
   };
 }
 
-function heavy(T) {
+function heavy(T, paint) {
   const o = T('#14141e');
   const Wt = ['#8c92a8', '#c8ccd8', '#eef0f4', '#ffffff'].map(T);
   const K = ['#101018', '#1c1e2a', '#2e3040', '#4a4e60'].map(T);
-  const O = ['#7a3a20', '#c0602a', '#f08a3c', '#ffb070'].map(T);
+  const O = (paint || ['#7a3a20', '#c0602a', '#f08a3c', '#ffb070']).map(T);
   const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
   const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
   const Rd = ['#a02020', '#c83030', '#e84848', '#ff8080'].map(T);
@@ -190,12 +206,13 @@ function heavy(T) {
   return { parts: [srb(6, 32, true), srb(10, 24, false), c, srb(28, 24, false), srb(32, 32, true)], nozzles: NOZZLES, o };
 }
 
-function nova(T) {
+function nova(T, paint) {
   const o = T('#0a0a18');
   const Hu = ['#1a1e40', '#2e3460', '#545e90', '#9aa4d8'].map(T);
   const D = ['#0e1028', '#1a1e40', '#2e3460', '#4a5288'].map(T);
   // Glowing colours are not tinted: they light themselves.
-  const cy = '#6afcff', cyD = '#20b8e0', cyB = '#2a9ab8', mg = '#ff5ae0', mgH = '#ffb0f0', hi = '#e8ffff';
+  const [cyB, cyD, cy, hi] = paint ? [paint[1], lerpHex(paint[1], paint[2], 0.5), paint[2], paint[3]] : ['#2a9ab8', '#20b8e0', '#6afcff', '#e8ffff'];
+  const mg = '#ff5ae0', mgH = '#ffb0f0';
   const c = nb();
   lathe(c, 19, 0, 24, (r) => 2 + 10 * Math.pow(r / 23, 1.3), () => Hu);
   lathe(c, 19, 24, 35, (r) => 12 - 2 * Math.sin((Math.PI * r) / 34), () => Hu);
@@ -238,12 +255,17 @@ const TINTS = {
 };
 
 /**
- * Build a rocket design for a palette. Returns { full, core, parts, nozzles } where
- * parts[i] is the side booster for nozzle i (parts[2] is undefined), all on the 38x74 grid.
+ * Build a rocket design for a palette, in a paint job (an id from PAINTS). Returns { full, core, parts, nozzles }
+ * where parts[i] is the side booster for nozzle i (parts[2] is undefined), all on the 38x74 grid.
  */
-export function buildRocket(id, P) {
-  if (!BUILDERS[id]) return { ...rocketSprite(P.rocket), nozzles: NOZZLES };
-  const d = BUILDERS[id](TINTS[P.key] || TINTS.day);
+export function buildRocket(id, P, paintId = 'factory') {
+  const T = TINTS[P.key] || TINTS.day;
+  const ramp = paintById(paintId).ramp;
+  if (!BUILDERS[id]) {
+    const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
+    return { ...rocketSprite(R), nozzles: NOZZLES };
+  }
+  const d = BUILDERS[id](T, ramp);
   for (const p of d.parts) outline(p, d.o, d.keep);
   const full = nb();
   for (const i of [0, 4, 1, 3, 2]) full.blit(d.parts[i], 0, 0);

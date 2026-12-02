@@ -4,6 +4,7 @@ import * as S from './sprites.js';
 import { SPACE } from './palettes.js';
 import { drawText, fancyText, textWidth } from './font.js';
 import { buildRocket, silhouette } from './rockets.js';
+import { TrailFx } from './trails.js';
 import * as V from './visitors.js';
 import { season, today } from '../sightings.js';
 
@@ -92,6 +93,8 @@ export class Scene {
     this.rotCache = new Map();
     this.rocketId = 'classic';
     this.rocketLocked = false;
+    this.paint = 'factory';
+    this.trail = new TrailFx();
     this.onSight = null; // called with a sighting id each time something rare flies past
     this.visitors = [];
     this.nextVisit = {};
@@ -488,16 +491,22 @@ export class Scene {
 
   // ================================================================ sprites in motion
 
-  /** Which rocket design to draw. locked = show it as a dark silhouette (home screen preview). */
-  setRocket(id, locked = false) {
-    if (id === this.rocketId && locked === this.rocketLocked) return;
+  /**
+   * Which rocket design to draw, in which paint job and with which exhaust trail.
+   * locked = show it as a dark silhouette (home screen preview).
+   */
+  setRocket(id, locked = false, look = {}) {
+    this.trail.setStyle(look.trail || 'none');
+    const paint = look.paint || 'factory';
+    if (id === this.rocketId && locked === this.rocketLocked && paint === this.paint) return;
     this.rocketId = id;
     this.rocketLocked = locked;
+    this.paint = paint;
     if (this.P && this.padBack) this.buildRocketSprites();
   }
 
   buildRocketSprites() {
-    const rk = buildRocket(this.rocketId || 'classic', this.P);
+    const rk = buildRocket(this.rocketId || 'classic', this.P, this.paint);
     const full = this.rocketLocked ? silhouette(rk.full) : rk.full;
     this.rocket = full.canvas;
     this.rocketBuf = full;
@@ -530,9 +539,14 @@ export class Scene {
     }
   }
 
-  /** Draw the rocket (full or core only) with flames from lit nozzles. */
-  drawRocket(x, y, lit, t, flameLen, coreOnly = false) {
+  /** Draw the rocket (full or core only) with flames from lit nozzles, and its exhaust trail once it is flying. */
+  drawRocket(x, y, lit, t, flameLen, coreOnly = false, trail = false) {
     x = Math.round(x); y = Math.round(y);
+    const ends = [];
+    if (trail && !this.rocketLocked) this.nozzles.forEach((n, i) => {
+      if (lit[i] && (!coreOnly || i === 2)) ends.push({ i, x: x + n.x, y: y + n.y + Math.round((i === 2 ? flameLen * 1.4 : flameLen) * 0.7) });
+    });
+    this.trail.step(this.ctx, this.dt, ends);
     this.nozzles.forEach((n, i) => {
       if (!lit[i] || (coreOnly && i !== 2)) return;
       const len = i === 2 ? flameLen * 1.4 : flameLen;
@@ -1128,7 +1142,7 @@ export class Scene {
     if (smoke > 0) this.drawPadSmoke(t, smoke);
     if (v.phase === 'abort' && Math.random() < 0.15) this.puff(this.padCx + (Math.random() - 0.5) * 30, this.padTop - 4, 1, true);
     const flame = lifting ? 8 + Math.min(14, lt * 10) : 3 + count;
-    this.drawRocket(rx, ry, lifting ? [true, true, true, true, true] : lit, t, flame);
+    this.drawRocket(rx, ry, lifting ? [true, true, true, true, true] : lit, t, flame, false, lifting);
     this.drawSnowfall(t);
   }
 
@@ -1247,7 +1261,7 @@ export class Scene {
       return;
     }
     this.crashed = false;
-    this.drawRocket(rx, ry, v.boosters, t, 12 + Math.round((v.speed ?? 0.5) * 10));
+    this.drawRocket(rx, ry, v.boosters, t, 12 + Math.round((v.speed ?? 0.5) * 10), false, true);
   }
 
   /** v: { sepT 0..1 (separation), field 0..1, boosters, meteors, planets, speed } */
@@ -1297,7 +1311,7 @@ export class Scene {
         if (k < 0.25) this.drawFlame(pcx, pcy + part.buf.h / 2, 3, Math.round(6 * (1 - k * 4)), t, i);
         c.drawImage(cv, Math.round(pcx - cv.width / 2), Math.round(pcy - cv.height / 2));
       });
-      this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true);
+      this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true, true);
       return;
     }
     this.sepPuffed = false;
@@ -1310,7 +1324,7 @@ export class Scene {
       }
     } else {
       this.boom = false;
-      this.drawRocket(rx, ry, [false, false, true, false, false], t, 18 + (v.speed ?? 0.5) * 8, true);
+      this.drawRocket(rx, ry, [false, false, true, false, false], t, 18 + (v.speed ?? 0.5) * 8, true, true);
       this.drawField(rx + 19, ry + 34, v.field, t, v.fieldFlash || 0);
     }
     for (const m of v.meteors || []) this.drawMeteor(m);

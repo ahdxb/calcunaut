@@ -6,8 +6,11 @@ import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
 import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
-import { iconURL, avatarURL, guestURL } from './icons.js';
-import { ROCKETS, rocketById, buildRocket } from './render/rockets.js';
+import { iconURL, avatarURL, guestURL, patchURL, rankURL } from './icons.js';
+import { ROCKETS, PAINTS, rocketById, paintById, buildRocket, silhouette } from './render/rockets.js';
+import { TRAILS, TrailFx, trailById, trailIconURL } from './render/trails.js';
+import { scaledURL } from './render/pixel.js';
+import * as hangar from './hangar.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
 import * as board from './leaderboard.js';
@@ -21,6 +24,7 @@ scene.onSight = logSighting;
 
 let paletteKey = null;
 let game = null;
+let stopHangarShow = null; // stops the hangar's rocket preview
 let view = 'home';
 let selectedPlayer = store.setting('lastPlayer') || 'guest';
 let selectedLevel = store.setting('lastLevel') || 'laika';
@@ -79,19 +83,28 @@ new ResizeObserver(() => {
 
 function show(v) {
   view = v;
-  for (const id of ['view-home', 'view-game', 'view-progress', 'view-board']) $(id).hidden = id !== 'view-' + v;
+  for (const id of ['view-home', 'view-game', 'view-progress', 'view-board', 'view-hangar']) $(id).hidden = id !== 'view-' + v;
   $('trivia').hidden = v !== 'home';
+  if (v !== 'hangar' && stopHangarShow) { stopHangarShow(); stopHangarShow = null; }
 }
 
 function renderPlayers() {
   const wrap = $('players');
-  const list = [{ id: 'guest', name: 'Guest', img: guestURL() }, ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color) }))];
+  const top = hangar.RANKS.length - 1;
+  const list = [
+    { id: 'guest', name: 'Guest', img: guestURL() },
+    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color), rank: hangar.rankIndex(career(p.id)) })),
+  ];
   wrap.innerHTML = '';
   for (const p of list) {
     const b = document.createElement('button');
     b.className = 'player' + (p.id === selectedPlayer ? ' sel' : '');
     b.innerHTML = `<img alt="" src="${p.img}"><span></span>`;
     b.querySelector('span').textContent = p.name.toUpperCase();
+    if (p.rank) {
+      const r = Object.assign(new Image(), { className: 'rank', src: rankURL(p.rank, top, 2), alt: hangar.RANKS[p.rank].name });
+      b.appendChild(r);
+    }
     b.onclick = () => { selectedPlayer = p.id; store.setSetting('lastPlayer', p.id); sfx.key(); renderPlayers(); renderMissions(); };
     wrap.appendChild(b);
   }
@@ -111,12 +124,14 @@ function renderPlayers() {
 function renderMissions() {
   const wrap = $('missions');
   wrap.innerHTML = '';
+  const c = career();
   LEVELS.forEach((lv, i) => {
     const b = document.createElement('button');
     b.className = 'mission' + (lv.id === selectedLevel ? ' sel' : '');
     const best = selectedPlayer !== 'guest' ? store.bestScore(selectedPlayer, lv.id) : 0;
+    const tier = hangar.patchTier(c, lv.id);
     b.innerHTML = `
-      <img alt="" src="${iconURL(lv.icon)}">
+      <span class="micon"><img alt="" src="${iconURL(lv.icon)}">${tier >= 0 ? `<img class="mpatch" alt="${hangar.PATCH_TIERS[tier].name} patch" src="${patchURL(lv.icon, tier, false, 2)}">` : ''}</span>
       <div>
         <div class="name"><span></span><span class="badge d${i}">${lv.diff.toUpperCase()}</span></div>
         <div class="inc"></div>
@@ -166,9 +181,10 @@ function goHome() {
 
 // ------------------------------------------------------------------ rockets
 
-// Guests can unlock rockets too, but only for this visit.
+// Guests can unlock things too, but only for this visit.
 let guestMax = -1;
-let guestRocket = 'classic';
+let guestCareer = hangar.blankCareer();
+const guestLook = { rocket: 'classic', paint: 'factory', trail: 'none' };
 let homeRocket = 'classic'; // the design on the pad (may be a locked preview)
 let homeInfo = null;
 
@@ -177,6 +193,12 @@ function maxMilestone(id = selectedPlayer) {
   const p = store.getPlayer(id);
   if (!p) return guestMax;
   return store.records(id).reduce((m, r) => Math.max(m, r.milestoneIdx ?? -1), p.maxMilestone ?? -1);
+}
+
+/** Career totals (right answers, best streak, farthest milestone per mission) that earn ranks, paints, trails and patches. */
+function career(id = selectedPlayer) {
+  const p = store.getPlayer(id);
+  return p ? hangar.careerOf(p, store.records(id)) : guestCareer;
 }
 
 const isUnlocked = (r) => r.unlock == null || maxMilestone() >= r.unlock;
@@ -190,17 +212,28 @@ function reachedText(idx) {
   return idx === 0 ? 'You made it to space!' : `You reached ${placeName(idx)}!`;
 }
 
-function chosenRocket() {
-  const p = store.getPlayer(selectedPlayer);
-  const r = rocketById(p ? p.rocket : guestRocket);
-  return isUnlocked(r) ? r.id : 'classic';
+/** The rocket design, paint job and trail this player flies with. Anything locked falls back to the default. */
+function look() {
+  const src = store.getPlayer(selectedPlayer) || guestLook;
+  const c = career();
+  const r = rocketById(src.rocket), paint = paintById(src.paint), trail = trailById(src.trail);
+  return {
+    rocket: isUnlocked(r) ? r.id : 'classic',
+    paint: hangar.paintUnlocked(c, paint) ? paint.id : 'factory',
+    trail: hangar.trailUnlocked(c, trail) ? trail.id : 'none',
+  };
 }
 
-function chooseRocket(id) {
+const chosenRocket = () => look().rocket;
+
+/** Save part of the player's look, e.g. { paint: 'gold' }. */
+function choose(patch) {
   const p = store.getPlayer(selectedPlayer);
-  if (p) store.updatePlayer(p.id, { rocket: id });
-  else guestRocket = id;
+  if (p) store.updatePlayer(p.id, patch);
+  else Object.assign(guestLook, patch);
 }
+
+const chooseRocket = (id) => choose({ rocket: id });
 
 function showHomeRocket(id) {
   homeRocket = id;
@@ -208,7 +241,7 @@ function showHomeRocket(id) {
   const index = ROCKETS.findIndex((r) => r.id === id);
   const r = ROCKETS[index];
   homeInfo = { name: r.name, locked: !unlocked[index], hint: r.unlock == null ? '' : 'Reach ' + placeName(r.unlock), index, count: ROCKETS.length, unlocked };
-  scene.setRocket(id, !unlocked[index]);
+  scene.setRocket(id, !unlocked[index], look());
 }
 
 function canvasPoint(e) {
@@ -221,9 +254,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (view !== 'home' || !scene.padBack || !scene.rocketHit(...canvasPoint(e))) return;
   const i = ROCKETS.findIndex((r) => r.id === homeRocket);
   const next = ROCKETS[(i + 1) % ROCKETS.length];
+  if (isUnlocked(next)) chooseRocket(next.id);
   showHomeRocket(next.id);
   if (isUnlocked(next)) {
-    chooseRocket(next.id);
     sfx.correct();
     scene.puff(scene.padCx - 12, scene.padTop - 4, 2);
     scene.puff(scene.padCx + 12, scene.padTop - 4, 2);
@@ -235,9 +268,66 @@ canvas.addEventListener('pointermove', (e) => {
   canvas.classList.toggle('tappable', view === 'home' && !!scene.padBack && scene.rocketHit(...canvasPoint(e)));
 });
 
-// Unlocking: reaching a milestone for the first time can earn a new rocket.
-const unlockQueue = []; // rockets waiting to be announced, oldest first
-let unlockAnim = 0;
+/**
+ * A rocket firing its engines (with its paint and trail) over a turning sunburst, and/or a badge picture
+ * (a data URL): in the corner when there is a rocket, else in the middle. Returns a function that stops it.
+ */
+function showcase(cv, { rocket, paint, trail, badge } = {}) {
+  const c = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const img = rocket && buildRocket(rocket, PALETTES.day, paint);
+  const fx = new TrailFx();
+  fx.setStyle(trail || 'none');
+  const pic = badge ? Object.assign(new Image(), { src: badge }) : null;
+  const stars = Array.from({ length: 34 }, (_, i) => [(i * 37 + 5) % W, (i * 53 + 11) % H, i]);
+  const t0 = performance.now();
+  let last = t0, raf = 0;
+  const draw = (t) => {
+    const dt = Math.max(0, (t - last) / 1000);
+    last = t;
+    const a = (t - t0) / 5000;
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = '#120c34';
+    c.fillRect(0, 0, W, H);
+    c.save();
+    c.translate(W / 2, img ? 45 : H * 0.45);
+    for (let k = 0; k < 12; k++) {
+      const a0 = a + (k * Math.PI) / 6;
+      c.fillStyle = k % 2 ? '#1e1450' : '#2c1c6c';
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(Math.cos(a0) * 140, Math.sin(a0) * 140);
+      c.lineTo(Math.cos(a0 + Math.PI / 6) * 140, Math.sin(a0 + Math.PI / 6) * 140);
+      c.fill();
+    }
+    c.restore();
+    for (const [x, y, i] of stars) {
+      if (((t / 260 + i) | 0) % 4 === 0) continue;
+      c.fillStyle = i % 3 ? '#9a9ad0' : '#ffffff';
+      c.fillRect(x, y, 1, 1);
+    }
+    const bob = Math.round(Math.sin((t - t0) / 350) * 2);
+    if (img) {
+      const rx = Math.round(W / 2 - 19), ry = 6 + bob;
+      const len = (i) => (i === 2 ? 15 : 10);
+      fx.step(c, dt, img.nozzles.map((n, i) => ({ i, x: rx + n.x, y: ry + n.y + Math.round(len(i) * 0.7) })));
+      img.nozzles.forEach((n, i) => scene.drawFlame(rx + n.x, ry + n.y, n.w - (i === 2 ? 2 : 1), len(i), t, i, c));
+      c.drawImage(img.full.canvas, rx, ry);
+    }
+    if (pic && pic.complete && pic.naturalWidth) {
+      if (img) c.drawImage(pic, W - pic.naturalWidth - 3, 3);
+      else c.drawImage(pic, Math.round(W / 2 - pic.naturalWidth / 2), Math.round(H * 0.45 - pic.naturalHeight / 2) + bob);
+    }
+    raf = requestAnimationFrame(draw);
+  };
+  raf = requestAnimationFrame(draw);
+  return () => cancelAnimationFrame(raf);
+}
+
+// Unlocking: reaching a milestone for the first time can earn a new rocket mid-flight. Ranks (with their
+// paint jobs), trails and patches are worked out when the mission ends.
+const unlockQueue = []; // { kind, item, ... } waiting to be announced, oldest first
+let stopUnlockShow = null;
 
 function handleMilestone(idx) {
   if (idx <= maxMilestone()) return;
@@ -247,65 +337,64 @@ function handleMilestone(idx) {
   const r = ROCKETS.find((x) => x.unlock === idx);
   if (!r) return;
   chooseRocket(r.id); // the new rocket flies on the next mission
-  unlockQueue.push({ rocket: r, idx });
+  unlockQueue.push({ kind: 'rocket', item: r, idx });
   game.after(1.8, showUnlock); // let the milestone banner play first
+}
+
+/** Queue what a finished mission earned, and put new paints and trails on the rocket straight away. */
+function queueHangarUnlocks(before, after) {
+  for (const u of hangar.newUnlocks(before, after)) {
+    if (u.kind === 'rank' && u.paint) choose({ paint: u.paint.id });
+    if (u.kind === 'trail') choose({ trail: u.item.id });
+    unlockQueue.push(u);
+  }
+}
+
+const UNLOCK_TITLES = { rocket: 'NEW ROCKET!', rank: 'PROMOTED!', trail: 'NEW TRAIL!', patch: 'NEW PATCH!' };
+
+function unlockText(u) {
+  switch (u.kind) {
+    case 'rank':
+      return [u.item.name, `${u.item.answers} right answers! ` + (u.paint ? `You earned the ${u.paint.name} paint job for your rocket.` : '')];
+    case 'trail':
+      return [u.item.name + ' trail', `${u.item.streak} right answers in a row! Your rocket has a brand new trail.`];
+    case 'patch':
+      return [`${u.level.name}: ${u.item.name}`, `You flew the ${u.level.name} mission all the way to ${placeName(u.item.milestone)}!`];
+    default:
+      return [u.item.name, `${reachedText(u.idx)} It's ready for your next mission.`];
+  }
 }
 
 function showUnlock() {
   if (!unlockQueue.length || !$('overlay-unlock').hidden) return;
-  const { rocket, idx } = unlockQueue.shift();
+  const u = unlockQueue.shift();
   if (game && !game.over) { game.paused = true; engine(0); }
   const guest = !store.getPlayer(selectedPlayer);
-  $('u-name').textContent = rocket.name.toUpperCase();
-  $('u-sub').textContent = `${reachedText(idx)} It's ready for your next mission.` + (guest ? ' Make a player on the home screen to keep it.' : '');
+  const [name, sub] = unlockText(u);
+  $('u-title').textContent = UNLOCK_TITLES[u.kind];
+  $('u-name').textContent = name.toUpperCase();
+  $('u-sub').textContent = sub + (guest ? ' Make a player on the home screen to keep it.' : '');
   $('overlay-unlock').hidden = false;
   sfx.unlock();
-  animateUnlock(rocket.id);
+  if (stopUnlockShow) stopUnlockShow();
+  const lk = look();
+  if (u.kind === 'rocket') lk.rocket = u.item.id;
+  if (u.kind === 'trail') lk.trail = u.item.id;
+  if (u.kind === 'rank' && u.paint) lk.paint = u.paint.id;
+  stopUnlockShow = showcase($('u-canvas'), u.kind === 'patch'
+    ? { badge: patchURL(u.level.icon, u.tier, false, 3) }
+    : { ...lk, badge: u.kind === 'rank' ? rankURL(u.index, hangar.RANKS.length - 1, 2) : null });
 }
 
 function closeUnlock() {
   if ($('overlay-unlock').hidden) return;
   $('overlay-unlock').hidden = true;
-  cancelAnimationFrame(unlockAnim);
+  if (stopUnlockShow) { stopUnlockShow(); stopUnlockShow = null; }
   if (unlockQueue.length) { showUnlock(); return; }
   if (game && !game.over && $('overlay-pause').hidden) { game.paused = false; engine(0.4); }
+  if (view === 'home') { renderPlayers(); renderMissions(); } // new ranks and patches
+  else if (view === 'hangar') renderHangar();
   sfx.key();
-}
-
-function animateUnlock(id) {
-  const cv = $('u-canvas'), c = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  const img = buildRocket(id, PALETTES.day);
-  const stars = Array.from({ length: 28 }, (_, i) => [(i * 37 + 5) % W, (i * 53 + 11) % H, i]);
-  const t0 = performance.now();
-  const draw = (t) => {
-    const a = (t - t0) / 5000;
-    c.fillStyle = '#120c34';
-    c.fillRect(0, 0, W, H);
-    c.save();
-    c.translate(W / 2, H * 0.45);
-    for (let k = 0; k < 12; k++) {
-      const a0 = a + (k * Math.PI) / 6;
-      c.fillStyle = k % 2 ? '#1e1450' : '#2c1c6c';
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(Math.cos(a0) * 99, Math.sin(a0) * 99);
-      c.lineTo(Math.cos(a0 + Math.PI / 6) * 99, Math.sin(a0 + Math.PI / 6) * 99);
-      c.fill();
-    }
-    c.restore();
-    for (const [x, y, i] of stars) {
-      if (((t / 260 + i) | 0) % 4 === 0) continue;
-      c.fillStyle = i % 3 ? '#9a9ad0' : '#ffffff';
-      c.fillRect(x, y, 1, 1);
-    }
-    const rx = Math.round(W / 2 - 19), ry = 6 + Math.round(Math.sin((t - t0) / 350) * 2);
-    img.nozzles.forEach((n, i) => scene.drawFlame(rx + n.x, ry + n.y, n.w - (i === 2 ? 2 : 1), i === 2 ? 15 : 10, t, i, c));
-    c.drawImage(img.full.canvas, rx, ry);
-    unlockAnim = requestAnimationFrame(draw);
-  };
-  cancelAnimationFrame(unlockAnim);
-  unlockAnim = requestAnimationFrame(draw);
 }
 
 $('btn-unlock-ok').onclick = closeUnlock;
@@ -557,7 +646,9 @@ function startGame() {
   $('overlay-pause').hidden = true;
   scene.particles = [];
   scene.banners = [];
-  scene.setRocket(chosenRocket(), false);
+  const lk = look();
+  scene.setRocket(lk.rocket, false, lk);
+  scene.trail.clear();
   unlockQueue.length = 0;
   runSeen = [];
   runNew = [];
@@ -585,7 +676,16 @@ const OUTCOME = {
 function gameOver(rec) {
   const p = store.getPlayer(selectedPlayer);
   const prevBest = p ? store.bestScore(p.id, rec.level) : 0;
-  if (p && (rec.correct + rec.wrong) > 0) { store.addRecord(p.id, rec); board.sync(); }
+  const before = career();
+  const after = hangar.addMission(before, rec);
+  if (p && (rec.correct + rec.wrong) > 0) {
+    store.addRecord(p.id, rec);
+    store.updatePlayer(p.id, after);
+    board.sync();
+  } else if (!p) {
+    guestCareer = after;
+  }
+  queueHangarUnlocks(before, after);
   releaseWakeLock();
   if (rec.outcome === 'quit') { goHome(); showUnlock(); return; }
   const [title, sub] = OUTCOME[rec.outcome] || OUTCOME.quit;
@@ -614,7 +714,7 @@ function gameOver(rec) {
   if (spot) $('o-trivia-img').src = sightingIconURL(spot.id);
   $('overlay-over').hidden = false;
   playMusic('home');
-  showUnlock(); // a rocket unlocked just before the mission ended
+  showUnlock(); // anything this mission earned
 }
 
 $('btn-launch').onclick = () => { initAudio(); startGame(); };
@@ -630,6 +730,107 @@ $('btn-music').onclick = () => { initAudio(); store.setSetting('music', store.se
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game && !game.over) togglePause(true);
 });
+
+// ------------------------------------------------------------------ hangar
+
+function openHangar() {
+  sfx.key();
+  show('hangar');
+  renderHangar();
+}
+
+const thumbs = new Map();
+function rocketThumb(id, paint, locked) {
+  const k = `${id}/${paint}/${locked}`;
+  if (!thumbs.has(k)) {
+    const full = buildRocket(id, PALETTES.day, paint).full;
+    thumbs.set(k, scaledURL(locked ? silhouette(full) : full, 2));
+  }
+  return thumbs.get(k);
+}
+
+/** One choice in a hangar row. Locked ones show what unlocks them and shake when tapped. */
+function pickTile(img, label, { sel, locked, dim, onPick }) {
+  const b = document.createElement('button');
+  b.className = 'pick' + (sel ? ' sel' : '') + (locked ? ' locked' : '') + (dim ? ' dim' : '');
+  b.innerHTML = '<img alt=""><span></span>';
+  b.querySelector('img').src = img;
+  b.querySelector('span').textContent = label.toUpperCase();
+  b.onclick = () => {
+    if (locked) {
+      sfx.del();
+      b.classList.remove('nope');
+      void b.offsetWidth;
+      b.classList.add('nope');
+      return;
+    }
+    if (sel) return;
+    sfx.correct();
+    onPick();
+    renderHangar();
+  };
+  return b;
+}
+
+function renderHangar() {
+  const p = store.getPlayer(selectedPlayer);
+  $('h-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2) : guestURL(2)}"><span></span>`;
+  $('h-player').querySelector('span').textContent = (p ? p.name : 'Guest').toUpperCase();
+  const c = career(), lk = look();
+
+  // Rank
+  const { RANKS } = hangar;
+  const ri = hangar.rankIndex(c), need = hangar.toNextRank(c);
+  const rank = $('h-rank');
+  rank.innerHTML = '<div class="k">RANK</div><img alt=""><b></b><span></span>';
+  const insignia = rankURL(ri, RANKS.length - 1);
+  if (insignia) rank.querySelector('img').src = insignia;
+  else rank.querySelector('img').remove();
+  rank.querySelector('b').textContent = RANKS[ri].name.toUpperCase();
+  rank.querySelector('span').textContent = need
+    ? `${need} more right answer${need > 1 ? 's' : ''} to become ${RANKS[ri + 1].name}.`
+    : 'The highest rank there is!';
+
+  // Rocket designs, paint jobs (shown on the chosen design) and trails
+  $('h-rockets').replaceChildren(...ROCKETS.map((r) => {
+    const locked = !isUnlocked(r);
+    return pickTile(rocketThumb(r.id, lk.paint, locked), locked ? placeName(r.unlock) : r.name, { sel: r.id === lk.rocket, locked, onPick: () => choose({ rocket: r.id }) });
+  }));
+  $('h-paints').replaceChildren(...PAINTS.map((pt) => {
+    const locked = !hangar.paintUnlocked(c, pt);
+    return pickTile(rocketThumb(lk.rocket, pt.id, false), locked ? RANKS[pt.rank].name : pt.name, { sel: pt.id === lk.paint, locked, dim: true, onPick: () => choose({ paint: pt.id }) });
+  }));
+  $('h-trails').replaceChildren(...TRAILS.map((t) => {
+    const locked = !hangar.trailUnlocked(c, t);
+    return pickTile(trailIconURL(t.id), locked ? `${t.streak} in a row` : t.name, { sel: t.id === lk.trail, locked, dim: true, onPick: () => choose({ trail: t.id }) });
+  }));
+
+  // Mission patches
+  const tiers = hangar.PATCH_TIERS;
+  $('h-patch-title').textContent = `MISSION PATCHES ${hangar.patchCount(c)}/${LEVELS.length * tiers.length}`;
+  $('h-patches').replaceChildren(...LEVELS.map((lv) => {
+    const tier = hangar.patchTier(c, lv.id);
+    const row = document.createElement('div');
+    row.className = 'prow';
+    row.innerHTML = '<div class="pimgs"></div><div><b></b><span></span></div>';
+    tiers.forEach((t, i) => {
+      const img = Object.assign(new Image(), { src: patchURL(lv.icon, i, i > tier), alt: i > tier ? '' : `${t.name} patch` });
+      row.querySelector('.pimgs').appendChild(img);
+    });
+    row.querySelector('b').textContent = lv.name.toUpperCase();
+    row.querySelector('span').textContent = tier >= tiers.length - 1
+      ? 'All three patches!'
+      : `Next: ${hangar.patchHint(tier + 1)} for the ${tiers[tier + 1].name.toLowerCase()} patch.`;
+    return row;
+  }));
+
+  showHomeRocket(lk.rocket);
+  if (stopHangarShow) stopHangarShow();
+  stopHangarShow = showcase($('h-canvas'), lk);
+}
+
+$('btn-hangar').onclick = openHangar;
+$('btn-hangar-back').onclick = () => { sfx.key(); goHome(); };
 
 // ------------------------------------------------------------------ progress
 
@@ -653,7 +854,10 @@ function openProgress() {
   const best = recs.reduce((b, r) => (r.score > b.score ? r : b), recs[0]);
   const far = recs.reduce((b, r) => Math.max(b, r.milestoneIdx ?? -1), -1);
   const farText = far >= 0 ? MILESTONES[far].name : `${Math.max(...recs.map((r) => r.maxAlt || 0))} km`;
+  const c = career(p.id);
   const tiles = [
+    ['RANK', hangar.RANKS[hangar.rankIndex(c)].name],
+    ['BEST STREAK', c.bestStreak],
     ['MISSIONS FLOWN', recs.length],
     ['BEST SCORE', best.score],
     ['FARTHEST', farText],

@@ -73,6 +73,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .player span { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
 .player.add { color: var(--muted); font-size: 22px; justify-content: center; }
+.player { position: relative; }
+.player .rank { position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; }
 .player.add span { font-size: 9px; }
 
 .missions { display: flex; flex-direction: column; gap: 8px; }
@@ -81,6 +83,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 8px 12px; background: transparent; border: 0; box-shadow: inset 0 0 0 3px var(--frame2); color: var(--fg);
 }
 .mission img { width: 48px; height: 48px; image-rendering: pixelated; }
+.mission .micon { position: relative; width: 48px; height: 48px; }
+.mission .mpatch { position: absolute; right: -10px; bottom: -10px; width: 36px; height: 36px; }
 .mission .name { font-family: var(--pixel); font-size: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .mission .inc { font-size: 20px; color: var(--muted); line-height: 1.1; margin-top: 4px; }
 .mission .best { font-family: var(--pixel); font-size: 9px; color: var(--muted); text-align: right; }
@@ -152,7 +156,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .overlay.unlock { z-index: 12; }
 .overlay.unlock .dialog { align-items: center; animation: pop .35s ease-out; }
 .overlay.unlock .sub { line-height: 1.05; }
-#u-canvas { height: min(34vh, 300px); aspect-ratio: 72 / 104; image-rendering: pixelated; box-shadow: inset 0 0 0 3px var(--frame2), 0 0 0 3px #000; }
+#u-canvas { height: min(38vh, 340px); aspect-ratio: 72 / 128; image-rendering: pixelated; box-shadow: inset 0 0 0 3px var(--frame2), 0 0 0 3px #000; }
 .unlock-name { font-family: var(--pixel); font-size: 20px; color: #ffd84a; text-shadow: 3px 3px 0 #8a3a1a; text-align: center; }
 .overlay.unlock .btn { align-self: stretch; }
 #scene { cursor: default; }
@@ -192,6 +196,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- World leaderboard ---------- */
 .hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hrow .btn.small { font-size: 9px; padding: 8px 10px; margin: -6px 0; } /* as tall as the heading, so the row takes no extra room */
+.hbtns { display: flex; gap: 10px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .tabs button { font-family: var(--pixel); font-size: 9px; border: 0; padding: 9px 8px; color: #1a1028; opacity: .55; }
 .tabs button.sel { opacity: 1; box-shadow: 0 0 0 3px var(--fg); }
@@ -226,3 +231,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .moods button i { font-style: normal; font-family: var(--pixel); font-size: 20px; color: var(--acc); }
 .moods button.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
 #fb-off { align-self: center; color: var(--bad); }
+
+/* ---------- Hangar ---------- */
+#view-hangar { gap: 10px; padding-bottom: 12px; }
+.hangar-top { display: flex; gap: 16px; align-items: center; }
+#h-canvas { height: 190px; aspect-ratio: 72 / 128; image-rendering: pixelated; box-shadow: inset 0 0 0 3px var(--frame2), 0 0 0 3px #000; flex: none; }
+.hangar-rank { display: flex; flex-direction: column; gap: 8px; font-size: 22px; line-height: 1.05; color: var(--muted); }
+.hangar-rank img { width: 48px; height: 48px; image-rendering: pixelated; }
+.hangar-rank b { font-family: var(--pixel); font-size: 14px; font-weight: 400; color: #ffd84a; }
+.hangar-rank .k { font-family: var(--pixel); font-size: 9px; color: var(--muted); }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; width: 80px; padding: 8px 2px 6px;
+  background: transparent; border: 0; box-shadow: inset 0 0 0 3px var(--frame2); font-family: var(--pixel); font-size: 7px; line-height: 1.3; color: var(--fg);
+}
+.pick img { height: 74px; image-rendering: pixelated; }
+.pick span { max-width: 76px; min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; }
+.pick.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
+.pick.locked span { color: var(--muted); }
+.pick.locked.dim img { opacity: .4; }
+.pick.nope { animation: shake .3s; }
+.patches { display: flex; flex-direction: column; gap: 8px; }
+.prow { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 6px 10px; box-shadow: inset 0 0 0 3px var(--frame2); }
+.prow .pimgs { display: flex; gap: 4px; }
+.prow .pimgs img { width: 48px; height: 48px; image-rendering: pixelated; }
+.prow b { display: block; font-family: var(--pixel); font-size: 10px; font-weight: 400; color: var(--acc); }
+.prow span { display: block; font-size: 20px; line-height: 1.05; margin-top: 4px; color: var(--muted); }
