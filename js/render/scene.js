@@ -575,14 +575,39 @@ export class Scene {
   }
 
   padClouds(t) {
+    return this.cloudLayer(t, 0, false);
+  }
+
+  /**
+   * Clouds drifting sideways, scrolled vertically by the camera (scroll = px climbed at ground depth).
+   * Each cloud sits at its own depth (f) and wraps around a band taller than the screen; every wrap
+   * is a cloud higher up, and none are left above the cloud ceiling. At scroll 0 this is the pad sky.
+   */
+  cloudLayer(t, scroll, flying) {
     const { W, H } = this;
-    const list = [
-      { s: 2, x: ((t / 90 + 30) % (W + 70)) - 66, y: H * 0.14 },
-      { s: 0, x: ((t / 120 + 170) % (W + 60)) - 50, y: H * 0.27 },
-      { s: 1, x: ((t / 75 + 90) % (W + 40)) - 36, y: H * 0.4 },
-      { s: 3, x: ((t / 140 + 200) % (W + 30)) - 28, y: H * 0.5 },
+    const night = this.P.key === 'night';
+    const top = -Math.round(H * 0.55), span = H * 1.6 + 40;
+    const kmPerPx = 28 / (H * 1.05);
+    const defs = [
+      { s: 2, xs: 90, xo: 30, xw: 70, xd: 66, y: 0.14, f: 1.3, ceil: 46 },
+      { s: 0, xs: 120, xo: 170, xw: 60, xd: 50, y: 0.27, f: 1.6, ceil: 40 },
+      // At night the pad sky only has the first two; these two wait above the screen instead
+      { s: 1, xs: 75, xo: 90, xw: 40, xd: 36, y: night ? -0.2 : 0.4, f: 1.9, ceil: 44 },
+      { s: 3, xs: 140, xo: 200, xw: 30, xd: 28, y: night ? -0.42 : 0.5, f: 2.2, ceil: 38 },
     ];
-    return this.P.key === 'night' ? list.slice(0, 2) : list;
+    if (flying) defs.push(
+      { s: 0, xs: 105, xo: 20, xw: 60, xd: 50, y: -0.15, f: 1.45, ceil: 42 },
+      { s: 2, xs: 160, xo: 130, xw: 70, xd: 66, y: -0.32, f: 1.75, ceil: 48 },
+      { s: 3, xs: 85, xo: 60, xw: 30, xd: 28, y: -0.48, f: 2.05, ceil: 36 },
+    );
+    const list = [];
+    for (const d of defs) {
+      const pos = d.y * H - top + scroll * d.f;
+      const lap = Math.floor(pos / span); // 0 = the cloud we started under, 1 = the next one up...
+      if (lap * span * kmPerPx / d.f > d.ceil) continue;
+      list.push({ s: d.s, x: ((t / d.xs + d.xo) % (W + d.xw)) - d.xd, y: top + pos - lap * span });
+    }
+    return list;
   }
 
   // ================================================================ HUD
@@ -882,48 +907,62 @@ export class Scene {
     return this.flightSky;
   }
 
-  /** v: { alt 0..1 (sky), ground 0..1 (how far the ground has dropped), climb -1..1, boosters, speed, crashT? } */
+  /**
+   * v: { alt 0..1 (sky), altKm (camera altitude), climb -1..1, boosters, speed, crashT? }
+   * Everything in the world scrolls from the one camera altitude, each layer at its own depth, so
+   * the scenery always moves the way the rocket really goes: down while climbing, up while falling.
+   */
   drawFlightPhase(t, v) {
     const { ctx: c, W, H, P } = this;
     const alt = clamp(v.alt);
-    const drop = Math.round(clamp(v.ground ?? alt * 4) * H * 1.05);
+    const pxPerKm = (H * 1.05) / 28; // ground depth: the ground has dropped off screen by 28 km
+    const cam = Math.max(0, v.altKm ?? v.alt * 100) * pxPerKm;
+    const drop = Math.round(Math.min(cam, H * 1.05));
+    // Camera speed in px/s at ground depth (+ = climbing), smoothed, for the speed lines
+    const fdt = this.flightT == null || t - this.flightT > 200 ? 0 : (t - this.flightT) / 1000;
+    const vel = fdt > 0 ? (cam - this.flightCam) / fdt : 0;
+    this.flightT = t;
+    this.flightCam = cam;
+    this.camVel = (this.camVel || 0) + (vel - (this.camVel || 0)) * Math.min(1, fdt * 8);
     c.drawImage(this.skyForAltitude(alt), 0, 0);
-    if (drop < H) {
-      if (alt < 0.1) {
-        c.drawImage(this.padBack, 0, drop);
-        this.drawTwinkles(t, drop);
-      }
-      c.drawImage(this.padFront, 0, drop);
+    // Sun and stars are too far away to move; they just fade into the darker sky
+    const backA = 1 - clamp((alt - 0.03) / 0.09);
+    if (backA > 0) {
+      c.globalAlpha = backA;
+      c.drawImage(this.padBack, 0, 0);
+      this.drawTwinkles(t);
+      c.globalAlpha = 1;
     }
-    // Clouds streaming past (fewer up high)
-    const cloudCount = Math.round(7 * (1 - clamp((alt - 0.45) / 0.35)));
-    const sp = 0.03 + (v.speed ?? 0.5) * 0.05;
-    for (let i = 0; i < cloudCount; i++) {
-      const y = ((i * 97 + t * sp * (1 + (i % 3) * 0.4)) % (H + 80)) - 40;
-      const x = ((i * 71 + 13) % (W + 20)) - 30;
-      c.drawImage(this.clouds[i % 4], x, Math.round(y));
-    }
-    if (alt < 0.25) this.drawBirds(t, 5, ((t * 0.04) % (H + 40)) - 20);
-    if (alt > 0.08 && alt < 0.2) {
+    if (drop < H) c.drawImage(this.padFront, 0, drop);
+    // Things at a fixed altitude: where they sit on screen seen from there, plus parallax (f = depth)
+    const at = (km, f, y) => Math.round(y + (cam - km * pxPerKm) * f);
+    const by = at(0, 1.3, H * 0.32);
+    if (by < H + 10) this.drawBirds(t, 5, by);
+    const py = at(11, 1.5, H * 0.25);
+    if (py > -40 && py < H + 20) {
       const pp = (t / 7000) % 1;
-      c.drawImage(this.plane, Math.round(W - pp * (W + 40)), Math.round(H * 0.25 + pp * 60));
+      c.drawImage(this.plane, Math.round(W - pp * (W + 40)), py + Math.round(pp * 24));
     }
-    if (alt > 0.2 && alt < 0.45 && P.key !== 'night') c.drawImage(this.balloon, 22, Math.round(((t * 0.03) % (H + 40)) - 30));
-    if (alt > 0.85) {
+    const ly = at(31, 1.8, H * 0.3 + Math.sin(t / 1100) * 2);
+    if (P.key !== 'night' && ly > -40 && ly < H + 10) c.drawImage(this.balloon, 22, ly);
+    this.drawClouds(this.cloudLayer(t, cam, true));
+    const ay = at(93, 1, H * 0.2);
+    if (ay > -30 && ay < H) {
       // Aurora ribbons near the edge of space
       for (let x = 0; x < W; x++) {
-        const y = Math.round(H * 0.2 + Math.sin(x * 0.05 + t / 900) * 10 + Math.sin(x * 0.13) * 4);
+        const y = Math.round(ay + Math.sin(x * 0.05 + t / 900) * 10 + Math.sin(x * 0.13) * 4);
         c.fillStyle = (x + ((t / 100) | 0)) % 3 ? 'rgba(90,255,170,0.35)' : 'rgba(150,120,255,0.35)';
         c.fillRect(x, y, 1, 10 + ((x * 7) % 6));
       }
     }
-    // Speed lines
+    // Speed lines: air rushing past, stretched by how fast we go (whichever way)
     c.fillStyle = alt > 0.5 ? 'rgba(200,210,255,0.45)' : 'rgba(255,255,255,0.5)';
-    const lsp = 0.15 + (v.speed ?? 0.5) * 0.5;
+    const stretch = Math.min(14, Math.abs(this.camVel) / 18);
     for (let i = 0; i < 14; i++) {
       const x = (i * 37 + 11) % W;
-      const y = ((i * 53 + t * lsp) % (H + 20)) - 10;
-      c.fillRect(x, Math.round(y), 1, 6 + (i % 3) * 3);
+      const len = Math.round(2 + stretch * (0.6 + (i % 3) * 0.25));
+      const y = ((((i * 53 + cam * 3) % (H + 30)) + H + 30) % (H + 30)) - 15;
+      c.fillRect(x, Math.round(y), 1, len);
     }
     const sway = Math.round(Math.sin(t / 500) * 2);
     let rx = W / 2 - 19 + sway;

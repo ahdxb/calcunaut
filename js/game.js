@@ -74,6 +74,7 @@ export class Game {
     this.countdown = this.countdownMax;
     this.lastSec = Math.ceil(this.countdown);
     this.alt = 0;
+    this.shownAlt = 0; // alt eased for drawing, so the camera glides instead of jumping
     this.maxAlt = 0;
     this.climb = 0;
     this.field = 1;
@@ -218,6 +219,7 @@ export class Game {
   startFlight() {
     this.setPhase('flight');
     this.alt = TUNING.flightStartKm;
+    this.shownAlt = this.alt;
     this.locked = false;
     this.ui.lock(false);
     this.newQuestion();
@@ -361,6 +363,7 @@ export class Game {
         if (this.phaseT > T.endSecs) this.finish();
         break;
     }
+    if (this.phase === 'flight' || this.phase === 'crash') this.shownAlt += (this.alt - this.shownAlt) * Math.min(1, dt * 4);
     // Planets that already went by keep drifting down
     for (const p of this.passing) p.y += p.vy * dt * (1 + this.speedBoost);
     this.passing = this.passing.filter((p) => p.y < this.scene.H + 260);
@@ -477,9 +480,9 @@ export class Game {
     } else if (this.phase === 'flight' || this.phase === 'crash') {
       // Right after liftoff the camera eases from the pad up to the real altitude
       const k = this.phase === 'flight' ? Math.min(1, this.phaseT / 3) : 1;
-      const visAlt = this.alt * k * k * (3 - 2 * k);
+      const visAlt = this.shownAlt * k * k * (3 - 2 * k);
       v.alt = visAlt / TUNING.flightTargetKm;
-      v.ground = clamp(visAlt / 28);
+      v.altKm = visAlt;
       v.climb = this.climb;
       v.speed = 0.4 + this.speedBoost * 0.6;
       v.boosters = this.sputter.map((s, i) => !(s > 0 && ((this.time * 12) | 0) % 2 === 0) || i === 2);
