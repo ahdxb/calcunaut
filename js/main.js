@@ -5,7 +5,7 @@ import { LEVELS, TYPES, levelIndex, countdownSeconds } from './exercises.js';
 import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
-import { initAudio, setMuted, sfx, engine } from './audio.js';
+import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
 import { iconURL, avatarURL, guestURL } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -130,6 +130,12 @@ function renderSoundBtn() {
   setMuted(m);
 }
 
+function renderMusicBtn() {
+  const on = store.setting('music') !== false;
+  $('btn-music').textContent = on ? 'MUSIC: ON' : 'MUSIC: OFF';
+  setMusicOn(on);
+}
+
 const THEMES = ['auto', 'day', 'dusk', 'night'];
 function renderSkyBtn() {
   $('btn-sky').textContent = 'SKY: ' + (store.setting('theme') || 'auto').toUpperCase();
@@ -142,6 +148,7 @@ function goHome() {
   $('overlay-pause').hidden = true;
   applyPalette(wantedPalette());
   show('home');
+  playMusic('home');
   renderPlayers();
   renderMissions();
   nextTrivia();
@@ -401,6 +408,7 @@ function gameOver(rec) {
   $('o-record').hidden = !(p && rec.score > prevBest && prevBest > 0);
   $('o-trivia').textContent = randomTrivia();
   $('overlay-over').hidden = false;
+  playMusic('home');
 }
 
 $('btn-launch').onclick = () => { initAudio(); startGame(); };
@@ -411,6 +419,7 @@ $('btn-again').onclick = () => startGame();
 $('btn-home').onclick = () => goHome();
 $('trivia-next').onclick = () => { sfx.key(); nextTrivia(); };
 $('btn-sound').onclick = () => { initAudio(); store.setSetting('muted', !store.setting('muted')); renderSoundBtn(); sfx.key(); };
+$('btn-music').onclick = () => { initAudio(); store.setSetting('music', store.setting('music') === false); renderMusicBtn(); sfx.key(); };
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game && !game.over) togglePause(true);
@@ -553,8 +562,9 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-// Unlock audio on the first touch (iOS requires a user gesture)
-window.addEventListener('pointerdown', () => initAudio(), { once: true });
+// Unlock audio on touch (iOS requires a user gesture, also to resume after
+// the app was in the background)
+window.addEventListener('pointerdown', () => initAudio());
 
 // Re-check the sky every minute while on the home screen
 setInterval(() => { if (view === 'home') applyPalette(wantedPalette()); }, 60000);
@@ -563,7 +573,7 @@ setInterval(() => { if (view === 'home') applyPalette(wantedPalette()); }, 60000
 const skyBtn = document.createElement('button');
 skyBtn.id = 'btn-sky';
 skyBtn.className = 'btn small';
-$('btn-sound').before(skyBtn);
+$('btn-music').before(skyBtn);
 skyBtn.onclick = () => {
   const cur = store.setting('theme') || 'auto';
   store.setSetting('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
@@ -575,6 +585,7 @@ skyBtn.onclick = () => {
 applyPalette(wantedPalette());
 fitStage();
 renderSoundBtn();
+renderMusicBtn();
 renderSkyBtn();
 goHome();
 requestAnimationFrame(frame);

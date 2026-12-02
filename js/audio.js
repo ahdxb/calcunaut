@@ -1,4 +1,6 @@
-// Chiptune sound effects synthesised with WebAudio (no audio files needed).
+// Chiptune sound effects and music synthesised with WebAudio (no audio files needed).
+
+import { TRACKS } from './music.js';
 
 let ctx = null;
 let master = null;
@@ -16,11 +18,13 @@ export function initAudio() {
   master = ctx.createGain();
   master.gain.value = muted ? 0 : 0.35;
   master.connect(ctx.destination);
+  initMusic();
 }
 
 export function setMuted(m) {
   muted = m;
   if (master) master.gain.value = m ? 0 : 0.35;
+  refreshMusic();
 }
 
 function tone(freq, start, dur, { type = 'square', vol = 0.3, slide = 0 } = {}) {
@@ -73,11 +77,11 @@ export const sfx = {
     noise(0, 3, { vol: 0.5, freq: 300, sweepTo: 1200 });
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4 + i * 0.12, 0.25, { vol: 0.16 }));
   },
-  separation() { noise(0, 0.25, { vol: 0.4, freq: 3000, sweepTo: 200 }); tone(300, 0.05, 0.4, { type: 'triangle', vol: 0.2, slide: -200 }); },
-  milestone() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.1, 0.18, { vol: 0.18 })); },
+  separation() { duck(0.3, 0.8); noise(0, 0.25, { vol: 0.4, freq: 3000, sweepTo: 200 }); tone(300, 0.05, 0.4, { type: 'triangle', vol: 0.2, slide: -200 }); },
+  milestone() { duck(0.3, 0.9); [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.1, 0.18, { vol: 0.18 })); },
   deflect() { tone(1800, 0, 0.15, { type: 'triangle', vol: 0.18, slide: -1200 }); noise(0, 0.12, { vol: 0.15, freq: 4000 }); },
   alarm() { tone(880, 0, 0.12, { vol: 0.14 }); tone(660, 0.14, 0.12, { vol: 0.14 }); },
-  explosion() { noise(0, 1.4, { vol: 0.7, freq: 1200, sweepTo: 60 }); tone(90, 0, 0.6, { type: 'sawtooth', vol: 0.25, slide: -50 }); },
+  explosion() { duck(0.2, 1.5); noise(0, 1.4, { vol: 0.7, freq: 1200, sweepTo: 60 }); tone(90, 0, 0.6, { type: 'sawtooth', vol: 0.25, slide: -50 }); },
   abort() { tone(440, 0, 0.3, { vol: 0.16, slide: -200 }); tone(330, 0.3, 0.5, { vol: 0.16, slide: -200 }); },
   start() { [392, 523, 659].forEach((f, i) => tone(f, i * 0.08, 0.12, { vol: 0.15 })); },
 };
@@ -111,3 +115,233 @@ export function engine(level) {
   }
   rumble.g.gain.setTargetAtTime(0.25 * level, ctx.currentTime, 0.15);
 }
+
+// ------------------------------------------------------------------ music
+//
+// A tiny step sequencer: tracks (js/music.js) are loops of 16th-note steps.
+// Notes are scheduled slightly ahead on the audio clock, so timing stays tight
+// even when the page's frame rate stutters.
+
+const MUSIC_VOL = 0.8;
+const LOOKAHEAD = 0.15; // seconds of music scheduled in advance
+let musicOn = true;
+let musicBus = null; // on/off volume
+let duckBus = null; // briefly lowered under big sound effects
+let noiseBuf = null;
+let waves = {};
+let wanted = null; // track the game wants right now
+let current = null; // track actually playing
+let timer = null;
+
+function initMusic() {
+  duckBus = ctx.createGain();
+  musicBus = ctx.createGain();
+  musicBus.gain.value = musicOn ? MUSIC_VOL : 0;
+  duckBus.connect(musicBus).connect(master);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  waves = { pulse12: pulseWave(0.125), pulse25: pulseWave(0.25) };
+  refreshMusic();
+}
+
+/** NES-style pulse wave with the given duty cycle. */
+function pulseWave(duty) {
+  const n = 32;
+  const re = new Float32Array(n);
+  const im = new Float32Array(n);
+  for (let k = 1; k < n; k++) {
+    re[k] = Math.sin(2 * Math.PI * k * duty) / (k * Math.PI);
+    im[k] = (1 - Math.cos(2 * Math.PI * k * duty)) / (k * Math.PI);
+  }
+  return ctx.createPeriodicWave(re, im);
+}
+
+/** Switch the soundtrack to a track from js/music.js, or null for silence. */
+export function playMusic(name) {
+  wanted = name && TRACKS[name] ? name : null;
+  refreshMusic();
+}
+
+export function setMusicOn(on) {
+  musicOn = on;
+  if (musicBus) musicBus.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ctx.currentTime, 0.05);
+  refreshMusic();
+}
+
+/** Lower the music for a moment so a sound effect stands out. */
+function duck(level, secs) {
+  if (!duckBus) return;
+  const g = duckBus.gain;
+  const t = ctx.currentTime;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(level, t, 0.03);
+  g.setTargetAtTime(1, t + secs, 0.4);
+}
+
+function refreshMusic() {
+  if (!ctx || !duckBus) return;
+  const name = musicOn && !muted ? wanted : null;
+  if (current?.name === name) return;
+  if (current) stopTrack(current);
+  current = name ? startTrack(name) : null;
+  if (current && !timer) timer = setInterval(pump, 25);
+  if (!current && timer) { clearInterval(timer); timer = null; }
+}
+
+function startTrack(name) {
+  const def = TRACKS[name];
+  const out = ctx.createGain();
+  out.connect(duckBus);
+  let echo = null;
+  if (def.echo) {
+    const delay = ctx.createDelay(2);
+    const fb = ctx.createGain();
+    const wet = ctx.createGain();
+    delay.delayTime.value = def.echo.steps * stepSecs(def);
+    fb.gain.value = def.echo.feedback;
+    wet.gain.value = def.echo.mix;
+    out.connect(delay);
+    delay.connect(fb).connect(delay);
+    delay.connect(wet).connect(duckBus);
+    echo = [delay, fb, wet];
+  }
+  return { name, def, out, echo, parts: def.parts.map(parsePart), step: 0, next: ctx.currentTime + 0.05 };
+}
+
+function stopTrack(tr) {
+  tr.out.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+  setTimeout(() => {
+    tr.out.disconnect();
+    tr.echo?.forEach((n) => n.disconnect());
+  }, 3000);
+}
+
+function stepSecs(def) {
+  return 60 / def.bpm / 4;
+}
+
+function pump() {
+  const tr = current;
+  if (!tr) return;
+  const now = ctx.currentTime;
+  // After a long stall (e.g. a throttled background tab) skip ahead instead of
+  // playing every missed note at once.
+  if (tr.next < now - 0.1) tr.next = now + 0.02;
+  const dt = stepSecs(tr.def);
+  while (tr.next < now + LOOKAHEAD) {
+    for (const p of tr.parts) {
+      const ev = p.events[tr.step % p.length];
+      if (ev) playEvent(tr, p, ev, tr.next, dt);
+    }
+    tr.next += dt;
+    tr.step++;
+  }
+}
+
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function noteFreq(name) {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
+  if (!m) throw new Error(`Bad note: ${name}`);
+  const semis = NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (Number(m[3]) + 1) * 12;
+  return 440 * 2 ** ((semis - 69) / 12);
+}
+
+/**
+ * Turns "E5 - - - . . G5 -" into step events. "." is a rest, "-" holds the
+ * previous note, anything else is a note name (or a drum letter: k s h o).
+ */
+function parsePart(part) {
+  const toks = part.seq.trim().split(/\s+/);
+  const events = new Array(toks.length).fill(null);
+  toks.forEach((t, i) => {
+    if (t === '.' || t === '-') return;
+    let len = 1;
+    while (toks[i + len] === '-') len++;
+    events[i] = part.drums ? { drum: t } : { freq: noteFreq(t), len };
+  });
+  return { ...part, events, length: toks.length };
+}
+
+function playEvent(tr, part, ev, t, dt) {
+  const vol = part.vol ?? 0.1;
+  if (ev.drum) { drum(tr.out, ev.drum, t, vol); return; }
+  const dur = ev.len * dt * (part.gate ?? 0.9);
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  if (waves[part.wave]) o.setPeriodicWave(waves[part.wave]);
+  else o.type = part.wave || 'square';
+  o.frequency.setValueAtTime(ev.freq, t);
+  const sustain = part.sustain ?? 0.7;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.006);
+  g.gain.setTargetAtTime(vol * sustain, t + 0.006, part.decay ?? 0.08);
+  g.gain.setTargetAtTime(0, t + dur, 0.025);
+  o.connect(g).connect(tr.out);
+  // Gentle vibrato on long notes
+  let lfo = null;
+  if (part.vibrato && dur > 0.35) {
+    lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = 5.5;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(ev.freq * part.vibrato, t + 0.3);
+    lfo.connect(depth).connect(o.frequency);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.2);
+  }
+  o.start(t);
+  o.stop(t + dur + 0.2);
+}
+
+function drum(out, kind, t, vol) {
+  if (kind === 'k') {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 0.2);
+    return;
+  }
+  const spec = {
+    s: { type: 'bandpass', freq: 1800, len: 0.14, vol: 0.7 },
+    h: { type: 'highpass', freq: 7000, len: 0.035, vol: 0.35 },
+    o: { type: 'highpass', freq: 6000, len: 0.16, vol: 0.3 },
+  }[kind];
+  if (!spec) return;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter();
+  f.type = spec.type;
+  f.frequency.value = spec.freq;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol * spec.vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + spec.len);
+  src.connect(f).connect(g).connect(out);
+  src.start(t, Math.random() * 0.5, spec.len + 0.02);
+  if (kind === 's') {
+    // A little tonal body under the snare noise
+    const o = ctx.createOscillator();
+    const og = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(190, t);
+    o.frequency.exponentialRampToValueAtTime(120, t + 0.08);
+    og.gain.setValueAtTime(vol * 0.5, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(og).connect(out);
+    o.start(t);
+    o.stop(t + 0.12);
+  }
+}
+
+// Silence everything while the app is in the background, pick up on return.
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) ctx.suspend().catch(() => {});
+  else ctx.resume().catch(() => {});
+});

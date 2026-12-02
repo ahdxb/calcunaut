@@ -4,7 +4,7 @@ const KEY = 'calcunaut.v1';
 const MAX_RECORDS = 300;
 
 function blank() {
-  return { players: [], records: {}, settings: { muted: false, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto' } };
+  return { players: [], records: {}, settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto' } };
 }
 
 let state = load();

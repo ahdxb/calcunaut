@@ -1,6 +1,9 @@
 // Game rules and state. The scene draws it, the panel shows questions; this file decides what happens.
 import { QuestionPicker, countdownSeconds } from './exercises.js';
-import { sfx, engine } from './audio.js';
+import { sfx, engine, playMusic } from './audio.js';
+
+// Soundtrack for each phase; phases not listed keep whatever is playing.
+const PHASE_MUSIC = { pad: 'countdown', liftoff: null, flight: 'flight', space: 'space', abort: null, crash: null, destroyed: null };
 
 /** Space milestones. pts = space progress needed; km = real distance shown to the player. */
 export const MILESTONES = [
@@ -97,6 +100,7 @@ export class Game {
   }
 
   start() {
+    playMusic(PHASE_MUSIC.pad);
     this.newQuestion();
   }
 
@@ -107,6 +111,7 @@ export class Game {
   setPhase(p) {
     this.phase = p;
     this.phaseT = 0;
+    if (p in PHASE_MUSIC) playMusic(PHASE_MUSIC[p]);
   }
 
   newQuestion() {
