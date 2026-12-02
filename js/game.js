@@ -181,7 +181,7 @@ export class Game {
       this.boosters[idx] = true;
       this.litStack.push(idx);
       sfx.ignite();
-      sc.puff(sc.padCx - 19 + [6, 10, 19, 28, 32][idx], sc.padTop - 2, 3);
+      sc.puff(sc.padCx - 19 + sc.nozzles[idx].x, sc.padTop - 2, 3);
       if (this.litStack.length === 5) this.liftoff();
     } else if (this.phase === 'flight') {
       this.alt += T.kmPerCorrect * this.thrust * (fast ? T.fastBonus : 1);
@@ -202,7 +202,7 @@ export class Game {
       if (idx === undefined) return;
       this.boosters[idx] = false;
       sfx.boosterOff();
-      sc.puff(sc.padCx - 19 + [6, 10, 19, 28, 32][idx], sc.padTop - 4, 3, true);
+      sc.puff(sc.padCx - 19 + sc.nozzles[idx].x, sc.padTop - 4, 3, true);
     } else if (this.phase === 'flight') {
       this.alt -= T.kmPerWrong;
       const i = [0, 1, 3, 4][Math.floor(Math.random() * 4)];
@@ -239,12 +239,14 @@ export class Game {
     this.setPhase('separation');
     this.locked = true;
     this.ui.lock(true);
-    this.ui.showMessage('BOOSTERS AWAY!');
+    // A rocket with no side boosters (Apollo 11) drops its whole first stage instead
+    const stage = this.scene.sepStyle === 'drop';
+    this.ui.showMessage(stage ? 'STAGE ONE AWAY!' : 'BOOSTERS AWAY!');
     this.alt = TUNING.flightTargetKm;
     this.maxAlt = this.alt;
     sfx.separation();
     engine(0.5);
-    this.scene.banner('BOOSTERS\nAWAY!', performance.now(), 'info', 2000);
+    this.scene.banner(stage ? 'STAGE ONE\nAWAY!' : 'BOOSTERS\nAWAY!', performance.now(), 'info', 2000);
   }
 
   startSpace() {

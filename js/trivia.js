@@ -4,6 +4,8 @@ export const TRIVIA = [
   'Laika, a stray dog from Moscow, was the first animal to orbit the Earth, aboard Sputnik 2 in 1957.',
   'Yuri Gagarin was the first human in space, on 12 April 1961. His trip around the Earth lasted 108 minutes.',
   'Neil Armstrong was the first person to walk on the Moon, in July 1969.',
+  'Apollo 11 carried three astronauts: Neil Armstrong and Buzz Aldrin landed on the Moon while Michael Collins circled above.',
+  'The Saturn V that launched Apollo 11 had five giant F-1 engines that burned about 13 tonnes of fuel every second.',
   'Footprints on the Moon can last for millions of years, because there is no wind to blow them away.',
   'About 1.3 million Earths could fit inside the Sun.',
   'Sunlight takes about 8 minutes to travel from the Sun to the Earth.',

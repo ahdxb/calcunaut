@@ -513,6 +513,8 @@ export class Scene {
     this.coreRocket = rk.core.canvas;
     this.parts = rk.parts.map((p) => p && cropBuf(p));
     this.nozzles = rk.nozzles;
+    this.coreNozzle = rk.coreNozzle;
+    this.sepStyle = rk.sep;
     this.rotCache.clear();
   }
 
@@ -543,11 +545,13 @@ export class Scene {
   drawRocket(x, y, lit, t, flameLen, coreOnly = false, trail = false) {
     x = Math.round(x); y = Math.round(y);
     const ends = [];
-    if (trail && !this.rocketLocked) this.nozzles.forEach((n, i) => {
+    // Flying alone, the core's flame comes from its own base (higher up on a rocket that drops a whole stage)
+    const nozzles = coreOnly ? this.nozzles.map((n, i) => (i === 2 ? this.coreNozzle : n)) : this.nozzles;
+    if (trail && !this.rocketLocked) nozzles.forEach((n, i) => {
       if (lit[i] && (!coreOnly || i === 2)) ends.push({ i, x: x + n.x, y: y + n.y + Math.round((i === 2 ? flameLen * 1.4 : flameLen) * 0.7) });
     });
     this.trail.step(this.ctx, this.dt, ends);
-    this.nozzles.forEach((n, i) => {
+    nozzles.forEach((n, i) => {
       if (!lit[i] || (coreOnly && i !== 2)) return;
       const len = i === 2 ? flameLen * 1.4 : flameLen;
       this.drawFlame(x + n.x, y + n.y, n.w - (i === 2 ? 2 : 1), Math.round(len), t, i);
@@ -1294,6 +1298,22 @@ export class Scene {
     this.drawVisitors(t, 'front');
     const sway = Math.round(Math.sin(t / 600) * 2);
     const rx = W / 2 - 19 + sway, ry = this.flightY;
+    if (sep && this.sepStyle === 'drop') {
+      // The first stage drops straight down as one piece, its engines dying out
+      const k = sepT, dy = Math.round(k * 14 + k * k * 120), cn = this.coreNozzle;
+      if (k > 0.02 && !this.sepPuffed) {
+        this.sepPuffed = true;
+        this.puff(rx + cn.x - 7, ry + cn.y + 1, 3);
+        this.puff(rx + cn.x + 7, ry + cn.y + 1, 3);
+      }
+      if (k < 0.25) this.nozzles.forEach((n, i) => this.drawFlame(rx + n.x, ry + n.y + dy, n.w - 1, Math.round(8 * (1 - k * 4)), t, i));
+      for (const i of [0, 4, 1, 3]) {
+        const part = this.parts[i];
+        c.drawImage(part.buf.canvas, rx + part.ox, ry + part.oy + dy);
+      }
+      this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true, true);
+      return;
+    }
     if (sep) {
       // Side boosters fall away, tumbling outward
       if (sepT > 0.02 && !this.sepPuffed) {

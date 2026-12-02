@@ -1,6 +1,7 @@
 // The rocket designs players can unlock. Every design sits on the same 38x74 grid with
 // five boosters (0 outer left, 1 inner left, 2 core, 3 inner right, 4 outer right),
-// so the scene can swap one for another.
+// so the scene can swap one for another. A design with no side boosters (Apollo 11) uses
+// the four side parts for its first stage instead, and drops them together.
 import { Buf, bayer, lerpHex, toU32 } from './pixel.js';
 import { rocketSprite, NOZZLES, ROCKET_W as W, ROCKET_H as H } from './sprites.js';
 
@@ -15,13 +16,14 @@ export const ROCKETS = [
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
   { id: 'nova', name: 'Nova', unlock: 6 }, // Uranus
+  { id: 'apollo', name: 'Apollo 11', unlock: 8 }, // Pluto
 ];
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
 
 /**
  * Paint jobs: a 4-colour ramp (dark..light) that replaces each design's main colour (the Classic's
- * red trim, Bubble Buddy's mint body, Tin Toy's red, Heavy Lifter's orange tank, Nova's neon).
+ * red trim, Bubble Buddy's mint body, Tin Toy's red, Heavy Lifter's orange tank, Nova's neon, Apollo 11's black roll pattern and fins).
  * rank = index into RANKS (hangar.js) that unlocks the paint, or null if always available.
  */
 export const PAINTS = [
@@ -95,7 +97,9 @@ function outline(b, o, keep = []) {
 const nb = () => new Buf(W, H);
 
 // ---------------------------------------------------------------- designs
-// Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep }.
+// Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep },
+// plus, optionally, sep: 'drop' (the side parts fall straight down together instead of tumbling outward)
+// and coreNozzle (where the core's flame comes from once the side parts are gone).
 
 function bubble(T, paint) {
   const o = T('#1e2440');
@@ -245,7 +249,54 @@ function nova(T, paint) {
   };
 }
 
-const BUILDERS = { bubble, tin, heavy, nova };
+/**
+ * Apollo 11's Saturn V: one tall stack with no side boosters. The first stage is split across the
+ * side parts (1 = body with the inner left and centre engines, 0 and 4 = fin, fairing and outer
+ * engine, 3 = inner right engine), so it drops away as one piece, and the upper stages fly on.
+ */
+function apollo(T, paint) {
+  const o = T('#14141e');
+  const Wt = ['#8c92a8', '#c8ccd8', '#eef0f4', '#ffffff'].map(T);
+  const K = (paint || ['#101018', '#1c1e2a', '#2e3040', '#4a4e60']).map(T);
+  const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
+  const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
+  const Rd = ['#a02020', '#c83030', '#e84848', '#ff8080'].map(T);
+  const c = nb();
+  lathe(c, 19, 0, 6, () => 2, (r) => (r < 2 ? Rd : G)); // escape tower
+  lathe(c, 19, 6, 4, (r) => 2 + r * 0.7, () => Wt); // command module under its cover
+  lathe(c, 19, 10, 5, () => 4, (r) => (r === 0 ? K : G)); // service module
+  lathe(c, 19, 15, 6, (r) => 4 + r * 0.45, () => Wt); // lunar module adapter
+  lathe(c, 19, 21, 10, () => 6, (r) => (r >= 7 ? K : Wt)); // third stage
+  lathe(c, 19, 31, 3, (r) => 6 + r * 1.6, () => Wt); // flare
+  lathe(c, 19, 34, 12, () => 10, (r) => (r === 0 ? K : Wt)); // second stage
+  const bell = (b, cx) => lathe(b, cx, 68, 4, (r) => 2 + r * 0.7, () => E);
+  // First stage: roll pattern at the top and bottom, "USA" down the side
+  const s1 = nb();
+  lathe(s1, 19, 46, 22, () => 10, (r, n) => (r < 6 ? ((r < 3) === (n < 0) ? K : Wt) : r >= 20 && n < 0 ? K : Wt));
+  const USA = [['#.#', '#.#', '#.#', '###'], ['.##', '#..', '..#', '##.'], ['.#.', '#.#', '###', '#.#']];
+  USA.forEach((letter, i) => letter.forEach((row, y) =>
+    [...row].forEach((ch, x) => { if (ch === '#') s1.set(17 + x, 52 + i * 5 + y, K[1]); })));
+  bell(s1, 16);
+  bell(s1, 19);
+  const side = (d) => {
+    const b = nb(), m = (x) => (d < 0 ? x : W - x);
+    lathe(b, m(14), 58, 10, (r) => 2 + r * 0.35, () => Wt); // engine fairing
+    poly(b, [[13, 58], [7, 68], [7, 71], [11, 71], [13, 66]].map(([x, y]) => [m(x), y]), K[d < 0 ? 2 : 1]); // fin
+    bell(b, m(12));
+    return b;
+  };
+  const inner = nb();
+  bell(inner, 22);
+  return {
+    parts: [side(-1), s1, c, inner, side(1)],
+    nozzles: [{ x: 12, y: 72, w: 4 }, { x: 16, y: 72, w: 4 }, { x: 19, y: 72, w: 4 }, { x: 22, y: 72, w: 4 }, { x: 26, y: 72, w: 4 }],
+    coreNozzle: { x: 19, y: 46, w: 6 },
+    sep: 'drop',
+    o,
+  };
+}
+
+const BUILDERS = { bubble, tin, heavy, nova, apollo };
 
 // Time-of-day tint, matched to how the classic rocket's colours shift in each palette.
 const TINTS = {
@@ -255,15 +306,16 @@ const TINTS = {
 };
 
 /**
- * Build a rocket design for a palette, in a paint job (an id from PAINTS). Returns { full, core, parts, nozzles }
- * where parts[i] is the side booster for nozzle i (parts[2] is undefined), all on the 38x74 grid.
+ * Build a rocket design for a palette, in a paint job (an id from PAINTS). Returns { full, core, parts, nozzles,
+ * coreNozzle, sep } where parts[i] is the side booster for nozzle i (parts[2] is undefined), all on the 38x74 grid.
+ * coreNozzle is where the core's flame comes from once it flies alone; sep is 'spread' or 'drop'.
  */
 export function buildRocket(id, P, paintId = 'factory') {
   const T = TINTS[P.key] || TINTS.day;
   const ramp = paintById(paintId).ramp;
   if (!BUILDERS[id]) {
     const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
-    return { ...rocketSprite(R), nozzles: NOZZLES };
+    return { ...rocketSprite(R), nozzles: NOZZLES, coreNozzle: NOZZLES[2], sep: 'spread' };
   }
   const d = BUILDERS[id](T, ramp);
   for (const p of d.parts) outline(p, d.o, d.keep);
@@ -272,7 +324,7 @@ export function buildRocket(id, P, paintId = 'factory') {
   const parts = d.parts.slice();
   const core = parts[2];
   parts[2] = undefined;
-  return { full, core, parts, nozzles: d.nozzles };
+  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread' };
 }
 
 /** A dark silhouette of a rocket, for designs that are still locked. */
