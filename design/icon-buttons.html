@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · icon buttons for the home footer</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  /* Colours and buttons copied from css/style.css and js/render/palettes.js so the page also works as a local file. */
+  :root { --pixel: 'Press Start 2P', ui-monospace, monospace; --read: 'VT323', ui-monospace, monospace; }
+  .pal-day   { --bg:#fff4d6; --fg:#5a3a2a; --muted:#9a7a62; --acc:#ff5a90; --btn:#8ee0c8; --btn-fg:#24483a; --btn-hi:#c4f4e6; --btn-sh:#58b89c; --go:#ff8ab4; --go-fg:#ffffff; --go-hi:#ffc0d8; --go-sh:#d0507c; --frame:#5a3a2a; --frame2:#ffcf8a; --ans-bg:#ffffff; --good:#3aa860; --bad:#e0484a; }
+  .pal-dusk  { --bg:#1e1838; --fg:#f4ecd8; --muted:#a898b8; --acc:#ffb454; --btn:#e8743b; --btn-fg:#1e1838; --btn-hi:#ffa86a; --btn-sh:#a8482a; --go:#ffd27a; --go-fg:#1e1838; --go-hi:#fff0b8; --go-sh:#c8923a; --frame:#c99a4a; --frame2:#6a4a2a; --ans-bg:#120c26; --good:#7fe0a0; --bad:#ff7070; }
+  .pal-night { --bg:#0c0c28; --fg:#e0e4ff; --muted:#8088c0; --acc:#ffd84a; --btn:#3a5ae8; --btn-fg:#ffffff; --btn-hi:#7090ff; --btn-sh:#1a2a98; --go:#ffd84a; --go-fg:#0c0c28; --go-hi:#fff0a0; --go-sh:#c89a1a; --frame:#8a9ad8; --frame2:#2a2a5a; --ans-bg:#000010; --good:#6ae08a; --bad:#ff6a6a; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 48px; color: #eee; font-family: system-ui, sans-serif; }
+  header, section, .controls, h2.part { max-width: 1240px; margin-left: auto; margin-right: auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 8px; color: #ffb454; }
+  .intro { color: #aaa; font-size: 15px; margin: 0 0 20px; max-width: 900px; line-height: 1.45; }
+  h2.part { font-family: var(--pixel); font-size: 13px; color: #ffb454; margin-top: 44px; margin-bottom: 18px; }
+  section { margin-bottom: 36px; }
+  section > h3 { font-family: var(--pixel); font-size: 12px; margin: 0 0 6px; color: #f4ecd8; }
+  section > .sub { color: #aaa; font-size: 14px; margin: 0 0 12px; max-width: 900px; line-height: 1.45; }
+  .pros { color: #9c9; font-size: 13px; margin: 8px 0 0; } .cons { color: #c99; font-size: 13px; margin: 2px 0 0; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: center; padding: 12px 14px; background: #1b1b1b; border: 1px solid #333; position: sticky; top: 0; z-index: 5; }
+  .controls .grp { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #aaa; }
+  .controls button { font: 13px system-ui, sans-serif; background: #2a2a2a; color: #ddd; border: 1px solid #444; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+  .controls button.on { background: #ffb454; color: #1e1838; border-color: #ffb454; }
+
+  /* ---------- game pixel buttons ---------- */
+  .btn { font-family: var(--pixel); font-size: 13px; border: 0; padding: 14px 16px; background: var(--btn); color: var(--btn-fg); cursor: pointer;
+    box-shadow: inset -4px -4px 0 var(--btn-sh), inset 4px 4px 0 var(--btn-hi), 0 0 0 3px var(--frame2); --cut: var(--btn); --x: var(--btn-fg); }
+  .btn:active { transform: translateY(2px); box-shadow: inset 4px 4px 0 var(--btn-sh), 0 0 0 3px var(--frame2); }
+  .btn-go { background: var(--go); color: var(--go-fg); box-shadow: inset -4px -4px 0 var(--go-sh), inset 4px 4px 0 var(--go-hi), 0 0 0 3px var(--frame2); }
+  .btn.big { font-size: 22px; padding: 20px; }
+  .btn.small { font-size: 11px; padding: 10px 12px; }
+  svg.px { display: block; image-rendering: pixelated; }
+
+  /* ---------- bottom of the home panel, real size ---------- */
+  .frames { display: flex; flex-wrap: wrap; gap: 20px; }
+  .panel { width: 560px; background: var(--bg); color: var(--fg); font-family: var(--read); padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;
+    border-top: 6px solid var(--frame); box-shadow: 0 0 0 2px #333; }
+  .panel .tag { font: 12px system-ui, sans-serif; color: #888; margin: -2px 0 -4px; }
+  .mission { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 3px var(--acc); background: var(--frame2); }
+  .mission .ic { width: 48px; height: 48px; background: var(--btn-sh); }
+  .mission .name { font-family: var(--pixel); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+  .mission .inc { font-size: 20px; color: var(--muted); line-height: 1.1; margin-top: 4px; }
+  .mission .best { font-family: var(--pixel); font-size: 9px; color: var(--muted); text-align: right; }
+  .mission .best b { display: block; font-size: 12px; color: var(--acc); font-weight: 400; margin-top: 4px; }
+  .badge { font-family: var(--pixel); font-size: 8px; padding: 4px 6px; color: #1a1028; background: #ffe066; }
+  .launch { display: flex; flex-direction: column; padding-top: 6px; }
+  .version { font-family: var(--pixel); font-size: 8px; color: var(--muted); text-align: right; margin-top: -4px; }
+
+  /* today */
+  .foot-now { display: flex; gap: 12px; justify-content: space-between; }
+
+  /* A: four equal tiles */
+  .foot-a { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .foot-a .btn { padding: 10px; display: grid; place-items: center; }
+
+  /* B: progress + control tray */
+  .foot-b { display: flex; justify-content: space-between; align-items: center; }
+  .foot-b .btn { padding: 10px; width: 60px; height: 60px; display: grid; place-items: center; }
+  .foot-b .tray { display: flex; gap: 12px; padding: 9px; background: var(--ans-bg); box-shadow: inset 0 0 0 3px var(--frame2); }
+  .foot-b .tray .btn { width: 52px; height: 52px; }
+  .foot-b .tray .btn.off { background: var(--btn-sh); --cut: var(--btn-sh); box-shadow: inset 4px 4px 0 rgba(0,0,0,.25), 0 0 0 3px var(--frame2); transform: translateY(2px); }
+  .foot-b .tray .btn.off svg { opacity: .55; }
+
+  /* C: status lights */
+  .foot-c { display: flex; justify-content: space-between; align-items: center; }
+  .foot-c .grp { display: flex; gap: 12px; }
+  .foot-c .btn { position: relative; width: 64px; height: 64px; padding: 0; display: grid; place-items: center; }
+  .foot-c .led { position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; background: rgba(0,0,0,.35); }
+  .foot-c .btn.on .led { background: var(--good); box-shadow: 0 0 0 2px rgba(0,0,0,.25), 0 0 8px var(--good); }
+  .foot-c .dots { position: absolute; left: 0; right: 0; bottom: 7px; display: flex; justify-content: center; gap: 4px; }
+  .foot-c .dots i { width: 5px; height: 5px; background: rgba(0,0,0,.3); }
+  .foot-c .dots i.cur { background: var(--btn-fg); }
+  .foot-c .sky svg { margin-top: -6px; }
+
+  /* D: icon + small caption */
+  .foot-d { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .foot-d .btn { padding: 10px 6px 9px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 8px; }
+
+  /* icon sheet */
+  .sheet { display: grid; grid-template-columns: 80px repeat(11, 64px); gap: 14px 10px; align-items: center; padding: 16px; width: max-content; }
+  .sheet .lab { font: 11px system-ui, sans-serif; color: var(--muted); text-align: center; line-height: 1.2; }
+  .sheet .rowlab { font-family: var(--pixel); font-size: 9px; color: var(--acc); }
+  .sheet .btn { width: 56px; height: 56px; padding: 0; display: grid; place-items: center; justify-self: center; }
+  .sheets { display: flex; flex-direction: column; gap: 0; width: max-content; box-shadow: 0 0 0 2px #333; }
+  .zoom { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 18px; }
+  .zoom figure { --x: #f4ecd8; --cut: #1e1838; margin: 0; background: #1e1838; padding: 10px; color: #f4ecd8; text-align: center; box-shadow: 0 0 0 2px #333; }
+  .zoom figcaption { font: 11px system-ui, sans-serif; color: #a898b8; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HOME FOOTER: ICONS INSTEAD OF WORDS</h1>
+  <p class="intro">PROGRESS, SKY, MUSIC and SOUND become pixel icons drawn on the same 12×12 grid as the helmets, shown at 3× (36 px) inside the usual orange/mint/blue buttons.
+    Everything below is real size and clickable: tap MUSIC or SOUND to switch them off, tap SKY to cycle AUTO → DAY → DUSK → NIGHT (the panel recolours like the game does).
+    The bar at the top swaps the palette for every panel and lets you try the other PROGRESS and AUTO icons.</p>
+</header>
+
+<div class="controls">
+  <div class="grp">Auto sky shows: <button data-set="pal" data-v="day">Day</button><button data-set="pal" data-v="dusk" class="on">Dusk</button><button data-set="pal" data-v="night">Night</button></div>
+  <div class="grp">Progress icon: <button data-set="prog" data-v="bars" class="on">Bars</button><button data-set="prog" data-v="trophy">Trophy</button><button data-set="prog" data-v="star">Star</button></div>
+  <div class="grp">Auto sky icon: <button data-set="auto" data-v="sunmoon" class="on">Sun + moon</button><button data-set="auto" data-v="clock">Clock</button></div>
+</div>
+
+<h2 class="part">1 · THE ICONS</h2>
+<section>
+  <h3>Every icon and state, in the three skies</h3>
+  <p class="sub">Each icon keeps one colour (the button's text colour) so it works on all three palettes. The "off" marks (slash, cross) use that same colour too: a red mark disappeared on the orange dusk buttons.
+    Bold filled shapes, no 1-pixel details, following what made the helmets legible.</p>
+  <div class="sheets" id="sheets"></div>
+  <div class="zoom" id="zoom"></div>
+</section>
+
+<h2 class="part">2 · FOOTER LAYOUTS</h2>
+<div id="layouts"></div>
+
+<script>
+// 12×12 grids: '#' = button text colour, 'x' = the "off" mark (also the text colour for now).
+const G = {
+  bars: [
+    '........###.',
+    '........###.',
+    '........###.',
+    '........###.',
+    '....###.###.',
+    '....###.###.',
+    '....###.###.',
+    '....###.###.',
+    '###.###.###.',
+    '###.###.###.',
+    '###.###.###.',
+    '############'],
+  trophy: [
+    '..########..',
+    '############',
+    '#.########.#',
+    '#.########.#',
+    '.#.######.#.',
+    '...######...',
+    '....####....',
+    '.....##.....',
+    '.....##.....',
+    '....####....',
+    '...######...',
+    '...######...'],
+  star: [
+    '.....##.....',
+    '.....##.....',
+    '....####....',
+    '....####....',
+    '############',
+    '.##########.',
+    '..########..',
+    '...######...',
+    '...######...',
+    '..###..###..',
+    '..##....##..',
+    '.##......##.'],
+  sunmoon: [
+    '...#........',
+    '.#...#......',
+    '..###.......',
+    '#.###.#.....',
+    '..###.......',
+    '.#...#......',
+    '...#....###.',
+    '.......##...',
+    '......##....',
+    '......##....',
+    '.......##...',
+    '........###.'],
+  clock: [
+    '....####....',
+    '..##....##..',
+    '.#........#.',
+    '.#...#....#.',
+    '#....#.....#',
+    '#....#.....#',
+    '#....####..#',
+    '#..........#',
+    '.#........#.',
+    '.#........#.',
+    '..##....##..',
+    '....####....'],
+  day: [
+    '.....##.....',
+    '.....##.....',
+    '.#........#.',
+    '..#.####.#..',
+    '...######...',
+    '##.######.##',
+    '##.######.##',
+    '...######...',
+    '..#.####.#..',
+    '.#........#.',
+    '.....##.....',
+    '.....##.....'],
+  dusk: [
+    '............',
+    '.....##.....',
+    '.#...##...#.',
+    '..#......#..',
+    '....####....',
+    '...######...',
+    '..########..',
+    '############',
+    '............',
+    '..########..',
+    '............',
+    '....####....'],
+  night: [
+    '....####....',
+    '..#####.....',
+    '.####.......',
+    '.###........',
+    '####.....#..',
+    '###.....###.',
+    '###......#..',
+    '####........',
+    '.###........',
+    '.####.......',
+    '..#####.....',
+    '....####....'],
+  music: [
+    '............',
+    '....#######.',
+    '....#######.',
+    '....#.....#.',
+    '....#.....#.',
+    '....#.....#.',
+    '....#.....#.',
+    '..###...###.',
+    '.####..####.',
+    '.####..####.',
+    '..##....##..',
+    '............'],
+  soundOn: [
+    '............',
+    '.....#......',
+    '....##...#..',
+    '...###....#.',
+    '######..#..#',
+    '######...#.#',
+    '######...#.#',
+    '######..#..#',
+    '...###....#.',
+    '....##...#..',
+    '.....#......',
+    '............'],
+  soundOff: [
+    '............',
+    '.....#......',
+    '....##......',
+    '...###......',
+    '######.x...x',
+    '######..x.x.',
+    '######...x..',
+    '######..x.x.',
+    '...###.x...x',
+    '....##......',
+    '.....#......',
+    '............'],
+};
+
+function runs(rows, ch) {
+  let r = '';
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (row[x] !== ch) { x++; continue; }
+      let w = 1; while (row[x + w] === ch) w++;
+      r += `<rect x="${x}" y="${y}" width="${w}" height="1"/>`;
+      x += w;
+    }
+  });
+  return r;
+}
+function svg(rows, scale = 3, extra = '') {
+  return `<svg class="px" viewBox="0 0 12 12" width="${12 * scale}" height="${12 * scale}" shape-rendering="crispEdges">` +
+    `<g fill="currentColor">${runs(rows, '#')}</g><g fill="var(--x)">${runs(rows, 'x')}</g>${extra}</svg>`;
+}
+// Music off: the note dimmed, crossed by a thick slash with a gap cut around it.
+function musicOff(scale = 3) {
+  let cut = '', slash = '';
+  for (let i = 0; i < 12; i++) {
+    cut += `<rect x="${i - 1}" y="${i}" width="4" height="1"/>`;
+    slash += `<rect x="${i}" y="${i}" width="2" height="1"/>`;
+  }
+  return `<svg class="px" viewBox="0 0 12 12" width="${12 * scale}" height="${12 * scale}" shape-rendering="crispEdges">` +
+    `<g fill="currentColor" opacity=".45">${runs(G.music, '#')}</g><g fill="var(--cut)">${cut}</g><g fill="var(--x)">${slash}</g></svg>`;
+}
+
+const opt = { pal: 'dusk', prog: 'bars', auto: 'sunmoon' };
+const SKIES = ['auto', 'day', 'dusk', 'night'];
+
+function icon(kind, s, scale = 3) {
+  if (kind === 'progress') return svg(G[opt.prog], scale);
+  if (kind === 'sky') return svg(G[s.sky === 'auto' ? opt.auto : s.sky], scale);
+  if (kind === 'music') return s.music ? svg(G.music, scale) : musicOff(scale);
+  if (kind === 'sound') return svg(s.sound ? G.soundOn : G.soundOff, scale);
+}
+const LABEL = { progress: 'Progress', sky: 'Sky', music: 'Music', sound: 'Sound' };
+function aria(kind, s) {
+  if (kind === 'sky') return `Sky: ${s.sky}`;
+  if (kind === 'music') return `Music: ${s.music ? 'on' : 'off'}`;
+  if (kind === 'sound') return `Sound: ${s.sound ? 'on' : 'off'}`;
+  return 'Progress';
+}
+const on = (kind, s) => kind === 'music' ? s.music : kind === 'sound' ? s.sound : true;
+function b(kind, s, cls = '', inner = icon(kind, s)) {
+  const st = on(kind, s) ? 'on' : 'off';
+  return `<button class="btn ${cls} ${st} ${kind}" data-k="${kind}" aria-label="${aria(kind, s)}" title="${aria(kind, s)}">${inner}</button>`;
+}
+
+const LAYOUTS = [
+  { id: 'now', title: 'Today', sub: 'The current footer, for comparison.',
+    foot: s => `<div class="foot-now">
+      <button class="btn small" data-k="progress">PROGRESS</button>
+      <button class="btn small" data-k="sky">SKY: ${s.sky.toUpperCase()}</button>
+      <button class="btn small" data-k="music">MUSIC: ${s.music ? 'ON' : 'OFF'}</button>
+      <button class="btn small" data-k="sound">SOUND: ${s.sound ? 'ON' : 'OFF'}</button></div>` },
+  { id: 'a', title: 'A · Four equal tiles', sub: 'Same row, same button style, the words replaced by icons. The icon itself changes to show the state: slashed note, crossed-out speaker, and the sky icon shows the sky you are getting.',
+    pros: 'Smallest change; big targets a 6-year-old cannot miss; state readable at a glance.',
+    cons: 'PROGRESS looks like just another setting; nothing says the three on the right are switches.',
+    foot: s => `<div class="foot-a">${['progress', 'sky', 'music', 'sound'].map(k => b(k, s)).join('')}</div>` },
+  { id: 'b', title: 'B · Progress + control tray', sub: 'PROGRESS stands alone on the left. SKY, MUSIC and SOUND sit in a recessed console tray; a switch that is off stays pushed in and darker, like a real cockpit button.',
+    pros: 'Splits "go somewhere" from "change a setting"; the pushed-in look doubles the on/off cue.',
+    cons: 'Tray takes a bit more height; the pushed-in state is subtle in the day palette.',
+    foot: s => `<div class="foot-b">${b('progress', s)}<div class="tray">${['sky', 'music', 'sound'].map(k => b(k, s)).join('')}</div></div>` },
+  { id: 'c', title: 'C · Status lights', sub: 'Square buttons, each switch with a small green light that is lit when on. SKY gets four little dots under the icon (auto · day · dusk · night) so you can see where you are in the cycle.',
+    pros: 'Very "spaceship"; the light is a second on/off cue besides the slash or cross; SKY shows it is a 4-way cycle.',
+    cons: 'Most detail to read; the 5 px dots are near the legibility limit.',
+    foot: s => `<div class="foot-c">${b('progress', s)}<div class="grp">${['sky', 'music', 'sound'].map(k => {
+      const extra = k === 'sky' ? `<span class="dots">${SKIES.map(x => `<i class="${x === s.sky ? 'cur' : ''}"></i>`).join('')}</span>` : '';
+      return b(k, s, '', icon(k, s) + (k === 'sky' ? '' : `<span class="led"></span>`) + extra);
+    }).join('')}</div></div>` },
+  { id: 'd', title: 'D · Icon with a small caption', sub: 'A fallback if bare icons feel too cryptic for parents: a smaller icon (2×) with a tiny word underneath. The word names the button; the icon shows the state.',
+    pros: 'No guessing for grown-ups; still far quieter than today.',
+    cons: 'Keeps text, which the brief wanted gone; 8 px text is hard to read on an iPad held at arm\'s length.',
+    foot: s => `<div class="foot-d">${['progress', 'sky', 'music', 'sound'].map(k => b(k, s, '', icon(k, s, 2) + `<span>${LABEL[k].toUpperCase()}</span>`)).join('')}</div>` },
+];
+
+const state = {};
+function panelHTML(L) {
+  const s = state[L.id];
+  const pal = s.sky === 'auto' ? opt.pal : s.sky;
+  return `<div class="panel pal-${pal}">
+    <div class="mission"><div class="ic"></div><div><div class="name">TERESHKOVA <span class="badge">MEDIUM</span></div><div class="inc">Bonds · tables · 2-digit + and −</div></div><div class="best">BEST<b>1840</b></div></div>
+    <div class="launch"><button class="btn btn-go big">LAUNCH!</button></div>
+    ${L.foot(s)}
+    <div class="version">v0.9.3</div></div>`;
+}
+function renderLayouts() {
+  document.getElementById('layouts').innerHTML = LAYOUTS.map(L => `<section data-l="${L.id}">
+    <h3>${L.title}</h3><p class="sub">${L.sub}</p>
+    <div class="frames">${panelHTML(L)}</div>
+    ${L.pros ? `<p class="pros">+ ${L.pros}</p><p class="cons">− ${L.cons}</p>` : ''}</section>`).join('');
+}
+LAYOUTS.forEach(L => state[L.id] = { sky: 'auto', music: true, sound: true });
+
+document.getElementById('layouts').addEventListener('click', e => {
+  const btn = e.target.closest('[data-k]'); if (!btn) return;
+  const id = btn.closest('section').dataset.l, s = state[id], k = btn.dataset.k;
+  if (k === 'music') s.music = !s.music;
+  else if (k === 'sound') s.sound = !s.sound;
+  else if (k === 'sky') s.sky = SKIES[(SKIES.indexOf(s.sky) + 1) % 4];
+  else return;
+  const L = LAYOUTS.find(l => l.id === id);
+  btn.closest('section').querySelector('.frames').innerHTML = panelHTML(L);
+});
+
+function renderSheet() {
+  const cols = [
+    ['Progress<br>bars', svg(G.bars)], ['Progress<br>trophy', svg(G.trophy)], ['Progress<br>star', svg(G.star)],
+    ['Auto<br>sun + moon', svg(G.sunmoon)], ['Auto<br>clock', svg(G.clock)], ['Day', svg(G.day)], ['Dusk', svg(G.dusk)], ['Night', svg(G.night)],
+    ['Music<br>on', svg(G.music)], ['Music<br>off', musicOff()], ['Sound<br>on', svg(G.soundOn)], ['Sound<br>off', svg(G.soundOff)],
+  ];
+  // 12 icons: widen the grid by one column
+  document.getElementById('sheets').innerHTML = ['day', 'dusk', 'night'].map((p, i) => `
+    <div class="sheet pal-${p}" style="grid-template-columns: 70px repeat(${cols.length}, 64px); background: var(--bg)">
+      <div class="rowlab">${p.toUpperCase()}</div>${cols.map(c => `<button class="btn">${c[1]}</button>`).join('')}
+      ${i === 2 ? `<div></div>${cols.map(c => `<div class="lab">${c[0]}</div>`).join('')}` : ''}
+    </div>`).join('');
+  document.getElementById('zoom').innerHTML = cols.map(c => `<figure>${c[1].replace(/width="36" height="36"/, 'width="96" height="96"')}<figcaption>${c[0].replace('<br>', ' ')}</figcaption></figure>`).join('');
+}
+
+document.querySelector('.controls').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-set]'); if (!btn) return;
+  opt[btn.dataset.set] = btn.dataset.v;
+  btn.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+  renderLayouts();
+});
+
+renderSheet();
+renderLayouts();
+</script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · home footer with icon buttons (layout B)</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  /* Colours and game CSS copied from css/style.css and js/render/palettes.js so the page also works as a local file. */
+  :root { --pixel: 'Press Start 2P', ui-monospace, monospace; --read: 'VT323', ui-monospace, monospace; }
+  .pal-day   { --bg:#fff4d6; --fg:#5a3a2a; --muted:#9a7a62; --acc:#ff5a90; --btn:#8ee0c8; --btn-fg:#24483a; --btn-hi:#c4f4e6; --btn-sh:#58b89c; --go:#ff8ab4; --go-fg:#ffffff; --go-hi:#ffc0d8; --go-sh:#d0507c; --frame:#5a3a2a; --frame2:#ffcf8a; --ans-bg:#ffffff; --good:#3aa860; --bad:#e0484a; }
+  .pal-dusk  { --bg:#1e1838; --fg:#f4ecd8; --muted:#a898b8; --acc:#ffb454; --btn:#e8743b; --btn-fg:#1e1838; --btn-hi:#ffa86a; --btn-sh:#a8482a; --go:#ffd27a; --go-fg:#1e1838; --go-hi:#fff0b8; --go-sh:#c8923a; --frame:#c99a4a; --frame2:#6a4a2a; --ans-bg:#120c26; --good:#7fe0a0; --bad:#ff7070; }
+  .pal-night { --bg:#0c0c28; --fg:#e0e4ff; --muted:#8088c0; --acc:#ffd84a; --btn:#3a5ae8; --btn-fg:#ffffff; --btn-hi:#7090ff; --btn-sh:#1a2a98; --go:#ffd84a; --go-fg:#0c0c28; --go-hi:#fff0a0; --go-sh:#c89a1a; --frame:#8a9ad8; --frame2:#2a2a5a; --ans-bg:#000010; --good:#6ae08a; --bad:#ff6a6a; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 60px; color: #eee; font-family: system-ui, sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 10px; color: #ffb454; }
+  .intro { color: #bbb; font-size: 15px; margin: 0 0 18px; max-width: 920px; line-height: 1.5; }
+  .intro b { color: #eee; }
+  h2.part { font-family: var(--pixel); font-size: 13px; color: #ffb454; margin: 48px 0 8px; }
+  .sub { color: #aaa; font-size: 14px; margin: 0 0 16px; max-width: 920px; line-height: 1.5; }
+  .note { font-size: 13px; color: #9c9; margin: 10px 0 0; }
+  .note.warn { color: #e9b36a; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; padding: 10px 14px; background: #1b1b1b; border: 1px solid #333; position: sticky; top: 0; z-index: 20; }
+  .controls .grp { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #aaa; }
+  .controls button { font: 13px system-ui, sans-serif; background: #2a2a2a; color: #ddd; border: 1px solid #444; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+  .controls button.on { background: #ffb454; color: #1e1838; border-color: #ffb454; }
+
+  /* ---------- game pieces (from css/style.css) ---------- */
+  .btn { font-family: var(--pixel); font-size: 13px; border: 0; padding: 14px 16px; background: var(--btn); color: var(--btn-fg); cursor: pointer;
+    box-shadow: inset -4px -4px 0 var(--btn-sh), inset 4px 4px 0 var(--btn-hi), 0 0 0 3px var(--frame2); --cut: var(--btn); }
+  .btn:active, .btn.pressed { transform: translateY(2px); box-shadow: inset 4px 4px 0 var(--btn-sh), 0 0 0 3px var(--frame2); }
+  .btn-go { background: var(--go); color: var(--go-fg); box-shadow: inset -4px -4px 0 var(--go-sh), inset 4px 4px 0 var(--go-hi), 0 0 0 3px var(--frame2); }
+  .btn.big { font-size: 22px; padding: 20px; }
+  .btn.small { font-size: 11px; padding: 10px 12px; }
+  svg.px { display: block; }
+
+  .screen { position: relative; display: flex; background: #000; font-family: var(--read); overflow: hidden; box-shadow: 0 0 0 2px #333, 0 0 0 10px #000, 0 0 0 12px #333; border-radius: 2px; }
+  .screen.land { width: 1180px; height: 820px; }
+  .screen.port { width: 820px; height: 1180px; flex-direction: column; }
+  .stage { position: relative; flex: 1 1 50%; overflow: hidden; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .side { position: relative; flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; gap: 12px; background: var(--bg); color: var(--fg); border-left: 6px solid var(--frame); padding: 14px 18px; overflow: hidden; }
+  .port .stage { flex: 0 0 40%; }
+  .port .side { border-left: 0; border-top: 6px solid var(--frame); }
+  .h { font-family: var(--pixel); font-size: 14px; font-weight: 400; margin: 4px 0 0; color: var(--acc); letter-spacing: 1px; }
+  .hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hrow .btn.small { font-size: 9px; padding: 8px 10px; margin: -6px 0; }
+  .players { display: flex; gap: 10px; flex-wrap: wrap; }
+  .player { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; padding: 8px 4px; background: transparent; border: 0; box-shadow: inset 0 0 0 3px var(--frame2); font-family: var(--pixel); font-size: 9px; color: var(--fg); }
+  .player.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
+  .player.add { color: var(--muted); font-size: 22px; justify-content: center; }
+  .player.add span { font-size: 9px; }
+  .missions { display: flex; flex-direction: column; gap: 8px; }
+  .mission { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px; text-align: left; padding: 8px 12px; background: transparent; border: 0; box-shadow: inset 0 0 0 3px var(--frame2); color: var(--fg); }
+  .mission.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
+  .mission .name { font-family: var(--pixel); font-size: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mission .inc { font-size: 20px; color: var(--muted); line-height: 1.1; margin-top: 4px; }
+  .mission .best { font-family: var(--pixel); font-size: 9px; color: var(--muted); text-align: right; }
+  .mission .best b { display: block; font-size: 12px; color: var(--acc); font-weight: 400; margin-top: 4px; }
+  .badge { font-family: var(--pixel); font-size: 8px; padding: 4px 6px; color: #1a1028; }
+  .d0 { background: #7fe0a0; } .d1 { background: #c8ec6a; } .d2 { background: #ffe066; } .d3 { background: #ffa84a; } .d4 { background: #ff6a6a; } .d5 { background: #c88aff; }
+  .home-actions { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; }
+  .version { font-family: var(--pixel); font-size: 8px; color: var(--muted); text-align: right; margin-top: -4px; }
+
+  /* ---------- the proposal ---------- */
+  .home-foot { display: flex; align-items: center; justify-content: space-between; }
+  .switches { display: flex; gap: 12px; }
+  .ibtn { width: 52px; height: 52px; padding: 0; display: grid; place-items: center; }
+  /* A switch that is off stays pushed in: darker face, no highlight, 2 px lower. */
+  .ibtn.off { background: var(--btn-sh); --cut: var(--btn-sh); transform: translateY(2px);
+    box-shadow: inset 4px 4px 0 rgba(0,0,0,.28), 0 0 0 3px var(--frame2); }
+  .ibtn.off:active, .ibtn.off.pressed { transform: translateY(3px); box-shadow: inset 6px 6px 0 rgba(0,0,0,.32), 0 0 0 3px var(--frame2); }
+
+  /* close-up with measurements */
+  .closeup { display: inline-block; padding: 34px 30px 46px; background: var(--bg); zoom: 2; position: relative; }
+  .closeup .home-foot { width: 524px; position: relative; }
+  .dim { position: absolute; font: 6px system-ui, sans-serif; color: #ff5ad0; white-space: nowrap; }
+  .dim.h { height: 0; border-top: 1px solid #ff5ad0; }
+  .dim.v { width: 0; border-left: 1px solid #ff5ad0; }
+  .dim span { position: absolute; background: #111; padding: 0 2px; color: #ff9ae0; }
+  .dim.h span { left: 50%; transform: translate(-50%, -55%); top: 0; }
+  .dim.v span { top: 50%; left: 4px; transform: translateY(-50%); }
+
+  /* state sheet */
+  .sheet { display: grid; grid-template-columns: 90px repeat(4, 88px); gap: 18px 6px; align-items: center; justify-items: center; padding: 20px 22px; background: var(--bg); color: var(--fg); }
+  .sheet .rl { justify-self: start; font-family: var(--pixel); font-size: 9px; color: var(--acc); line-height: 1.5; }
+  .sheet .cl { font: 12px system-ui, sans-serif; color: var(--muted); text-align: center; }
+  .sheets { display: flex; flex-wrap: wrap; gap: 16px; }
+  .sheet-title { font-family: var(--pixel); font-size: 10px; color: var(--acc); grid-column: 1 / -1; justify-self: start; margin-bottom: -6px; }
+
+  .cycle { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .cycle .step { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 18px 12px; background: var(--bg); color: var(--fg); min-width: 130px; }
+  .cycle .step small { font-family: var(--pixel); font-size: 9px; color: var(--acc); }
+  .cycle .step em { font: 12px system-ui, sans-serif; color: var(--muted); font-style: normal; text-align: center; max-width: 120px; line-height: 1.3; }
+  .cycle .arrow { font-family: var(--pixel); color: #666; font-size: 14px; }
+
+  table.spec { border-collapse: collapse; font-size: 14px; max-width: 920px; width: 100%; }
+  .spec th, .spec td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #2a2a2a; vertical-align: top; line-height: 1.45; }
+  .spec th { color: #ffb454; font-weight: 600; width: 190px; }
+  .spec code { color: #ffd27a; font-size: 13px; }
+
+  .zoomwrap { overflow-x: auto; padding: 14px; }
+  .port-wrap { zoom: .62; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>HOME FOOTER: ICON BUTTONS</h1>
+  <p class="intro"><b>Layout B, without the tray.</b> PROGRESS stands alone on the left, because it opens a screen. SKY, MUSIC and SOUND sit together on the right, because they are switches.
+    A switch that is off <b>stays pushed in</b>: the button face goes darker, sits 2 px lower and loses its highlight, and the icon shows it too (slashed note, speaker with a cross).
+    The screens below are the real home screen at real iPad size, drawn with the game's own helmets, mission icons and colours. Everything is clickable: tap MUSIC or SOUND to switch them, and tap SKY to step through
+    AUTO → DAY → DUSK → NIGHT; the whole screen recolours as it does in the game.</p>
+</div>
+
+<div class="controls wrap">
+  <div class="grp">When SKY is AUTO, show: <button data-set="pal" data-v="day">Day</button><button data-set="pal" data-v="dusk" class="on">Dusk</button><button data-set="pal" data-v="night">Night</button></div>
+  <div class="grp">Progress icon: <button data-set="prog" data-v="bars" class="on">Bars</button><button data-set="prog" data-v="trophy">Trophy</button><button data-set="prog" data-v="star">Star</button></div>
+  <div class="grp">Auto icon: <button data-set="auto" data-v="sunmoon" class="on">Sun + moon</button><button data-set="auto" data-v="clock">Clock</button></div>
+</div>
+
+<div class="wrap">
+  <h2 class="part">1 · IPAD LANDSCAPE · REAL SIZE (1180 × 820)</h2>
+  <p class="sub">The way most children will see it. The footer replaces the row of four text buttons; nothing else on the screen moves.</p>
+  <div id="land"></div>
+  <p class="note" id="fit-land"></p>
+
+  <h2 class="part">2 · IPAD PORTRAIT (820 × 1180, SHOWN AT 62%)</h2>
+  <p class="sub">The panel takes the full width, so PROGRESS and the switches sit far apart, at the two edges.</p>
+  <div class="port-wrap"><div id="port"></div></div>
+  <p class="note" id="fit-port"></p>
+
+  <h2 class="part">3 · THE FOOTER UP CLOSE (2×) WITH SIZES</h2>
+  <p class="sub">Each button is 52 × 52 px with the usual 4 px bevel and 3 px outline. The icon is a 12 × 12 pixel drawing shown at 3× (36 px), the same grid as the helmets.
+    Gaps between switches match the gaps between mission rows and players (12 px). Shown in the AUTO sky, with MUSIC off.</p>
+  <div class="zoomwrap"><div id="closeup"></div></div>
+
+  <h2 class="part">4 · EVERY STATE, IN EVERY SKY</h2>
+  <p class="sub">"Pressing" is what you see while the finger is down. Pressing a button that is already pushed in sinks it one more pixel, so it still reacts to the tap.</p>
+  <div class="sheets" id="sheets"></div>
+
+  <h2 class="part">5 · WHAT THE SKY BUTTON SHOWS</h2>
+  <p class="sub">SKY is not on/off, so it never looks pushed in. Each tap moves to the next setting and the icon shows the sky you get. Under AUTO the screen follows the clock (day 8:30–18:00, dusk around sunrise and sunset, night otherwise).</p>
+  <div class="cycle pal-dusk" id="cycle"></div>
+
+  <h2 class="part">6 · BEHAVIOUR AND BUILD NOTES</h2>
+  <table class="spec">
+    <tr><th>Tap</th><td>Same as today: PROGRESS opens the progress screen; MUSIC and SOUND switch; SKY steps to the next setting and recolours the screen at once. Every tap plays the key click (<code>sfx.key()</code>), as now.</td></tr>
+    <tr><th>Off look</th><td>Face <code>var(--btn-sh)</code>, 2 px lower, inner shadow instead of the highlight. Icon body at 45% with a full-strength slash (music) or cross (sound) in the button's text colour. A red mark was tried and vanished on the orange dusk buttons.</td></tr>
+    <tr><th>Screen readers</th><td>Each button gets an <code>aria-label</code> and <code>title</code>: "Progress", "Sky: auto", "Music". MUSIC and SOUND also get <code>aria-pressed="true|false"</code>, so VoiceOver says "Music, toggle button, on".</td></tr>
+    <tr><th>Markup</th><td><code>&lt;div class="home-foot"&gt;</code> keeps PROGRESS, then a new <code>&lt;div class="switches"&gt;</code> holding SKY, MUSIC, SOUND. The SKY button moves into index.html instead of being created in <code>main.js</code>.</td></tr>
+    <tr><th>Icons</th><td>Drawn from 12 × 12 character grids like the helmets in <code>js/icons.js</code>, as inline SVG in <code>currentColor</code>, so the palette switch recolours them without redrawing.</td></tr>
+    <tr><th>Height</th><td>The footer grows from about 34 px to 54 px. The notes under the two screens above say whether the panel still fits without scrolling.</td></tr>
+  </table>
+</div>
+
+<script>
+const ART = {"icons":{"dog":[[".BB......BB.",".BBB....BBB.",".BBbbbbbbBB.","..bbbbbbbb..",".bbwkbbwkbb.",".bbwwbbwwbb.",".bbbbbbbbbb.","..bbbkkbbb..","..bbwkkwbb..","...bwwwwb...","....bppb....",".....pp....."],{"B":"#6a3a1a","b":"#c88a4a","w":"#ffffff","k":"#1a1a1a","p":"#ff7aa8"}],"helmet":[["...wwwwww...","..wwwwwwww..",".wwrrrrrrww.",".wrvvvvvvrw.","wwvvvvvvvvww","wwvhvvvvvvww","wwvvvvvvvvww","wwrvvvvvvrww",".wwrrrrrrww.",".wwwwwwwwww.","..gggggggg..","..gggggggg.."],{"w":"#f4f4fa","r":"#e8454a","v":"#2a3a7a","h":"#8ab0ff","g":"#9a9ab0"}],"gull":[["............","k..........k","kg........gk","kgg......ggk",".ggg....ggg.",".gggg..gggg.","..ggwwwwgg..","...wwwwww...","...wkwwkw...","...wwyyww...","....wyyw....",".....ww....."],{"g":"#a8b0c0","w":"#ffffff","k":"#1a1a2a","y":"#ffd040"}],"moon":[[".......f....",".......fRRR.",".......fRWR.","...yyyyf....","..yyyyyfyy..",".yyccyyfyyy.",".yyyyyyyycy.","yyyyyccyyyyy","yycyyyyyyyyy",".yyyyyycyyy.","..yyyyyyyy..","...yyyyyy..."],{"f":"#c8c8d8","R":"#e8454a","W":"#ffffff","y":"#e8e4c8","c":"#a8a48a"}],"mars":[["..........r.",".........rw.","........rw..","...ooooo.f..","..oooooooo..",".ooOooooooo.",".oooooOoooo.","ooooooooOooo","ooOoooooooo.",".ooooooOoo..","..oooooooo..","...oooooo..."],{"o":"#e8744a","O":"#a84a30","r":"#e8454a","w":"#ffffff","f":"#ffd040"}],"cat":[["............",".O........O.",".OO......OO.",".OpO....OpO.",".OOoOooOoOO.","OOOOOOOOOOOO","OOgkOOOOkgOO","OOggOOOOggOO","oOOOwppwOOOo",".OOwwwwwwOO.","..OOwwwwOO..","....OOOO...."],{"O":"#f0a040","o":"#b8682a","w":"#fff4e0","g":"#7fe070","k":"#1a1a1a","p":"#ff7aa8"}]},"players":[["GUEST",[["..............","..............","....aaaaaa....","...aaaaaaaa...","..aabbbbbbaa..","..abbccbbbba..",".aabbcbbbbbaa.",".aabbbbbbbbaa.","..abbbbbbbba..","..aabbbbbbaa..","...aaaaaaaa...","..dddddddddd..",".dddeddddeddd.",".dddddddddddd."],{"a":"#b8b8c8","b":"#1e2448","c":"#c8d8ff","d":"#787882","e":"#ffffff"}]],["MIA",[["...a......a...","...ab....ba...","...aaaaaaaa...","...aaaaaaaa...","..aaccccccaa..","..accddcccca..",".aaccdcccccaa.",".aaccccccccaa.","..acccccccca..","..aaccccccaa..","...aaaaaaaa...","..eeeeeeeeee..",".eeefeeeefeee.",".eeeeeeeeeeee."],{"a":"#ff6a9a","b":"#ff9ac8","c":"#1e2448","d":"#c8d8ff","e":"#a64564","f":"#ffffff"}]],["LEO",[["..............","..............","....aaaaaa....","...aaaaaaaa...","..aabccccbaa..","..abdccccdba..",".aaccccccccaa.",".aaceeeeeecaa.","..acccccccca..","..aaccccccaa..","...aaaaaaaa...","..ffffffffff..",".fffbffffbfff.",".ffffffffffff."],{"a":"#4ab8ff","b":"#ffffff","c":"#6ad86a","d":"#1a1a2a","e":"#2a7a3a","f":"#3078a6"}]],["NOA",[["..............","..............","....aaaaaa....","...aaaaaaaa...","..aabbaaaaaa..","..abaaaaaaaa..","..aaaaaaaaaa..","..acccccccca..","..acccccccca..","..aaaaaaaaaa..",".aaaadaadaaaa.",".aaaadaadaaaa.",".aaaaaaaaaaaa.",".aaa......aaa."],{"a":"#22222e","b":"#5a5a70","c":"#e8454a","d":"#8a8aa0"}]]]};
+
+// ---------------------------------------------------------------- the footer icons (12×12; '#' = text colour, 'x' = off mark)
+const G = {
+  bars: ['........###.', '........###.', '........###.', '........###.', '....###.###.', '....###.###.', '....###.###.', '....###.###.', '###.###.###.', '###.###.###.', '###.###.###.', '############'],
+  trophy: ['..########..', '############', '#.########.#', '#.########.#', '.#.######.#.', '...######...', '....####....', '.....##.....', '.....##.....', '....####....', '...######...', '...######...'],
+  star: ['.....##.....', '.....##.....', '....####....', '....####....', '############', '.##########.', '..########..', '...######...', '...######...', '..###..###..', '..##....##..', '.##......##.'],
+  sunmoon: ['...#........', '.#...#......', '..###.......', '#.###.#.....', '..###.......', '.#...#......', '...#....###.', '.......##...', '......##....', '......##....', '.......##...', '........###.'],
+  clock: ['....####....', '..##....##..', '.#........#.', '.#...#....#.', '#....#.....#', '#....#.....#', '#....####..#', '#..........#', '.#........#.', '.#........#.', '..##....##..', '....####....'],
+  day: ['.....##.....', '.....##.....', '.#........#.', '..#.####.#..', '...######...', '##.######.##', '##.######.##', '...######...', '..#.####.#..', '.#........#.', '.....##.....', '.....##.....'],
+  dusk: ['............', '.....##.....', '.#...##...#.', '..#......#..', '....####....', '...######...', '..########..', '############', '............', '..########..', '............', '....####....'],
+  night: ['....####....', '..#####.....', '.####.......', '.###........', '####.....#..', '###.....###.', '###......#..', '####........', '.###........', '.####.......', '..#####.....', '....####....'],
+  music: ['............', '....#######.', '....#######.', '....#.....#.', '....#.....#.', '....#.....#.', '....#.....#.', '..###...###.', '.####..####.', '.####..####.', '..##....##..', '............'],
+  soundOn: ['............', '.....#......', '....##...#..', '...###....#.', '######..#..#', '######...#.#', '######...#.#', '######..#..#', '...###....#.', '....##...#..', '.....#......', '............'],
+  soundOff: ['............', '.....#......', '....##......', '...###......', '######.x...x', '######..x.x.', '######...x..', '######..x.x.', '...###.x...x', '....##......', '.....#......', '............'],
+};
+
+function runs(rows, ch) {
+  let r = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      if (row[x] !== ch) { x++; continue; }
+      let w = 1; while (row[x + w] === ch) w++;
+      r += `<rect x="${x}" y="${y}" width="${w}" height="1"/>`; x += w;
+    }
+  });
+  return r;
+}
+const open = (n, s) => `<svg class="px" viewBox="0 0 ${n} ${n}" width="${n * s}" height="${n * s}" shape-rendering="crispEdges">`;
+function icon12(rows, { s = 3, dim = 1 } = {}) {
+  return open(12, s) + `<g fill="currentColor" opacity="${dim}">${runs(rows, '#')}</g><g fill="currentColor">${runs(rows, 'x')}</g></svg>`;
+}
+function musicOff(s = 3) {
+  let cut = '', slash = '';
+  for (let i = 0; i < 12; i++) { cut += `<rect x="${i - 1}" y="${i}" width="4" height="1"/>`; slash += `<rect x="${i}" y="${i}" width="2" height="1"/>`; }
+  return open(12, s) + `<g fill="currentColor" opacity=".45">${runs(G.music, '#')}</g><g fill="var(--cut)">${cut}</g><g fill="currentColor">${slash}</g></svg>`;
+}
+// Full-colour game art (helmets, mission icons): rows of palette keys.
+function art(rows, pal, px) {
+  const n = rows.length;
+  let r = '';
+  for (const k of Object.keys(pal)) r += `<g fill="${pal[k]}">${runs(rows, k)}</g>`;
+  return `<svg class="px" viewBox="0 0 ${rows[0].length} ${n}" width="${px}" height="${px}" shape-rendering="crispEdges">${r}</svg>`;
+}
+
+const opt = { pal: 'dusk', prog: 'bars', auto: 'sunmoon' };
+const SKIES = ['auto', 'day', 'dusk', 'night'];
+const SKY_NAME = { auto: 'Auto', day: 'Day', dusk: 'Dusk', night: 'Night' };
+
+function footIcon(kind, st) {
+  if (kind === 'progress') return icon12(G[opt.prog]);
+  if (kind === 'sky') return icon12(G[st.sky === 'auto' ? opt.auto : st.sky]);
+  if (kind === 'music') return st.music ? icon12(G.music) : musicOff();
+  if (kind === 'sound') return st.sound ? icon12(G.soundOn) : icon12(G.soundOff, { dim: .45 });
+}
+function footBtn(kind, st, extra = '') {
+  const toggle = kind === 'music' || kind === 'sound';
+  const isOn = toggle ? st[kind] : true;
+  const label = kind === 'progress' ? 'Progress' : kind === 'sky' ? `Sky: ${st.sky}` : kind[0].toUpperCase() + kind.slice(1);
+  return `<button class="btn ibtn ${isOn ? '' : 'off'} ${extra}" data-k="${kind}" aria-label="${label}" title="${label}${toggle ? (isOn ? ': on' : ': off') : ''}"${toggle ? ` aria-pressed="${isOn}"` : ''}>${footIcon(kind, st)}</button>`;
+}
+const footer = st => `<div class="home-foot">${footBtn('progress', st)}<div class="switches">${footBtn('sky', st)}${footBtn('music', st)}${footBtn('sound', st)}</div></div>`;
+const palOf = st => st.sky === 'auto' ? opt.pal : st.sky;
+
+// ---------------------------------------------------------------- the stage: sky bands, sun/moon, hills, pad and rocket
+const SKY = {
+  day: { sky: ['#4aa8f0', '#5cb2f3', '#70bdf6', '#86c9f8', '#9dd4fa', '#b6e0fb', '#cfebfc', '#e6f5fd'], stars: 0, sun: ['#fff09a', '#fffbe6', .8, .12], far: '#a6cdec', near: '#8ccf8a', ground: '#86cf76', concrete: '#c8c2b8', tower: '#e8673e', cloud: '#ffffff' },
+  dusk: { sky: ['#24164a', '#35195a', '#4c1f68', '#6c2870', '#923470', '#b8446c', '#dc5c62', '#f07c5a', '#f8a05c', '#fcc46c'], stars: 40, sun: ['#ffd27a', '#fff4c8', .28, .64], far: '#7a3c7a', near: '#4c2a5e', ground: '#3e284e', concrete: '#9a7888', tower: '#b85a48', cloud: '#f8987a' },
+  night: { sky: ['#04041a', '#070822', '#0b0c2c', '#101236', '#151842', '#1b1f4e', '#22285c'], stars: 150, sun: ['#ece6c8', '#fffbe8', .2, .11], far: '#1c1e48', near: '#121432', ground: '#111e30', concrete: '#454a68', tower: '#6a4252', cloud: '#363a6c' },
+};
+function rand(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function stage(pal, W, H) {
+  const P = SKY[pal], px = 4, w = Math.ceil(W / px), h = Math.ceil(H / px);
+  let s = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges">`;
+  const bandH = Math.ceil(h * .78 / P.sky.length);
+  P.sky.forEach((c, i) => s += `<rect x="0" y="${i * bandH}" width="${w}" height="${bandH + 1}" fill="${c}"/>`);
+  s += `<rect x="0" y="${P.sky.length * bandH}" width="${w}" height="${h}" fill="${P.sky[P.sky.length - 1]}"/>`;
+  const r = rand(7);
+  for (let i = 0; i < P.stars; i++) s += `<rect x="${Math.floor(r() * w)}" y="${Math.floor(r() * h * .55)}" width="1" height="1" fill="${r() > .7 ? '#9aa0e0' : '#fff'}"/>`;
+  const [base, core, sx, sy] = P.sun, cx = Math.round(w * sx), cy = Math.round(h * sy), R = pal === 'dusk' ? 14 : 8;
+  for (let y = -R; y <= R; y++) { const half = Math.round(Math.sqrt(R * R - y * y)); s += `<rect x="${cx - half}" y="${cy + y}" width="${half * 2}" height="1" fill="${base}"/>`; }
+  for (let y = -R + 3; y <= R - 3; y++) { const half = Math.round(Math.sqrt((R - 3) ** 2 - y * y)); s += `<rect x="${cx - half}" y="${cy + y}" width="${half * 2}" height="1" fill="${core}"/>`; }
+  if (pal === 'night') for (let y = -R; y <= R; y++) { const half = Math.round(Math.sqrt(R * R - y * y)); s += `<rect x="${cx - half + 6}" y="${cy + y - 2}" width="${half * 2}" height="1" fill="${P.sky[1]}"/>`; }
+  // clouds
+  [[.15, .3, 22], [.62, .22, 30], [.78, .42, 18]].forEach(([x, y, cw]) => {
+    const X = Math.round(w * x), Y = Math.round(h * y);
+    s += `<rect x="${X}" y="${Y}" width="${cw}" height="3" fill="${P.cloud}" opacity="${pal === 'night' ? .5 : .9}"/><rect x="${X + 4}" y="${Y - 2}" width="${cw - 10}" height="2" fill="${P.cloud}" opacity="${pal === 'night' ? .5 : .9}"/>`;
+  });
+  // hills
+  const hy = Math.round(h * .7);
+  for (let x = 0; x < w; x++) {
+    const far = hy - Math.round(10 + 9 * Math.sin(x / 13) + 5 * Math.sin(x / 5.3));
+    const near = hy + 6 - Math.round(6 + 5 * Math.sin(x / 9 + 2));
+    s += `<rect x="${x}" y="${far}" width="1" height="${h}" fill="${P.far}"/><rect x="${x}" y="${near}" width="1" height="${h}" fill="${P.near}"/>`;
+  }
+  const gy = Math.round(h * .8);
+  s += `<rect x="0" y="${gy}" width="${w}" height="${h}" fill="${P.ground}"/>`;
+  // launch pad, tower, rocket
+  const rx = Math.round(w * .5);
+  s += `<rect x="${rx - 22}" y="${gy - 3}" width="44" height="5" fill="${P.concrete}"/>`;
+  s += `<rect x="${rx + 12}" y="${gy - 58}" width="4" height="56" fill="${P.tower}"/>`;
+  for (let y = gy - 54; y < gy - 4; y += 8) s += `<rect x="${rx + 6}" y="${y}" width="10" height="1" fill="${P.tower}"/>`;
+  const body = pal === 'night' ? '#bcc0e0' : pal === 'dusk' ? '#f2dcc8' : '#ecebf2';
+  s += `<rect x="${rx - 5}" y="${gy - 48}" width="10" height="44" fill="${body}"/>`;
+  s += `<rect x="${rx - 3}" y="${gy - 54}" width="6" height="6" fill="${body}"/><rect x="${rx - 1}" y="${gy - 57}" width="2" height="3" fill="#e8454a"/>`;
+  s += `<rect x="${rx - 4}" y="${gy - 53}" width="8" height="4" fill="#e8454a"/>`;
+  s += `<rect x="${rx - 2}" y="${gy - 40}" width="4" height="4" fill="#5ad0ff"/>`;
+  s += `<rect x="${rx - 9}" y="${gy - 14}" width="4" height="10" fill="#e8454a"/><rect x="${rx + 5}" y="${gy - 14}" width="4" height="10" fill="#e8454a"/>`;
+  s += `<rect x="${rx - 5}" y="${gy - 22}" width="10" height="3" fill="#e8454a"/>`;
+  return s + '</svg>';
+}
+
+// ---------------------------------------------------------------- the home screen
+const MISSIONS = [
+  ['LAIKA', 'Very easy', 'dog', 'Bonds to 10 · Doubles · + and − up to 10 · Crossing 10 · Steps of 1, 2, 10', 2410],
+  ['YURI GAGARIN', 'Easy', 'helmet', 'Facts to 20 both ways · Halves · Tens · Sums to 100 · 4 + 4 + 4', 1870],
+  ['VALENTINA TERESHKOVA', 'Medium', 'gull', 'Times tables both ways · Adding 9 · Hundreds · 52 − 8 · Halves · 14 × 6', 940],
+  ['NEIL ARMSTRONG', 'Hard', 'moon', 'Divisions · 47 × 6 · × and ÷ by 10, 100, 1000 · Fractions · % · Decimals', 0],
+  ['JAMES KIRK', 'Very hard', 'mars', 'GCD, LCM · 23 × 14 · Squares, roots, powers · Negatives · Equations · %', 0],
+  ['ELLEN RIPLEY', 'Nightmare', 'cat', '58 × 73 · 347 × 6 · Squares and roots · 4 digits ÷ 1 · 645 + 378 · % · Cubes', 0],
+];
+function side(st) {
+  const players = ART.players.map(([name, [rows, pal]], i) => `<button class="player ${i === 1 ? 'sel' : ''}">${art(rows, pal, 46)}<span>${name}</span></button>`).join('') +
+    `<button class="player add">+<span>NEW</span></button>`;
+  const missions = MISSIONS.map(([name, diff, ic, desc, best], i) => {
+    const [rows, pal] = ART.icons[ic];
+    return `<button class="mission ${i === 2 ? 'sel' : ''}">${art(rows, pal, 48)}<div><div class="name"><span>${name}</span><span class="badge d${i}">${diff.toUpperCase()}</span></div>
+      <div class="inc">${desc}${i > 0 ? ' + easier' : ''}</div></div><div class="best">BEST<b>${best || '—'}</b></div></button>`;
+  }).join('');
+  return `<div class="side">
+    <div class="hrow"><h2 class="h">WHO'S FLYING?</h2><span><button class="btn small">HANGAR</button></span></div>
+    <div class="players">${players}</div>
+    <div class="hrow"><h2 class="h">CHOOSE YOUR MISSION</h2></div>
+    <div class="missions">${missions}</div>
+    <div class="home-actions"><button class="btn btn-go big">LAUNCH!</button></div>
+    ${footer(st)}
+    <div class="version">VERSION 21</div></div>`;
+}
+function screen(kind, st) {
+  const pal = palOf(st), land = kind === 'land';
+  return `<div class="screen ${kind} pal-${pal}"><div class="stage">${stage(pal, land ? 590 : 820, land ? 820 : 472)}</div>${side(st)}</div>`;
+}
+
+const states = { land: { sky: 'auto', music: true, sound: true }, port: { sky: 'auto', music: true, sound: true }, close: { sky: 'auto', music: false, sound: true } };
+
+function fitNote(id, el) {
+  const s = el.querySelector('.side'), foot = s.querySelector('.home-foot');
+  // Today's footer, measured in the same panel: one row of small text buttons.
+  const t = document.createElement('div'); t.className = 'home-foot'; t.innerHTML = '<button class="btn small">PROGRESS</button>';
+  s.appendChild(t); const todayH = t.offsetHeight; t.remove();
+  const over = s.scrollHeight - s.clientHeight, grow = foot.offsetHeight - todayH, n = document.getElementById(id);
+  const ms = s.querySelector('.missions'), spare = s.querySelector('.home-actions').offsetTop - ms.offsetTop - ms.offsetHeight - 12;
+  const fontsOk = document.fonts ? document.fonts.check('20px VT323') : true;
+  n.className = 'note' + (over > 0 ? ' warn' : '');
+  n.textContent = `The footer is ${grow} px taller than today's (${foot.offsetHeight} vs ${todayH} px). ` +
+    (over > 0 ? `With all six missions the panel overflows by ${over} px here (it would overflow by ${Math.max(0, over - grow)} px with today's footer).`
+              : `Everything fits, with ${spare} px to spare.`) +
+    (fontsOk ? '' : ' (The VT323 font did not load, so mission text wraps more than in the game: heights are pessimistic.)');
+}
+function renderScreens() {
+  for (const k of ['land', 'port']) {
+    const el = document.getElementById(k);
+    el.innerHTML = screen(k, states[k]);
+    fitNote('fit-' + k, el);
+  }
+}
+
+// ---------------------------------------------------------------- close-up with measurements
+function renderCloseup() {
+  const st = states.close;
+  document.getElementById('closeup').innerHTML = `<div class="closeup pal-${palOf(st)}">${footer(st)}</div>`;
+  const box = document.querySelector('.closeup'), f = box.querySelector('.home-foot');
+  const b = [...f.querySelectorAll('.ibtn')].map(x => ({ l: x.offsetLeft, t: x.offsetTop, w: x.offsetWidth, h: x.offsetHeight }));
+  const sw = f.querySelector('.switches'), fx = f.offsetLeft, fy = f.offsetTop;
+  const sl = sw.offsetLeft;
+  const add = (cls, style, label) => { const d = document.createElement('div'); d.className = 'dim ' + cls; d.style.cssText = style; d.innerHTML = `<span>${label}</span>`; box.appendChild(d); };
+  add('h', `left:${fx + b[0].l}px; top:${fy - 14}px; width:${b[0].w}px`, '52');
+  add('v', `left:${fx - 12}px; top:${fy + b[0].t}px; height:${b[0].h}px`, '52');
+  add('h', `left:${fx + sl + b[1].w}px; top:${fy - 14}px; width:12px`, '12');
+  add('h', `left:${fx + b[0].w}px; top:${fy + 66}px; width:${sl - b[0].w}px`, 'free space');
+  add('h', `left:${fx + b[0].l + 8}px; top:${fy + 60}px; width:36px`, 'icon 36');
+}
+
+// ---------------------------------------------------------------- state sheet
+function renderSheets() {
+  document.getElementById('sheets').innerHTML = ['day', 'dusk', 'night'].map(p => {
+    const on = { sky: p, music: true, sound: true }, off = { sky: p, music: false, sound: false };
+    const row = (kind, title) => `<div class="rl">${title}</div>
+      ${footBtn(kind, on)}${footBtn(kind, on, 'pressed')}
+      ${kind === 'music' || kind === 'sound' ? footBtn(kind, off) + footBtn(kind, off, 'pressed') : '<div class="cl">—</div><div class="cl">—</div>'}`;
+    return `<div class="sheet pal-${p}"><div class="sheet-title">${p.toUpperCase()}</div>
+      <div></div><div class="cl">On</div><div class="cl">Pressing</div><div class="cl">Off</div><div class="cl">Off, pressing</div>
+      ${row('progress', 'PROGRESS')}${row('sky', 'SKY')}${row('music', 'MUSIC')}${row('sound', 'SOUND')}</div>`;
+  }).join('');
+}
+
+function renderCycle() {
+  const desc = { auto: 'Follows the clock', day: 'Always day', dusk: 'Always dusk', night: 'Always night' };
+  document.getElementById('cycle').innerHTML = SKIES.map((k, i) =>
+    `<div class="step pal-${k === 'auto' ? opt.pal : k}">${footBtn('sky', { sky: k })}<small>${k.toUpperCase()}</small><em>${desc[k]}</em></div>${i < 3 ? '<span class="arrow">›</span>' : '<span class="arrow">↺</span>'}`).join('');
+}
+
+function renderAll() { renderScreens(); renderCloseup(); renderSheets(); renderCycle(); }
+
+// interactions
+function bind(id, key, rerender) {
+  document.getElementById(id).addEventListener('click', e => {
+    const btn = e.target.closest('[data-k]'); if (!btn) return;
+    const st = states[key], k = btn.dataset.k;
+    if (k === 'music' || k === 'sound') st[k] = !st[k];
+    else if (k === 'sky') st.sky = SKIES[(SKIES.indexOf(st.sky) + 1) % 4];
+    else return;
+    rerender();
+  });
+}
+bind('land', 'land', renderScreens);
+bind('port', 'port', renderScreens);
+bind('closeup', 'close', renderCloseup);
+document.querySelector('.controls').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-set]'); if (!btn) return;
+  opt[btn.dataset.set] = btn.dataset.v;
+  btn.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+  renderAll();
+});
+// Re-measure once the pixel fonts have loaded (they change heights).
+renderAll();
+document.fonts && document.fonts.ready.then(renderAll);
+</script>
+</body>
+</html>
