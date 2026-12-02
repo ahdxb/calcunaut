@@ -177,9 +177,19 @@ function stripe(g, from, to, cell) {
 
 /** Astronaut helmet in the player's colour and look ({ helmet, face, ears, shell }). */
 export function avatarURL(color, scale = 4, look = null) {
+  const k = 'av' + color + scale + Object.values(normLook(look)).join();
+  if (!cache.has(k)) cache.set(k, toURL(...avatarArt(color, look), scale));
+  return cache.get(k);
+}
+
+/** The same helmet as a 14×14 array of colours (null = see-through), row by row: for drawing it into the scene. */
+export function avatarPixels(color, look = null) {
+  const [rows, colors] = avatarArt(color, look);
+  return rows.flatMap((row) => [...row].map((ch) => colors[ch] || null));
+}
+
+function avatarArt(color, look) {
   const L = normLook(look);
-  const k = 'av' + color + scale + Object.values(L).join();
-  if (cache.has(k)) return cache.get(k);
   let g, colors;
   if (L.helmet === 'dark') {
     g = DARK.map((r) => [...r]);
@@ -209,8 +219,7 @@ export function avatarURL(color, scale = 4, look = null) {
   for (const [art, r, c] of EARS[L.ears] || []) stamp(g, art, r, c);
   if (L.helmet === 'knight') stamp(g, ['PP', 'PP'], 0, 5); // plume
   const rows = g.map((row) => '.' + row.join('') + '.'); // pad to 14×14 so the image stays square
-  cache.set(k, toURL(rows, colors, scale));
-  return cache.get(k);
+  return [rows, colors];
 }
 
 export function guestURL(scale = 4) {

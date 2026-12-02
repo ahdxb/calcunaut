@@ -3,13 +3,31 @@ import { Buf, vgradient, bayer, fbm, rng, lerpHex, cropBuf, rotateBuf } from './
 import * as S from './sprites.js';
 import { SPACE } from './palettes.js';
 import { drawText, fancyText, textWidth } from './font.js';
-import { buildRocket, silhouette } from './rockets.js';
+import { buildRocket, silhouette, rocketCloseup } from './rockets.js';
 import { TrailFx } from './trails.js';
 import * as V from './visitors.js';
+import { PadLevels, DEPTHS } from './padzoom.js';
 import { season, today } from '../sightings.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
+function hash(i, j = 0) {
+  let h = (Math.imul(i, 374761393) + Math.imul(j + 1, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// The launch pad camera: it starts tight on the rocket once a mission starts (up to 3 times the wide
+// shot, less on a short screen so the rocket still fits between the countdown and the lamps), and pulls
+// back to the wide shot as the rocket lifts off.
+const MAX_ZOOM = 3;
+const ZOOM_IN_SECS = 1.2;
+const LIFT_SECS = 4; // liftoff length the camera plans for (the game sends the real one)
+const NONE = [false, false, false, false, false];
+const ALL = [true, true, true, true, true];
+const PUFF_R = [3, 4, 5, 6, 7, 9];
+const DARK_R = [4, 6, 8, 10];
+const DARK_SMOKE = ['#8a8a96', '#5a5a66', '#3a3a44'];
 const TOWER_SECS = 1.4; // how long the escape tower takes to fly away once jettisoned
 // Pixel offsets of a small (r=1) and a larger (r=2) bubble outline
 const BUBBLE_RINGS = [1, 2].reduce((m, r) => {
@@ -108,6 +126,9 @@ export class Scene {
     this.nextVisit = {};
     this.zone = null;
     this.dt = 0;
+    this.helmet = null;
+    this.closeups = new Map();
+    this.pcam = null; // the pad camera while it is zoomed in (particles are drawn through it)
   }
 
   resize(w, h) {
@@ -125,6 +146,7 @@ export class Scene {
     this.padTop = this.groundY - 3;
     this.padCx = Math.round(W * 0.42);
     this.flightY = Math.round(H * 0.4);
+    this.closeZ = clamp(Math.floor(((H - 96) / 78) * 4) / 4, 1.5, MAX_ZOOM);
     this.buildRocketSprites();
     this.clouds = [
       S.cloudSprite(P.cloud, 5, 48, 16),
@@ -132,8 +154,9 @@ export class Scene {
       S.cloudSprite(P.cloud, 11, 64, 20),
       S.cloudSprite(P.cloud, 13, 26, 10),
     ].map((b) => b.canvas);
-    this.puffs = [3, 4, 5, 6, 7, 9].map((r) => S.smokePuff(P.smoke, r).canvas);
-    this.darkPuffs = [4, 6, 8, 10].map((r) => S.smokePuff(['#8a8a96', '#5a5a66', '#3a3a44'], r).canvas);
+    this.puffs = PUFF_R.map((r) => S.smokePuff(P.smoke, r).canvas);
+    this.darkPuffs = DARK_R.map((r) => S.smokePuff(DARK_SMOKE, r).canvas);
+    this.puffCache = new Map();
     const plane = new Buf(17, 7);
     plane.map(PLANE, { w: '#f4f4fa', c: '#3a6ab0', r: '#e8454a', s: '#b8bcd0' });
     this.plane = plane.canvas;
@@ -142,6 +165,7 @@ export class Scene {
     this.season = season(today());
     if (!this.ufo) this.buildVisitorSprites();
     this.buildPadLayers();
+    this.planPadZoom();
     this.buildSpace();
     this.flightKey = null;
   }
@@ -301,6 +325,7 @@ export class Scene {
     for (let y = 0; y < 12; y++)
       for (let x = 0; x < pw; x++) {
         let c = y === 0 ? C[0] : C[1];
+        if (y === 7 || y === 8) c = Math.floor((x + y) / 2) % 2 ? '#f2c230' : C[3]; // hazard stripes
         if (x === 0) c = C[0];
         if (x >= pw - 2 || y === 11) c = C[2];
         b.set(px + x, pt + y, c);
@@ -308,6 +333,7 @@ export class Scene {
     b.rect(this.padCx - 9, pt + 3, 18, 8, C[3]);
     b.rect(this.padCx - 9, pt + 3, 18, 1, C[2]);
     for (let x = this.padCx - 7; x < this.padCx + 8; x += 3) b.set(x, pt + 6, C[2]);
+    for (const lx of [px + 2, px + pw - 4]) b.rect(lx, pt - 3, 1, 3, C[3]); // posts for the warning lights
     // Launch tower
     const T = P.tower;
     const tx = this.padCx + 25, top = pt - 124;
@@ -451,6 +477,9 @@ export class Scene {
 
   updateAndDrawParticles(dt) {
     const c = this.ctx, F = SPACE.fire;
+    // Particles live in world pixels; on a zoomed-in launch pad they are drawn through its camera
+    const m = this.pcam, z = m ? m.z : 1, k = m ? m.zi : 1;
+    const X = m ? (x) => x * z + m.ox : (x) => x, Y = m ? (y) => y * z + m.oy : (y) => y;
     this.particles = this.particles.filter((p) => (p.life -= dt) > 0);
     for (const p of this.particles) {
       if (p.vx !== undefined) {
@@ -465,39 +494,41 @@ export class Scene {
       }
       const f = 1 - p.life / p.max;
       if (p.kind === 'ring') {
-        const r = p.r + f * 40;
+        const r = (p.r + f * 40) * z;
         c.fillStyle = f < 0.5 ? '#ffffff' : F[1];
         for (let a = 0; a < 64; a++) {
           if ((a + ((f * 10) | 0)) % 3 === 0) continue;
           const an = (a / 64) * Math.PI * 2;
-          c.fillRect(Math.round(p.x + Math.cos(an) * r), Math.round(p.y + Math.sin(an) * r), 1, 1);
+          c.fillRect(Math.round(X(p.x) + Math.cos(an) * r), Math.round(Y(p.y) + Math.sin(an) * r), k, k);
         }
       } else if (p.kind === 'fire') {
         c.fillStyle = f < 0.15 ? F[0] : f < 0.35 ? F[1] : f < 0.6 ? F[2] : f < 0.8 ? F[3] : '#5a4a54';
-        c.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+        c.fillRect(Math.round(X(p.x)), Math.round(Y(p.y)), p.s * k, p.s * k);
       } else if (p.kind === 'smoke') {
-        const cv = this.darkPuffs[Math.min(3, p.s + Math.floor(f * 2))];
+        const i = Math.min(3, p.s + Math.floor(f * 2));
+        const cv = m ? this.puffAt(DARK_R[i] * z, true) : this.darkPuffs[i];
         c.globalAlpha = Math.min(1, p.life / 0.6);
-        c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
+        c.drawImage(cv, Math.round(X(p.x) - cv.width / 2), Math.round(Y(p.y) - cv.height / 2));
         c.globalAlpha = 1;
       } else if (p.kind === 'puff') {
-        const cv = this.puffs[Math.min(5, p.s + Math.floor(f * 3))];
+        const i = Math.min(5, p.s + Math.floor(f * 3));
+        const cv = m ? this.puffAt(PUFF_R[i] * z) : this.puffs[i];
         c.globalAlpha = Math.min(1, p.life / 0.5);
-        c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
+        c.drawImage(cv, Math.round(X(p.x) - cv.width / 2), Math.round(Y(p.y) - cv.height / 2));
         c.globalAlpha = 1;
       } else if (p.kind === 'spark') {
         c.fillStyle = p.c;
-        c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
-        c.fillRect(Math.round(p.x - p.vx * 0.02), Math.round(p.y - p.vy * 0.02), 1, 1);
+        c.fillRect(Math.round(X(p.x)), Math.round(Y(p.y)), k, k);
+        c.fillRect(Math.round(X(p.x - p.vx * 0.02)), Math.round(Y(p.y - p.vy * 0.02)), k, k);
       } else if (p.kind === 'bubble') {
         if (p.life < 0.4 && ((p.life * 20) | 0) % 2) continue; // blink out
         c.fillStyle = p.c;
-        for (const [dx, dy] of BUBBLE_RINGS[p.r]) c.fillRect(Math.round(p.x) + dx, Math.round(p.y) + dy, 1, 1);
+        for (const [dx, dy] of BUBBLE_RINGS[p.r]) c.fillRect(Math.round(X(p.x)) + dx * k, Math.round(Y(p.y)) + dy * k, k, k);
       } else if (p.kind === 'debris') {
         c.fillStyle = p.c;
-        c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+        c.fillRect(Math.round(X(p.x)), Math.round(Y(p.y)), 2 * k, 2 * k);
         c.fillStyle = this.P.rocket.o;
-        c.fillRect(Math.round(p.x) + 1, Math.round(p.y) + 1, 1, 1);
+        c.fillRect(Math.round(X(p.x)) + k, Math.round(Y(p.y)) + k, k, k);
       }
     }
   }
@@ -518,7 +549,15 @@ export class Scene {
     if (this.P && this.padBack) this.buildRocketSprites();
   }
 
+  /** The pilot's helmet (14x14 colours, from avatarPixels), seen through the window in close-ups. */
+  setPilot(helmet) {
+    if (JSON.stringify(helmet) === JSON.stringify(this.helmet)) return;
+    this.helmet = helmet;
+    this.closeups = new Map();
+  }
+
   buildRocketSprites() {
+    this.closeups = new Map();
     const rk = buildRocket(this.rocketId || 'classic', this.P, this.paint);
     const full = this.rocketLocked ? silhouette(rk.full) : rk.full;
     this.rocket = full.canvas;
@@ -540,20 +579,36 @@ export class Scene {
     return x >= rx - 8 && x <= rx + 46 && y >= ry - 26 && y <= ry + 80;
   }
 
-  drawFlame(x, y, w, len, t, seed, c = this.ctx) {
+  /** A flame len rows long below (x, y). z = zoom: up close it gets a hot inner core and, for the main engine (core), shock diamonds. */
+  drawFlame(x, y, w, len, t, seed, c = this.ctx, z = 1, core = false) {
     const F = SPACE.fire;
     len += ((t / 70 + seed * 3) | 0) % 3;
-    for (let j = 0; j < len; j++) {
-      const f = j / len;
-      let fw = Math.max(1, Math.round(w * (1 - f * 0.7) + (f < 0.3 ? 1 : 0)));
-      if (f > 0.6 && ((j + ((t / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - 1);
+    const n = Math.round(len * z), d = Math.max(1, Math.round(z));
+    for (let j = 0; j < n; j++) {
+      const f = j / n;
+      let fw = Math.max(1, Math.round((w * (1 - f * 0.7) + (f < 0.3 ? 1 : 0)) * z));
+      if (f > 0.6 && ((j + ((t / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - d);
       c.fillStyle = f < 0.12 ? F[0] : f < 0.35 ? F[1] : f < 0.7 ? F[2] : F[3];
       c.fillRect(Math.round(x - fw / 2), Math.round(y + j), fw, 1);
+      if (z >= 1.8 && f < 0.5) {
+        const iw = Math.round(fw * 0.4 * (1 - f));
+        if (iw > 0) { c.fillStyle = f < 0.3 ? F[0] : F[1]; c.fillRect(Math.round(x - iw / 2), Math.round(y + j), iw, 1); }
+      }
+    }
+    if (core && z >= 1.8 && len > 12) {
+      c.fillStyle = F[0];
+      for (let i = 0; i < 4; i++) {
+        const dc = (0.22 + i * 0.16) * n, hl = 0.05 * n, hw0 = w * z * 0.3 * (1 - i * 0.2);
+        for (let j = Math.ceil(dc - hl); j <= dc + hl; j++) {
+          const hw = Math.round(hw0 * (1 - Math.abs(j - dc) / hl));
+          if (hw > 0) c.fillRect(Math.round(x - hw), Math.round(y + j), hw * 2, 1);
+        }
+      }
     }
     if (len > 10) {
       c.fillStyle = F[2];
       const k = ((t / 50) | 0) + seed;
-      c.fillRect(Math.round(x - 2 + (k % 5)), Math.round(y + len + (k % 3)), 1, 1);
+      c.fillRect(Math.round(x + ((k % 5) - 2) * d), Math.round(y + n + (k % 3) * d), d, d);
     }
   }
 
@@ -604,13 +659,15 @@ export class Scene {
     }
   }
 
-  drawNightExtras(t, dy = 0) {
+  /** The tower's beacon and a shooting star. cam = the pad camera, when the pad is drawn through it. */
+  drawNightExtras(t, dy = 0, cam = null) {
     const c = this.ctx;
     if (((t / 600) | 0) % 2) {
+      const X = (x) => (cam ? cam.sx(x) : x), Y = (y) => (cam ? cam.sy(y) : y + dy), k = cam ? cam.zi : 1;
       c.fillStyle = '#ff4a4a';
-      c.fillRect(this.beacon.x - 1, this.beacon.y + dy, 3, 2);
+      c.fillRect(X(this.beacon.x - 1), Y(this.beacon.y), 3 * k, 2 * k);
       c.fillStyle = '#ffd0d0';
-      c.fillRect(this.beacon.x, this.beacon.y + dy, 1, 1);
+      c.fillRect(X(this.beacon.x), Y(this.beacon.y), k, k);
     }
     const p = (t % 7000) / 900;
     if (p < 1) {
@@ -857,28 +914,30 @@ export class Scene {
 
   // ================================================================ seasonal decorations
 
-  drawTowerLights(t, dy = 0) {
+  drawTowerLights(t, dy = 0, cam = null) {
     if (!this.season.lights) return;
-    const c = this.ctx, tx = this.towerX, top = this.padTop - 124 + dy;
-    if (top > this.H) return;
+    const c = this.ctx, tx = this.towerX, top = this.padTop - 124 + (cam ? 0 : dy);
+    if (!cam && top > this.H) return;
+    const X = (x) => (cam ? cam.sx(x) : x), Y = (y) => (cam ? cam.sy(y) : y), k = cam ? cam.zi : 1;
+    const box = (x, y, w, h) => c.fillRect(X(x), Y(y), w * k, h * k);
     const cols = ['#ff4a4a', '#ffd84a', '#5ae07a', '#5ab8ff'];
     const step = (t / 450) | 0;
     let i = 0;
-    for (let y = top + 4; y < this.padTop - 4 + dy; y += 6, i++) {
+    for (let y = top + 4; y < top + 120; y += 6, i++) {
       c.fillStyle = cols[(i + step) % 4];
-      c.fillRect(tx - 1, y, 1, 2);
+      box(tx - 1, y, 1, 2);
       c.fillStyle = cols[(i + step + 2) % 4];
-      c.fillRect(tx + 10, y + 3, 1, 2);
+      box(tx + 10, y + 3, 1, 2);
     }
     for (let x = tx - 13; x < tx + 10; x += 4, i++) {
       c.fillStyle = cols[(i + step) % 4];
-      c.fillRect(x, top + 2, 1, 1);
+      box(x, top + 2, 1, 1);
     }
     // A star on top of the antenna
     c.fillStyle = ((t / 700) | 0) % 2 ? '#fff6b0' : '#ffd84a';
     const sx = tx + 4, sy = top - 18;
-    c.fillRect(sx - 1, sy, 3, 1);
-    c.fillRect(sx, sy - 1, 1, 3);
+    box(sx - 1, sy, 3, 1);
+    box(sx, sy - 1, 1, 3);
   }
 
   drawSnowfall(t) {
@@ -1089,6 +1148,7 @@ export class Scene {
       const a = this.shakeAmt;
       c.translate(Math.round((Math.random() - 0.5) * 2 * a), Math.round((Math.random() - 0.5) * 2 * a));
     }
+    this.pcam = null;
     switch (v.phase) {
       case 'home':
       case 'pad':
@@ -1130,53 +1190,281 @@ export class Scene {
       c.globalAlpha = 1;
       this.flashA *= Math.pow(0.02, dt);
     }
+    // Spare time on the home screen, or while the countdown runs, goes to drawing the close-ups ahead
+    if (v.phase === 'home' || (v.phase === 'pad' && v.padT > ZOOM_IN_SECS)) this.warmPadZoom(3);
+  }
+
+  // ================================================================ launch pad, close up and wide
+
+  /** Where the rocket stands (its top-left, in world pixels) lt seconds into a liftoff of dur seconds (lt < 0: on the pad). */
+  padRocketAt(lt, dur, sway = 0) {
+    // Climb progress 0..1; it also drifts the rocket from the pad over to where drawFlightPhase draws it
+    // (centred, swaying), so the hand-over to flight has no sideways jump
+    const f = lt > 0 ? ease(clamp((lt - 0.4) / (dur - 0.4)) ** 1.6) : 0;
+    return { x: this.padCx + (this.W / 2 - this.padCx + sway) * f - 19, y: this.padTop - 73 - (this.padTop - 73 - this.flightY) * f };
+  }
+
+  /**
+   * The camera at zoom z with the rocket's top-left at (rx, ry): close up, the rocket sits a little left of
+   * centre (so the tower shows) with its middle between the countdown and the lamps; zoomed out, it heads
+   * for exactly the wide shot the flight phase starts from. The view never leaves the world.
+   */
+  /** The camera's zoom lt seconds into a liftoff of dur seconds. */
+  liftZoom(lt, dur) {
+    return this.closeZ ** (1 - ease(clamp((lt - 0.3) / (dur - 0.3))));
+  }
+
+  camFor(z, rx, ry) {
+    const { W, H } = this;
+    const k = clamp((this.closeZ - z) / (this.closeZ - 1));
+    const cx = rx + 28 - 9 * k, cy = ry + 38.5 - 21 / z + (0.1 * H - 38.5 + 21 / z) * k;
+    const hw = W / (2 * z), hh = H / (2 * z);
+    return { z, cx: clamp(cx, hw, W - hw), cy: clamp(cy, hh, H - hh) };
+  }
+
+  /** What one depth of the scenery shows through the camera: its zoom, centre and world rectangle. */
+  layerView(cam, layer) {
+    const { W, H } = this, d = DEPTHS[layer];
+    const zl = 1 + (cam.z - 1) * d, cx = W / 2 + (cam.cx - W / 2) * d, cy = H / 2 + (cam.cy - H / 2) * d;
+    return { zl, cx, cy, rect: [cx - W / (2 * zl), cy - H / (2 * zl), cx + W / (2 * zl), cy + H / (2 * zl)] };
+  }
+
+  /** Work out which bits of the scenery the pad camera can see at each zoom, before any of it is drawn. */
+  planPadZoom() {
+    const pl = new PadLevels(this);
+    const look = (z, rx, ry) => {
+      const cam = this.camFor(Math.round(z * 40) / 40, rx, ry);
+      for (const layer in DEPTHS) {
+        const lv = this.layerView(cam, layer), [x0, y0, x1, y1] = lv.rect, m = 4; // room for shake and sway
+        if (lv.zl > 1) pl.cover(layer, lv.zl, x0 - m, y0 - m, x1 + m, y1 + m);
+      }
+    };
+    const r0 = this.padRocketAt(-1, LIFT_SECS);
+    for (let i = 1; i <= 160; i++) look(this.closeZ ** (i / 160), r0.x, r0.y); // zooming in
+    for (let lt = 0; lt <= LIFT_SECS; lt += 0.01) { // pulling back
+      const r = this.padRocketAt(lt, LIFT_SECS);
+      look(this.liftZoom(lt, LIFT_SECS), r.x, r.y);
+    }
+    pl.plan();
+    this.padLevels = pl;
+    this.puffCache = new Map();
+  }
+
+  /** The rocket drawn close up at zoom z (cached per 1/40 of zoom). */
+  closeup(z) {
+    const q = Math.round(z * 40);
+    let cu = this.closeups.get(q);
+    if (!cu) {
+      const { buf, ox, oy } = rocketCloseup(this.rocketId || 'classic', this.P, this.paint, q / 40, { frost: true, helmet: this.helmet });
+      cu = { cv: buf.canvas, ox, oy };
+      this.closeups.set(q, cu);
+    }
+    return cu;
+  }
+
+  /** Spend up to ms milliseconds drawing close-up scenery and rockets before they are needed. */
+  warmPadZoom(ms) {
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms) {
+      if (this.padLevels.step()) continue;
+      if (this.rocketLocked) return;
+      let q = 41;
+      const top = Math.round(this.closeZ * 40);
+      while (q <= top && this.closeups.has(q)) q++;
+      if (q > top) return;
+      this.closeup(q / 40);
+    }
+  }
+
+  /** A smoke puff of radius r (in screen pixels), cached. */
+  puffAt(r, dark = false) {
+    r = Math.max(1, Math.round(r));
+    const key = (dark ? 'd' : 'l') + r;
+    let cv = this.puffCache.get(key);
+    if (!cv) {
+      cv = S.smokePuff(dark ? DARK_SMOKE : this.P.smoke, r).canvas;
+      this.puffCache.set(key, cv);
+    }
+    return cv;
   }
 
   drawPadPhase(t, v) {
     const { ctx: c, H } = this;
+    const onPad = v.phase !== 'home';
+    const lifting = v.phase === 'liftoff';
+    const lt = lifting ? v.liftT || 0 : -1, dur = v.liftDur || LIFT_SECS;
+    const lit = lifting ? ALL : v.boosters || NONE;
+    const count = lit.filter(Boolean).length;
+    const rk = this.padRocketAt(lt, dur, Math.round(Math.sin(t / 500) * 2));
+    // Zoom: in from the wide shot as the mission starts, held through the countdown, out again at liftoff
+    let z = lifting ? this.liftZoom(lt, dur) : onPad ? this.closeZ ** ease(clamp((v.padT ?? 99) / ZOOM_IN_SECS)) : 1;
+    z = Math.round(z * 40) / 40;
+    const cam = this.camFor(z, rk.x, rk.y);
+    cam.ox = Math.round(this.W / 2 - cam.cx * z);
+    cam.oy = Math.round(H / 2 - cam.cy * z);
+    cam.zi = Math.max(1, Math.round(z));
+    cam.fx = (x) => x * z + cam.ox;
+    cam.fy = (y) => y * z + cam.oy;
+    cam.sx = (x) => Math.round(x * z) + cam.ox;
+    cam.sy = (y) => Math.round(y * z) + cam.oy;
+    if (z > 1) this.pcam = cam;
+
     c.drawImage(this.padBack, 0, 0);
     this.drawTwinkles(t);
     this.drawClouds(this.padClouds(t));
     this.drawBirds(t, 5, H * 0.32);
-    if (this.P.key === 'night') this.drawNightExtras(t);
+    if (this.P.key === 'night') this.drawNightExtras(t, 0, cam);
     this.spawnVisitors(t, v);
     this.drawVisitors(t, 'back');
-    c.drawImage(this.padFront, 0, 0);
-    this.drawTowerLights(t);
-    const lifting = v.phase === 'liftoff';
-    const lt = v.liftT || 0;
-    // Gantry arms swing away at liftoff
-    if (!lifting) c.drawImage(this.arms, 0, 0);
-    else if (lt < 0.6) c.drawImage(this.arms, Math.round(lt * 30), 0);
-    const lit = v.boosters || [false, false, false, false, false];
-    const count = lit.filter(Boolean).length;
-    // Climb progress 0..1; it also drifts the rocket from the pad over to where drawFlightPhase draws it
-    // (centred, swaying), so the hand-over to flight has no sideways jump
-    const f = lifting ? ease(clamp((lt - 0.4) / (v.liftDur - 0.4)) ** 1.6) : 0;
-    const rise = (this.padTop - 73 - this.flightY) * f;
-    const shake = !lifting && count >= 4 ? (((t / 45) | 0) % 2) : 0;
-    const sway = Math.round(Math.sin(t / 500) * 2);
-    const rx = this.padCx + (this.W / 2 - this.padCx + sway) * f - 19 + shake;
-    const ry = this.padTop - 73 - rise;
+    if (z === 1) c.drawImage(this.padFront, 0, 0);
+    else this.drawPadLevels(cam);
+    this.drawTowerLights(t, 0, cam);
+    if (onPad && ((t / 400) | 0) % 2) { // warning lights on the pad
+      c.fillStyle = '#ffb020';
+      for (const lx of [this.padCx - 31, this.padCx + 29]) c.fillRect(cam.sx(lx), cam.sy(this.padTop - 4), cam.zi, cam.zi);
+    }
+    this.drawArms(lt, cam);
     // Smoke
     const smoke = lifting ? 5 + Math.min(10, lt * 6) : v.phase === 'abort' ? 6 : count;
-    if (smoke > 0) this.drawPadSmoke(t, smoke);
+    if (smoke > 0) this.drawPadSmoke(t, smoke, cam);
+    if (lifting) this.drawExhaust(lt, dur, cam);
     if (v.phase === 'abort' && Math.random() < 0.15) this.puff(this.padCx + (Math.random() - 0.5) * 30, this.padTop - 4, 1, true);
+    // Rocket and flames; with four boosters lit it strains against the clamps
     const flame = lifting ? 8 + Math.min(14, lt * 10) : 3 + count;
-    this.drawRocket(rx, ry, lifting ? [true, true, true, true, true] : lit, t, flame, false, lifting);
+    const shake = !lifting && count >= 4 ? (((t / 45) | 0) % 2) : 0;
+    if (z === 1) this.drawRocket(rk.x + shake, rk.y, lit, t, flame, false, lifting);
+    else this.drawCloseRocket(rk, lit, t, flame, lifting, shake * Math.min(2, cam.zi), cam);
+    if (onPad) {
+      this.drawSteam(t, lt, cam);
+      if (count > 0) this.drawDeluge(t, cam);
+      if (lifting) this.drawIce(lt, dur, cam);
+    }
     this.drawSnowfall(t);
   }
 
-  drawPadSmoke(t, level) {
-    const c = this.ctx;
+  /** The three depths of scenery, each from its zoom level nearest above, shrunk a little to fit. */
+  drawPadLevels(cam) {
+    const c = this.ctx, { W, H } = this;
+    for (const layer of ['far', 'near', 'ground']) {
+      const v = this.layerView(cam, layer);
+      const lv = this.padLevels.get(layer, v.zl, v.rect);
+      const k = v.zl / lv.L;
+      const x = layer === 'ground' ? cam.sx(lv.x0) : Math.round((lv.x0 - v.cx) * v.zl + W / 2);
+      const y = layer === 'ground' ? cam.sy(lv.y0) : Math.round((lv.y0 - v.cy) * v.zl + H / 2);
+      c.drawImage(lv.cv, x, y, Math.round(lv.cv.width * k), Math.round(lv.cv.height * k));
+    }
+  }
+
+  /** Gantry arms: wide, they swing away at liftoff; close up, they pull back into the tower. */
+  drawArms(lt, cam) {
+    const c = this.ctx, z = cam.z;
+    if (z === 1) {
+      if (lt < 0) c.drawImage(this.arms, 0, 0);
+      else if (lt < 0.6) c.drawImage(this.arms, Math.round(lt * 30), 0);
+      return;
+    }
+    const T = this.P.tower, tx = this.towerX, k = lt <= 0 ? 0 : ease(clamp(lt / 0.7));
+    for (const [ay, ax0] of [[this.padTop - 62, this.padCx + 6], [this.padTop - 34, this.padCx + 12]]) {
+      const xs = ax0 + (tx - 1 - ax0) * k;
+      if (xs >= tx - 1.01) continue;
+      for (let Y = cam.sy(ay); Y < cam.sy(ay + 4); Y++)
+        for (let X = cam.sx(xs); X < cam.sx(tx); X++) {
+          const wx = (X + 0.5 - cam.ox) / z, wy = (Y + 0.5 - cam.oy) / z, ry = wy - ay;
+          let col;
+          if (ry < 1) col = T[0];
+          else if (ry >= 3) col = T[2];
+          else if (z >= 1.8) { // a little truss
+            const u = (((wx - tx) % 3) + 3) % 3;
+            if (Math.abs(u - (ry - 1) * 1.5) < 0.45 || u < 0.4) col = T[1];
+            else continue;
+          } else col = (Math.floor(wx) + Math.floor(wy)) % 3 === 0 ? T[2] : T[1];
+          if (wx - xs < 1) col = this.P.concrete[3];
+          c.fillStyle = col;
+          c.fillRect(X, Y, 1, 1);
+        }
+    }
+  }
+
+  /** The rocket close up, with its flames (and exhaust trail once it lifts off). dx = shake in screen pixels. */
+  drawCloseRocket(rk, lit, t, flameLen, lifting, dx, cam) {
+    const c = this.ctx, z = cam.z;
+    const ends = [];
+    if (lifting && !this.rocketLocked) this.nozzles.forEach((n, i) => {
+      if (lit[i]) ends.push({ i, x: cam.sx(rk.x + n.x) + dx, y: cam.sy(rk.y + n.y + Math.round((i === 2 ? flameLen * 1.4 : flameLen) * 0.7)) });
+    });
+    this.trail.step(c, this.dt, ends);
+    this.nozzles.forEach((n, i) => {
+      if (!lit[i]) return;
+      const len = i === 2 ? flameLen * 1.4 : flameLen;
+      this.drawFlame(cam.sx(rk.x + n.x) + dx, cam.sy(rk.y + n.y), n.w - (i === 2 ? 2 : 1), Math.round(len), t, i, c, z, i === 2);
+    });
+    const cu = this.closeup(z);
+    c.drawImage(cu.cv, cam.sx(rk.x - cu.ox) + dx, cam.sy(rk.y - cu.oy));
+  }
+
+  drawPadSmoke(t, level, cam) {
+    const c = this.ctx, z = cam.z;
     const n = Math.round(4 + level * 3);
     for (let i = 0; i < n; i++) {
       const ph = ((t / 1400) + i / n) % 1;
       const side = i % 2 ? 1 : -1;
       const x = this.padCx + side * (8 + ph * (16 + level * 9));
       const y = this.padTop + 4 - ph * (6 + (i % 3) * 3 + level);
-      const puff = this.puffs[Math.min(5, Math.floor(ph * 3 + level * 0.4))];
-      c.drawImage(puff, Math.round(x - puff.width / 2), Math.round(y - puff.height / 2));
+      const j = Math.min(5, Math.floor(ph * 3 + level * 0.4));
+      const puff = z === 1 ? this.puffs[j] : this.puffAt(PUFF_R[j] * z);
+      c.drawImage(puff, Math.round(cam.fx(x) - puff.width / 2), Math.round(cam.fy(y) - puff.height / 2));
+    }
+  }
+
+  /** A column of exhaust smoke left behind by the climbing rocket, gone by the time the flight phase takes over. */
+  drawExhaust(lt, dur, cam) {
+    const c = this.ctx, fade = clamp((dur - lt) / 0.8);
+    for (let k = 15; k * 0.04 <= lt; k++) {
+      const lk = k * 0.04, a = lt - lk;
+      if (a > 2.6) continue;
+      let r = (2 + a * 3.4) * (0.8 + hash(k, 2) * 0.4) * fade;
+      if (a > 2.1) r *= (2.6 - a) / 0.5;
+      if (r < 0.6) continue;
+      const r0 = this.padRocketAt(lk, dur);
+      const cv = this.puffAt(r * cam.z);
+      const x = r0.x + 19 + (hash(k, 1) - 0.5) * (2 + a * 12), y = r0.y + 74 + (8 + Math.min(14, lk * 10)) * 0.9 + a * 4;
+      c.drawImage(cv, Math.round(cam.fx(x) - cv.width / 2), Math.round(cam.fy(y) - cv.height / 2));
+    }
+  }
+
+  /** Steam venting where the upper gantry arm meets the rocket, until just after liftoff. */
+  drawSteam(t, lt, cam) {
+    const c = this.ctx, ts = t / 1000, stop = lt >= 0 ? ts - lt + 0.2 : Infinity;
+    for (let k = Math.floor((ts - 1.8) / 0.14); k * 0.14 <= ts; k++) {
+      const tk = k * 0.14, a = ts - tk;
+      if (a < 0 || a > 1.8 || tk > stop) continue;
+      const cv = this.puffAt((0.8 + a * 2.2) * cam.z);
+      c.globalAlpha = 0.8 * (1 - a / 1.8);
+      c.drawImage(cv, Math.round(cam.fx(this.padCx + 7 + a * 9 + hash(k, 1) * 2) - cv.width / 2), Math.round(cam.fy(this.padTop - 60 - a * 5 - hash(k, 2) * 2) - cv.height / 2));
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** Water arcing onto the pad from both sides, once a booster is lit. */
+  drawDeluge(t, cam) {
+    const c = this.ctx, ts = t / 1000, d = Math.max(1, Math.round(cam.z * 0.6));
+    for (const side of [-1, 1])
+      for (let i = 0; i < 26; i++) {
+        const ph = (ts * 1.1 + i / 26 + (side > 0 ? 0.5 : 0)) % 1;
+        c.fillStyle = i % 3 ? '#bfe6ff' : '#ffffff';
+        c.fillRect(cam.sx(this.padCx + side * 31 - side * ph * 20), cam.sy(this.padTop - 1 - Math.sin(ph * Math.PI) * 9 * (0.7 + hash(i, side) * 0.3)), d, d);
+      }
+  }
+
+  /** Ice shaken off the tanks as the rocket starts to climb. */
+  drawIce(lt, dur, cam) {
+    const c = this.ctx, d = Math.max(1, Math.round(cam.z * 0.6));
+    for (let i = 0; i < 36; i++) {
+      const ts = 0.3 + i * 0.045, a = lt - ts;
+      if (a < 0 || a > 1.4) continue;
+      const r0 = this.padRocketAt(ts, dur);
+      c.fillStyle = i % 2 ? '#ffffff' : '#cfe8ff';
+      c.fillRect(cam.sx(r0.x + 13 + hash(i, 1) * 12 + (hash(i, 2) - 0.5) * a * 8), cam.sy(r0.y + 46 + hash(i, 3) * 14 + 4 * a + 30 * a * a), d, d);
     }
   }
 

@@ -5,6 +5,7 @@
 // also has its own way of letting go of its boosters (sep) when it reaches space.
 import { Buf, bayer, lerpHex, toU32 } from './pixel.js';
 import { rocketSprite, NOZZLES, ROCKET_W as W, ROCKET_H as H } from './sprites.js';
+import { classicCloseup, CLASSIC_OX, CLASSIC_OY } from './closeup.js';
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
@@ -39,11 +40,34 @@ export const PAINTS = [
 export const paintById = (id) => PAINTS.find((p) => p.id === id) || PAINTS[0];
 
 // ---------------------------------------------------------------- drawing helpers
+// The designs are written on the 38x74 grid. For a close-up they are drawn again S pixels per grid
+// unit: round shapes, discs and polygons come out smooth at that size, and single grid cells set by
+// hand become S x S blocks.
+
+let S = 1;
+
+/** A buffer for one part at the current scale; set() fills a whole grid cell, px() one pixel. */
+class GridBuf extends Buf {
+  constructor() {
+    super(Math.ceil(W * S), Math.ceil(H * S));
+    this.s = S;
+  }
+  set(x, y, col) {
+    const s = this.s;
+    if (s === 1) return super.set(x, y, col);
+    for (let Y = Math.round(y * s); Y < Math.round((y + 1) * s); Y++)
+      for (let X = Math.round(x * s); X < Math.round((x + 1) * s); X++) super.set(X, Y, col);
+  }
+  px(X, Y, col) {
+    super.set(X, Y, col);
+  }
+}
 
 const dk = (r) => [lerpHex(r[0], '#000000', 0.35), r[0], r[1], r[2]];
 
 /** A shape that is round around a vertical axis. wf(row) = width, rf(row, n) = 4-colour ramp (dark..light), n = -1..1 across. */
 function lathe(b, cx, y0, h, wf, rf) {
+  if (S !== 1) return latheScaled(b, cx, y0, h, wf, rf);
   for (let r = 0; r < h; r++) {
     const w = Math.max(2, 2 * Math.round(wf(r) / 2));
     const x0 = cx - w / 2;
@@ -58,24 +82,44 @@ function lathe(b, cx, y0, h, wf, rf) {
   }
 }
 
+/** The same at S pixels per grid unit: widths blend smoothly from row to row, and the shading is finer. */
+function latheScaled(b, cx, y0, h, wf, rf) {
+  const wAt = (r) => wf(Math.max(0, Math.min(h - 1, r)));
+  for (let Y = Math.floor(y0 * S); Y < Math.ceil((y0 + h) * S); Y++) {
+    const yc = (Y + 0.5) / S - y0;
+    if (yc < 0 || yc >= h) continue;
+    const u = yc - 0.5, r0 = Math.floor(u), f = u - r0;
+    const hw = Math.max(1, wAt(r0) * (1 - f) + wAt(r0 + 1) * f) / 2;
+    for (let X = Math.floor((cx - hw) * S); X < Math.ceil((cx + hw) * S); X++) {
+      const n = ((X + 0.5) / S - cx) / hw;
+      if (n < -1 || n >= 1) continue;
+      const ramp = rf(Math.floor(yc), n);
+      if (!ramp) continue;
+      const light = Math.max(0, -n * 0.55 + Math.sqrt(Math.max(0, 1 - n * n)) * 0.84);
+      const k = Math.max(0, Math.min(3, Math.floor(light * 3.2 + (bayer(X, Y) - 0.5) * 0.5)));
+      b.px(X, Y, ramp[k]);
+    }
+  }
+}
+
 /** Filled circle around a continuous centre (cx, cy). */
 function disc(b, cx, cy, r, col) {
-  for (let y = Math.floor(cy - r); y <= cy + r; y++)
-    for (let x = Math.floor(cx - r); x <= cx + r; x++)
-      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) b.set(x, y, col);
+  for (let Y = Math.floor((cy - r) * S); Y <= Math.ceil((cy + r) * S); Y++)
+    for (let X = Math.floor((cx - r) * S); X <= Math.ceil((cx + r) * S); X++)
+      if (((X + 0.5) / S - cx) ** 2 + ((Y + 0.5) / S - cy) ** 2 <= r * r) b.px(X, Y, col);
 }
 
 function poly(b, pts, col) {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++)
-    for (let x = Math.floor(Math.min(...xs)); x <= Math.max(...xs); x++) {
-      const px = x + 0.5, py = y + 0.5;
+  for (let Y = Math.floor(Math.min(...ys) * S); Y <= Math.ceil(Math.max(...ys) * S); Y++)
+    for (let X = Math.floor(Math.min(...xs) * S); X <= Math.ceil(Math.max(...xs) * S); X++) {
+      const px = (X + 0.5) / S, py = (Y + 0.5) / S;
       let inside = false;
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
         const [xi, yi] = pts[i], [xj, yj] = pts[j];
         if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
       }
-      if (inside && x >= 0) b.set(x, y, col);
+      if (inside && X >= 0) b.px(X, Y, col);
     }
 }
 
@@ -84,18 +128,19 @@ function outline(b, o, keep = []) {
   const q = b.u32.slice();
   const k = new Set(keep.map(toU32));
   const oc = toU32(o);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const v = q[y * W + x];
+  const w = b.w, h = b.h;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const v = q[y * w + x];
       if (!v || k.has(v)) continue;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const X = x + dx, Y = y + dy;
-        if (X < 0 || Y < 0 || X >= W || Y >= H || !q[Y * W + X]) { b.u32[y * W + x] = oc; break; }
+        if (X < 0 || Y < 0 || X >= w || Y >= h || !q[Y * w + X]) { b.u32[y * w + x] = oc; break; }
       }
     }
 }
 
-const nb = () => new Buf(W, H);
+const nb = () => new GridBuf();
 
 // ---------------------------------------------------------------- designs
 // Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep }, plus, optionally:
@@ -356,6 +401,31 @@ export function buildRocket(id, P, paintId = 'factory') {
   const core = parts[2];
   parts[2] = undefined;
   return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread', tower, bare, glow: d.glow || null };
+}
+
+/**
+ * The whole rocket drawn s times bigger (s > 1) and sharp at that size, for close-ups on the launch pad.
+ * frost = ice on the tanks before liftoff; helmet = 14x14 colours of the pilot's helmet (or null), for
+ * designs with a window big enough to see in. Returns { buf, ox, oy }: draw buf with its top-left at grid
+ * point (-ox, -oy).
+ */
+export function rocketCloseup(id, P, paintId, s, { frost = false, helmet = null } = {}) {
+  const T = TINTS[P.key] || TINTS.day;
+  const ramp = paintById(paintId).ramp;
+  if (!BUILDERS[id]) {
+    const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
+    return { buf: classicCloseup(R, s, frost, helmet && helmet.map((c) => c && T(c))), ox: CLASSIC_OX, oy: CLASSIC_OY };
+  }
+  S = s;
+  try {
+    const d = BUILDERS[id](T, ramp);
+    for (const p of d.parts) outline(p, d.o, d.keep);
+    const full = nb();
+    for (const i of [0, 4, 1, 3, 2]) full.blit(d.parts[i], 0, 0);
+    return { buf: full, ox: 0, oy: 0 };
+  } finally {
+    S = 1;
+  }
 }
 
 /** A dark silhouette of a rocket, for designs that are still locked. */

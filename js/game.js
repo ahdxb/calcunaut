@@ -23,7 +23,7 @@ export const MILESTONES = [
 
 export const TUNING = {
   lightOrder: [2, 1, 3, 0, 4], // boosters light from the centre outward
-  liftoffSecs: 2.8,
+  liftoffSecs: 4, // long enough for the launch pad camera to pull back from its close-up
   separationSecs: 2.6,
   towerSecs: 1.2, // a rocket with an escape tower jettisons it this long after reaching space
   endSecs: 3.2,
@@ -489,6 +489,7 @@ export class Game {
     const sc = this.scene;
     const v = { phase: this.phase };
     if (this.phase === 'pad' || this.phase === 'abort') {
+      v.padT = this.time; // the camera zooms in on the rocket as the mission starts
       v.boosters = this.boosters;
       v.countdown = this.countdown;
       v.countdownMax = this.countdownMax;

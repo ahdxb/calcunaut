@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · Takeoff close-up mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; padding: 24px 16px 48px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-family: 'Press Start 2P', monospace; font-size: 18px; margin: 0 0 8px; }
+  h2 { font-family: 'Press Start 2P', monospace; font-size: 12px; margin: 0 0 8px; line-height: 1.5; }
+  h3 { font-family: 'Press Start 2P', monospace; font-size: 11px; margin: 32px 0 10px; }
+  .intro { color: #aaa; margin: 0 0 20px; font-size: 15px; max-width: 860px; line-height: 1.5; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 6px; position: sticky; top: 0; background: #111; padding: 10px 0; z-index: 2; }
+  button { font-family: 'Press Start 2P', monospace; font-size: 10px; background: #2a2a34; color: #eee; border: 0; border-radius: 6px; padding: 9px 12px; cursor: pointer; }
+  button.on { background: #ffd84a; color: #1a1a24; }
+  .scrub { flex: 1 1 300px; position: relative; }
+  .scrub input { width: 100%; }
+  .beats { position: relative; height: 16px; font-size: 10px; color: #888; }
+  .beats span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .clock { font-family: 'Press Start 2P', monospace; font-size: 10px; width: 64px; text-align: right; color: #aaa; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 14px; }
+  .frame { border: 8px solid #2a2a2a; border-radius: 14px; overflow: hidden; background: #000; line-height: 0; }
+  .frame canvas { width: 100%; aspect-ratio: 240 / 334; image-rendering: pixelated; display: block; }
+  .card p { color: #bbb; font-size: 14px; line-height: 1.5; margin: 10px 0 6px; }
+  .card ul { color: #999; font-size: 13px; line-height: 1.5; margin: 0; padding-left: 18px; }
+  .zoom { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #ffd84a; margin-top: 8px; line-height: 1; }
+  .strip { display: grid; grid-template-columns: 120px repeat(5, 1fr); gap: 10px; align-items: center; margin-bottom: 12px; }
+  .strip .lab { font-family: 'Press Start 2P', monospace; font-size: 9px; line-height: 1.6; color: #ccc; }
+  .strip canvas { width: 100%; aspect-ratio: 240 / 334; image-rendering: pixelated; border-radius: 6px; display: block; }
+  .strip .cap { font-size: 11px; color: #888; text-align: center; margin-top: 4px; }
+  .notes { color: #bbb; font-size: 14px; line-height: 1.55; max-width: 860px; }
+  .notes li { margin-bottom: 6px; }
+  #busy { color: #888; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TAKEOFF · CLOSE-UP TO WIDE</h1>
+  <p class="intro">Phase 1 opens tight on the rocket on its pad, about 3× today's size, so the extra detail shows: panel seams and rivets, lettering, frost on the fuel tank, the astronaut's helmet in the window, steam venting from the gantry, water spraying onto the pad. As the rocket lifts off, the camera pulls back to today's wide shot, so the flight phase can carry on unchanged. Below are three ways to handle the zoom, playing in sync. Each right answer lights one booster (at 1.2 s, 2.2 s, and so on); liftoff starts at 6 s.</p>
+
+  <div class="controls">
+    <button id="play">PAUSE</button>
+    <button id="slow">½ SPEED</button>
+    <span style="width:8px"></span>
+    <button data-pal="day">DAY</button>
+    <button data-pal="dusk">DUSK</button>
+    <button data-pal="night">NIGHT</button>
+    <div class="scrub">
+      <input id="t" type="range" min="0" max="12" step="0.01" value="0">
+      <div class="beats" id="beats"></div>
+    </div>
+    <span class="clock" id="clock">0.0 s</span>
+    <span id="busy"></span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <h3>KEY FRAMES</h3>
+  <div id="strips"></div>
+
+  <h3>WHAT IT WOULD TAKE</h3>
+  <ul class="notes">
+    <li><b>A close-up version of each rocket.</b> The designs are already drawn from code (round shapes built row by row), so each can be redrawn at 2–3× with extra detail on top. This mockup only does the Classic; the other five would each need their own detail pass.</li>
+    <li><b>Pad, tower and hills at several zoom levels.</b> These are built once when the palette loads, the way the pad layers are today, then shrunk slightly between levels. Exact 1×, 2× and 3× frames stay pixel-perfect.</li>
+    <li><b>A longer liftoff.</b> It is 2.8 s today; the pull back needs about 4 s to read well. Alternatively, the zoom could finish during the first second of flight.</li>
+    <li><b>Same end frame.</b> All three options land on exactly today's wide pad shot, so the flight, space and separation phases don't change.</li>
+    <li><b>Not mocked up:</b> the question panel on the right half, the other rockets, snow season, and the abort or crash on the pad. A crash in close-up would need its own treatment.</li>
+  </ul>
+</div>
+
+<script type="module">
+import { PALETTES, SPACE, timeOfDay } from '../js/render/palettes.js';
+import { Buf, bayer, fbm, vgradient, rng, lerpHex, toU32 } from '../js/render/pixel.js';
+import { smokePuff, cloudSprite, NOZZLES } from '../js/render/sprites.js';
+import { avatarURL } from '../js/icons.js';
+
+// ---------------------------------------------------------------- world (same coordinates as the game at 1×)
+const W = 240, H = 334, M = 40;
+const GY = Math.round(H * 0.8);
+const PAD_TOP = GY - 3;
+const PAD_CX = Math.round(W * 0.42);
+const FLIGHT_Y = Math.round(H * 0.4);
+const TX = PAD_CX + 25;
+const TOWER_TOP = PAD_TOP - 124;
+const ROCK0 = { x: PAD_CX - 19, y: PAD_TOP - 73 };
+const ROCK1 = { x: W / 2 - 19, y: FLIGHT_Y };
+
+// ---------------------------------------------------------------- timeline
+const LIGHTS = [1.2, 2.2, 3.2, 4.2, 5.2]; // right answers
+const ORDER = [2, 1, 3, 0, 4]; // the game lights boosters from the centre outward
+const TL = 6.0, LIFT = 4.0, LOOP = 12;
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, k) => a + (b - a) * k;
+function hash(i, j = 0) {
+  let h = (Math.imul(i, 374761393) + Math.imul(j + 1, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const countAt = (t) => LIGHTS.filter((x) => t >= x).length;
+function litAt(t) {
+  if (t >= TL) return [true, true, true, true, true];
+  const lit = [false, false, false, false, false];
+  LIGHTS.forEach((x, i) => { if (t >= x) lit[ORDER[i]] = true; });
+  return lit;
+}
+function rocketAt(t) {
+  const f = smooth(clamp((t - TL - 0.5) / (LIFT - 0.5)) ** 1.4);
+  return { x: lerp(ROCK0.x, ROCK1.x, f), y: lerp(ROCK0.y, ROCK1.y, f) };
+}
+const flameLenAt = (t) => (t >= TL ? 8 + Math.min(14, (t - TL) * 10) : 3 + countAt(t));
+
+// ---------------------------------------------------------------- the three cameras
+// The camera follows the rocket; as it zooms out it slides to the game's own framing, which it reaches at 1×.
+function follow(t, z) {
+  const r = rocketAt(t);
+  const k = clamp((3 - z) / 2);
+  return { z, cx: r.x + 19 + lerp(9, 0, k), cy: r.y + 37 + lerp(0, -4, k), flash: 0 };
+}
+const CAMS = {
+  A: (t) => follow(t, Math.pow(3, 1 - smooth((t - TL - 0.3) / (LIFT - 0.3)))),
+  B: (t) => {
+    const lt = t - TL;
+    const c = follow(t, lt < 1.3 ? 3 : lt < 2.6 ? 2 : 1);
+    const cut = [1.3, 2.6].find((x) => lt >= x && lt < x + 0.2);
+    if (cut != null) c.flash = 0.6 * (1 - (lt - cut) / 0.2);
+    return c;
+  },
+  C: (t) => {
+    let n = 0;
+    for (const x of LIGHTS) n += smooth((t - x) / 0.6);
+    return follow(t, 3 - 0.25 * n - 0.75 * smooth((t - TL - 0.3) / (LIFT - 0.3)));
+  },
+};
+const VARIANTS = [
+  { id: 'A', name: 'A · PULL BACK', text: 'Holds the close-up through the countdown. At liftoff the camera pulls back smoothly while following the rocket. The pad shrinks fast and the mountains barely move, so it feels like a real camera moving away.',
+    pros: ['Most cinematic, one continuous move', 'Between 1×, 2× and 3× the pixels shrink a little, which you can just see on the tower'] },
+  { id: 'B', name: 'B · PUNCH OUT', text: 'Holds the close-up while the rocket clears the clamps and the tower slides past, then cuts out in two hard steps (3× → 2× → 1×), each with a flash, like an old console game.',
+    pros: ['Every frame is pixel-perfect', 'Punchy, but the cuts can feel abrupt'] },
+  { id: 'C', name: 'C · STEP BACK PER ANSWER', text: 'Each right answer lights a booster and eases the camera out one notch, so players watch their progress open up the scene. Liftoff finishes the pull back. A wrong answer could step it back in.',
+    pros: ['Ties the zoom to the maths', 'The close-up is only at full size before the first answer'] },
+];
+
+// ---------------------------------------------------------------- layers drawn at several zoom levels
+let P, skyCv, farLv, nearLv, groundLv, clouds, helmetPix;
+const rocketCache = new Map();
+const puffCache = new Map();
+
+function makeLevels(zmax, draw) {
+  const out = [];
+  for (let L = 1; L <= zmax + 1e-6; L += 0.125) {
+    const b = new Buf(Math.ceil((W + 2 * M) * L), Math.ceil((H + 2 * M) * L));
+    draw(b, L);
+    out.push({ L, cv: b.canvas });
+  }
+  return out;
+}
+/** Run fn over the canvas pixels covering a world rect; fn(wx, wy, X, Y) returns a colour or null. */
+function area(b, L, x0, y0, x1, y1, fn) {
+  const X0 = Math.max(0, Math.floor((x0 + M) * L)), X1 = Math.min(b.w, Math.ceil((x1 + M) * L));
+  const Y0 = Math.max(0, Math.floor((y0 + M) * L)), Y1 = Math.min(b.h, Math.ceil((y1 + M) * L));
+  for (let Y = Y0; Y < Y1; Y++) {
+    const wy = (Y + 0.5) / L - M;
+    for (let X = X0; X < X1; X++) {
+      const c = fn((X + 0.5) / L - M, wy, X, Y);
+      if (c) b.set(X, Y, c);
+    }
+  }
+}
+const wrect = (b, L, x, y, w, h, col) => area(b, L, x, y, x + w, y + h, () => col);
+
+function paintSun(b) {
+  const s = P.sun;
+  const cx = Math.round(W * s.x), cy = Math.round(H * s.y), r = s.r;
+  const haloW = s.kind === 'sunset' ? 12 : 7;
+  for (let y = -r - haloW; y <= r + haloW; y++)
+    for (let x = -r - haloW; x <= r + haloW; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= r || d > r + haloW) continue;
+      if (1 - (d - r) / haloW > bayer(cx + x, cy + y) + 0.15) b.set(cx + x, cy + y, s.halo);
+    }
+  for (let y = -r; y <= r; y++)
+    for (let x = -r; x <= r; x++) {
+      if (x * x + y * y > r * r) continue;
+      let c = s.base;
+      if (s.kind === 'sunset') {
+        const k = y - 2;
+        if (k > 0 && k % 6 >= 6 - Math.min(4, Math.floor(k / 6) + 1)) continue;
+        if (y < -r * 0.3 && (x + 3) ** 2 + (y + 3) ** 2 < (r * 0.75) ** 2) c = s.core;
+      } else if (s.kind === 'moon') {
+        if (x > r * 0.25 + (bayer(cx + x, cy + y) - 0.5) * 4) c = s.shade;
+        if ((x + 4) ** 2 + (y + 4) ** 2 < 10) c = s.core;
+      } else if ((x + 2) ** 2 + (y + 2) ** 2 < (r - 3) ** 2) c = s.core;
+      b.set(cx + x, cy + y, c);
+    }
+}
+
+function buildSky() {
+  const b = new Buf(W, H);
+  vgradient(b, 0, 0, W, H, P.sky);
+  if (P.stars) {
+    const r = rng(42);
+    for (let i = 0; i < P.stars; i++) {
+      const x = (r() * W) | 0, y = (Math.pow(r(), 1.4) * GY * P.starSpan) | 0;
+      b.set(x, y, r() < 0.25 ? P.starColors[0] : P.starColors[1]);
+    }
+  }
+  paintSun(b);
+  return b.canvas;
+}
+
+function drawFar(b, L) {
+  const farBase = Math.round(H * 0.7);
+  const ridge = (x) => farBase - Math.max(0, fbm(x * 0.016, 1.3, 5, 4) - 0.25) * 115;
+  const horizon = P.sky[P.sky.length - 1];
+  for (let X = 0; X < b.w; X++) {
+    const wx = (X + 0.5) / L - M;
+    const top = ridge(wx), slope = ridge(wx + 1) - ridge(wx - 1);
+    for (let Y = Math.max(0, Math.floor((top + M) * L)); Y < b.h; Y++) {
+      const wy = (Y + 0.5) / L - M, depth = wy - top, d = bayer(X, Y);
+      let c = P.far[0];
+      if (slope > 0 && depth < 16 + d * 10) c = P.far[1];
+      if (top < farBase - 34 && depth < 3 + d * 4 && slope <= 0) c = P.far[2];
+      if (wy > farBase - 8 && d < (wy - (farBase - 8)) / 14) c = horizon;
+      b.set(X, Y, c);
+    }
+  }
+}
+
+function drawNear(b, L) {
+  const nearBase = Math.round(H * 0.77);
+  const hill = (x) => nearBase - (8 + 6 * Math.sin(x * 0.028 + 0.8) + 12 * fbm(x * 0.035, 7.7, 11, 3));
+  const N = P.near, Tr = P.tree;
+  for (let X = 0; X < b.w; X++) {
+    const wx = (X + 0.5) / L - M, top = hill(wx);
+    for (let Y = Math.max(0, Math.floor((top + M) * L)); Y < b.h; Y++) {
+      const wy = (Y + 0.5) / L - M, depth = wy - top;
+      let c = N[1];
+      if (depth < 2 || (depth < 6 && bayer(X, Y) > (depth - 2) / 4)) c = N[0];
+      if (wy > GY - 6 && bayer(X, Y) < (wy - (GY - 6)) / 6) c = N[2];
+      b.set(X, Y, c);
+    }
+  }
+  const r = rng(9);
+  const trees = [];
+  for (let i = 0; i < 56; i++) {
+    const x = -M + r() * (W + 2 * M);
+    trees.push({ x, y: hill(x) - 12 + r() * 12, bush: r() < 0.35 });
+  }
+  trees.sort((a, c) => a.y - c.y);
+  for (const t of trees) {
+    const cx = t.x + 0.5;
+    if (t.bush) {
+      const cy = t.y + 11;
+      area(b, L, cx - 4.5, cy - 3.5, cx + 4.5, cy + 2, (wx, wy, X, Y) => {
+        const dx = (wx - cx) / 4.2, dy = (wy - cy) / 3;
+        if (dx * dx + dy * dy > 1) return null;
+        return dx + dy * 0.6 > 0.1 + (bayer(X, Y) - 0.5) * 0.4 ? Tr[1] : Tr[0];
+      });
+      continue;
+    }
+    area(b, L, cx - 5, t.y, cx + 5, t.y + 14, (wx, wy, X, Y) => {
+      if (wy >= t.y + 12) return Math.abs(wx - cx) < 0.6 ? Tr[2] : null;
+      for (let i = 2; i >= 0; i--) {
+        const top = t.y + i * 3.5, bot = top + 5.5;
+        if (wy < top || wy >= bot) continue;
+        const hw = 0.6 + ((wy - top) / 5.5) * (2.2 + i * 0.9);
+        const rel = (wx - cx) / hw;
+        if (Math.abs(rel) > 1) continue;
+        if (wy > bot - 0.8) return Tr[1];
+        return rel > 0.15 + (bayer(X, Y) - 0.5) * 0.5 ? Tr[1] : Tr[0];
+      }
+      return null;
+    });
+  }
+}
+
+function drawGround(b, L) {
+  const G = P.grass, C = P.concrete, T = P.tower, B = P.building;
+  // Floodlight beams (night)
+  if (P.beam)
+    for (const lx of [PAD_CX - 46, PAD_CX + 50]) {
+      const ax = PAD_CX - lx, ay = PAD_TOP - 50 - GY, al = Math.hypot(ax, ay), edge = Math.cos(0.12);
+      area(b, L, lx - 170, GY - 170, lx + 170, GY, (wx, wy, X, Y) => {
+        const vx = wx - lx, vy = wy - GY, d = Math.hypot(vx, vy);
+        if (d < 2 || d > 170) return null;
+        const cos = (vx * ax + vy * ay) / (d * al);
+        if (cos < edge) return null;
+        return ((cos - edge) / (1 - edge)) * (1 - d / 170) * 1.6 > bayer(X, Y) + 0.12 ? P.beam : null;
+      });
+    }
+  // Grass
+  area(b, L, -M, GY, W + M, H + M, (wx, wy, X, Y) => {
+    if (wy < GY + 1) return G[0];
+    const n = fbm(wx * 0.09, wy * 0.2, 21, 3) + (bayer(X, Y) - 0.5) * 0.14 + ((wy - GY) / (H - GY)) * 0.22;
+    return n < 0.46 ? G[0] : n < 0.56 ? G[1] : n < 0.66 ? G[2] : G[3];
+  });
+  // Grass tufts: the same ones at every zoom, plus more the closer you get
+  const rt = rng(17);
+  for (let i = 0, n = Math.round(110 * L * L); i < n; i++) {
+    const x = -M + rt() * (W + 2 * M), y = GY + 2 + rt() * (H + M - GY - 2), fl = rt(), fc = rt();
+    const X = Math.floor((x + M) * L), Y = Math.floor((y + M) * L);
+    b.set(X, Y, G[0]); b.set(X, Y - 1, G[0]); b.set(X + 1, Y, G[1]);
+    if (P.flowers && fl < 0.3) b.set(X, Y - 2, P.flowers[(fc * 3) | 0]);
+  }
+  // Road
+  const roadY = GY + 9;
+  area(b, L, -M, roadY, PAD_CX - 26, roadY + 6, (wx, wy) => {
+    const ry = wy - roadY;
+    if (ry < 1) return C[0];
+    if (ry >= 5) return C[2];
+    return ry >= 3 && ry < 4 && ((wx % 8) + 8) % 8 < 4 ? C[0] : C[1];
+  });
+  // Mission control
+  const bx = 6, by = GY - 18;
+  area(b, L, bx, by, bx + 26, GY, (wx, wy) => {
+    const rx = wx - bx, ry = wy - by;
+    if (rx < 0.6 || rx > 25.4 || ry < 0.6) return B[2];
+    const win = rx > 2 && rx < 24 && ((rx - 2) % 4) < 2.2 && ((ry - 3) % 5) < 2.2 && ry > 3 && ry < 14;
+    if (win) return P.windowLit && Math.floor(rx / 4 + ry / 5) % 3 ? P.windowLit : P.window[0];
+    if (rx > 11 && rx < 15 && ry > 13) return B[2];
+    return rx > 21 ? B[1] : B[0];
+  });
+  area(b, L, bx + 4, by - 7, bx + 21, by, (wx, wy) => {
+    const rx = wx - bx - 4, ry = wy - by + 7;
+    if (rx < 0.5 || rx > 16.5 || ry < 0.6) return B[2];
+    if (ry > 2 && ry < 4.6 && rx > 1.5 && rx < 15.5) return (rx % 3) < 0.5 ? B[2] : P.windowLit || P.window[1];
+    return B[0];
+  });
+  wrect(b, L, bx + 19, by - 13, 0.8, 6, B[2]);
+  area(b, L, bx + 16, by - 16, bx + 23, by - 12, (wx, wy) => ((wx - bx - 19.5) / 3.2) ** 2 + ((wy - by + 14) / 1.6) ** 2 < 1 ? (wy < by - 14 ? B[0] : B[1]) : null);
+  // Launch pad: deck, hazard stripes, speckled concrete
+  const px = PAD_CX - 33, pw = 66, pt = PAD_TOP;
+  area(b, L, px, pt, px + pw, pt + 12, (wx, wy, X, Y) => {
+    const rx = wx - px, ry = wy - pt;
+    if (rx >= pw - 2 || ry >= 11) return C[2];
+    if (ry < 1 || rx < 1) return C[0];
+    if (ry >= 7 && ry < 9) return Math.floor((rx + ry) / 2) % 2 ? '#f2c230' : C[3];
+    return hash(X, Y) < 0.05 ? C[2] : C[1];
+  });
+  // Flame trench with its grate
+  area(b, L, PAD_CX - 9, pt + 3, PAD_CX + 9, pt + 11, (wx, wy) => {
+    const ry = wy - pt - 3;
+    if (ry < 1) return C[2];
+    return ry > 2 && (((wx - PAD_CX + 9) % 3) + 3) % 3 < 0.7 ? C[2] : C[3];
+  });
+  // Posts for the warning lights
+  for (const lx of [px + 2, px + pw - 4]) wrect(b, L, lx, pt - 3, 1, 3, C[3]);
+  // Launch tower: rails, rungs and cross-bracing, fine enough to stay a lattice up close
+  const top = TOWER_TOP;
+  area(b, L, TX, top, TX + 10, PAD_TOP, (wx, wy) => {
+    const u = wx - TX, cv = (((wy - top) % 8) + 8) % 8;
+    if (u < 1) return u > 0.62 ? T[1] : T[0];
+    if (u >= 9) return T[1];
+    if (cv < Math.max(1 / L, 0.67)) return T[1];
+    const a = u - 1.5, c = cv - 0.5, th = Math.max(0.5 / L, 0.32);
+    if (Math.abs(a - c) < th || Math.abs(a - (7 - c)) < th) return T[2];
+    return null;
+  });
+  for (const py of [top + 20, top + 60, top + 100]) {
+    area(b, L, TX + 10, py, TX + 16, py + 2, (wx) => (((wx - TX) % 1) < 0.35 && L >= 2 ? T[2] : T[1]));
+    wrect(b, L, TX + 15, py - 3, 1, 3, T[2]);
+    wrect(b, L, TX + 10, py - 3, 6, 0.67, T[2]);
+  }
+  wrect(b, L, TX - 14, top, 24, 2, T[1]);
+  wrect(b, L, TX - 14, top + 2, 2, 6, T[2]);
+  wrect(b, L, TX + 4, top - 14, 1, 14, T[2]);
+  wrect(b, L, TX - 2, PAD_TOP - 2, 14, 2, C[2]);
+  if (P.beam)
+    for (const lx of [PAD_CX - 46, PAD_CX + 50]) {
+      wrect(b, L, lx - 2, GY - 3, 5, 3, C[2]);
+      wrect(b, L, lx - 1, GY - 4, 3, 1, '#fff6c8');
+    }
+}
+
+// ---------------------------------------------------------------- the close-up rocket (Classic), drawn at any zoom
+const GLYPHS = {
+  C: ['111', '100', '100', '100', '111'], A: ['010', '101', '111', '101', '101'], L: ['100', '100', '100', '100', '111'],
+  U: ['101', '101', '101', '101', '111'], N: ['101', '111', '111', '111', '101'], T: ['111', '010', '010', '010', '010'],
+};
+
+function outline(b, o) {
+  const q = b.u32.slice(), oc = toU32(o);
+  for (let y = 0; y < b.h; y++)
+    for (let x = 0; x < b.w; x++) {
+      if (!q[y * b.w + x]) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= b.w || Y >= b.h || !q[Y * b.w + X]) { b.u32[y * b.w + x] = oc; break; }
+      }
+    }
+}
+
+function buildBigRocket(s, frost) {
+  const R = P.rocket, E = R.eng;
+  const OX = 2, OY = 1, CW = Math.ceil(42 * s), CH = Math.ceil(78 * s);
+  const mk = () => new Buf(CW, CH);
+  const dark = (c, k = 0.3) => lerpHex(c, '#000000', k);
+  const BASE = [R.sh2, R.sh, R.base, R.hi], ACC = [dark(R.accSh), R.accSh, R.acc, R.accHi];
+  const BACK = [dark(R.sh2, 0.2), R.sh2, R.sh, R.base], BACC = [dark(R.accSh, 0.45), dark(R.accSh), R.accSh, R.acc];
+  const FROST = [lerpHex(R.hi, R.glass, 0.3), R.hi];
+  const fine = s >= 1.8;
+
+  function lathe(b, cx, y0, y1, hwf, colf) {
+    for (let Y = Math.floor((y0 + OY) * s); Y < Math.ceil((y1 + OY) * s); Y++) {
+      const wy = (Y + 0.5) / s - OY;
+      if (wy < y0 || wy >= y1) continue;
+      const hw = hwf(wy);
+      for (let X = Math.floor((cx - hw + OX) * s); X < Math.ceil((cx + hw + OX) * s); X++) {
+        const wx = (X + 0.5) / s - OX, n = (wx - cx) / hw;
+        if (n < -1 || n >= 1) continue;
+        const tt = (n + 1) / 2 + (fine ? (bayer(X, Y) - 0.5) * 0.07 : 0);
+        let k = tt < 0.2 ? 3 : tt > 0.72 ? 1 : 2;
+        if (fine && tt > 0.87) k = 0;
+        const c = colf(wx, wy, n, k, X, Y);
+        if (c) b.set(X, Y, c);
+      }
+    }
+  }
+  const cone = (y0, h, hw) => (wy) => hw * Math.min(1, Math.pow((wy - y0 + 0.5) / h, 0.65));
+  const inBand = (wy, bands) => bands.some(([a, c]) => wy >= a && wy < c);
+  const onRow = (wy, rows) => rows.some((r) => Math.abs(wy - r) < 0.5 / s);
+  // A tank: bands in the accent colour, and up close, seams, rivets and frost
+  const tank = (cx, ramp, acc, bands, seams, rivets, frostRange) => (wx, wy, n, k, X, Y) => {
+    if (inBand(wy, bands)) {
+      if (fine && onRow(wy, rivets.filter((r) => inBand(r, bands))) && (((wx * 1.25) % 1) + 1) % 1 < 1 / s) return k >= 2 ? acc[1] : acc[3];
+      return acc[k];
+    }
+    if (frost && frostRange && wy > frostRange[0] && wy < frostRange[1]) {
+      const f = fbm(wx * 0.7, wy * 0.45, 3, 3);
+      if (f > 0.55 + (bayer(X, Y) - 0.5) * 0.08) return FROST[f > 0.61 ? 1 : 0];
+    }
+    let kk = k;
+    if (fine) {
+      if (onRow(wy, seams) || Math.abs(n - 0.4) < 0.5 / (s * 6)) kk = Math.max(0, kk - 1);
+      if (onRow(wy, rivets) && (((wx * 1.25) % 1) + 1) % 1 < 1 / s) return kk >= 2 ? ramp[1] : ramp[3];
+    }
+    return ramp[kk];
+  };
+  const bell = (cx, y0, y1, hw0, hw1) => (b) => lathe(b, cx, y0, y1, (wy) => hw0 + ((hw1 - hw0) * (wy - y0)) / (y1 - y0), (wx, wy, n) => {
+    if (fine && wy > y1 - 0.7) return E[0];
+    if (fine && Math.abs(n) < 0.85 && ((((wx - cx) % 1) + 1) % 1) < 1 / s) return E[2];
+    return n < -0.45 ? E[0] : n > 0.45 ? E[2] : E[1];
+  });
+
+  // Outer boosters (further back, so a shade darker), with fins
+  const outer = (cx, side) => {
+    const b = mk();
+    lathe(b, cx, 36, 44, cone(36, 8, 3), (wx, wy, n, k) => BACC[k]);
+    lathe(b, cx, 44, 66, () => 3, tank(cx, BACK, BACC, [[44, 46], [61, 62]], [52], [46.6, 60.4], [48, 59]));
+    bell(cx, 66, 69, 2, 3)(b);
+    const fx = side < 0 ? cx - 3 : cx + 3;
+    area2(b, s, OX, OY, fx - 3.5, 56, fx + 3.5, 66, (wx, wy) => {
+      const fw = Math.min(3.2, 1 + (wy - 56) * 0.3), d = side < 0 ? fx - wx : wx - fx;
+      if (d < 0 || d > fw) return null;
+      return fine && d < 0.6 ? (side < 0 ? R.accHi : R.acc) : side < 0 ? R.acc : R.accSh;
+    });
+    outline(b, R.o);
+    return b;
+  };
+  const inner = (cx) => {
+    const b = mk();
+    lathe(b, cx, 28, 36, cone(28, 8, 3), (wx, wy, n, k) => ACC[k]);
+    lathe(b, cx, 36, 66, () => 3, tank(cx, BASE, ACC, [[36, 38], [60, 61]], [44, 52], [38.6, 59.4], [46, 58]));
+    bell(cx, 66, 69, 2, 3)(b);
+    outline(b, R.o);
+    return b;
+  };
+  const core = mk();
+  lathe(core, 19, 0, 16, cone(0, 16, 6), (wx, wy, n, k) => ACC[k]);
+  lathe(core, 19, 16, 68, () => 6, tank(19, BASE, ACC, [[16, 18], [42, 45], [62, 64]], [30, 36, 50, 56], [18.6, 41.4, 45.6, 61.4], [46, 61.5]));
+  bell(19, 68, 73, 3, 5)(core);
+  outline(core, R.o);
+
+  // Window, with the astronaut's helmet behind the glass up close
+  const wcx = 19, wcy = 25, glassIn = lerpHex(R.frame, R.glass, 0.4);
+  area2(core, s, OX, OY, wcx - 3.8, wcy - 3.8, wcx + 3.8, wcy + 3.8, (wx, wy, X, Y) => {
+    const dx = wx - wcx, dy = wy - wcy, d = Math.hypot(dx, dy);
+    if (d >= 3.6) return null;
+    if (d >= 2.5) {
+      if (fine && d > 3.6 - 1 / s) return R.o;
+      if (s >= 2.4) for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        if (Math.hypot(dx - Math.cos(a) * 3.05, dy - Math.sin(a) * 3.05) < 0.3) return R.hi;
+      }
+      const l = (-dx - dy) / d;
+      return l > 0.4 ? lerpHex(R.frame, R.hi, 0.35) : l < -0.4 ? dark(R.frame) : R.frame;
+    }
+    if (fine && (d > 1.45 && d < 1.95 && dx < -0.35 && dy < -0.35)) return R.glassHi;
+    if (fine && Math.hypot(dx + 0.9, dy + 0.9) < 0.35) return R.glassHi;
+    if (!fine && dx < -0.5 && dy < -0.5 && d < 1.7) return R.glassHi;
+    if (s >= 2.4 && helmetPix) {
+      const hx = Math.floor(X - (wcx + OX) * s + 7), hy = Math.floor(Y - (wcy + OY) * s + 6);
+      if (hx >= 0 && hy >= 0 && hx < 14 && hy < 14 && helmetPix[hy * 14 + hx]) return helmetPix[hy * 14 + hx];
+      return glassIn;
+    }
+    return (dx + dy) / 2.5 + (bayer(X, Y) - 0.5) * 0.5 > 0.35 ? lerpHex(R.glass, R.frame, 0.4) : R.glass;
+  });
+
+  // Name painted down the core, reading bottom to top (only once there is room for it)
+  if (s >= 2.6) {
+    const word = 'CALCUNAUT';
+    const x0 = Math.round((17 + OX) * s) - 2, yb = Math.round((35.6 + OY) * s) + 18;
+    [...word].forEach((ch, i) => GLYPHS[ch].forEach((row, gy) => [...row].forEach((v, gx) => {
+      if (v === '1') core.set(x0 + gy, yb - i * 4 - (2 - gx) - 1, R.accSh);
+    })));
+  }
+
+  const full = mk();
+  for (const part of [outer(6, -1), outer(32, 1), inner(10), inner(28), core]) full.blit(part, 0, 0);
+  return { cv: full.canvas, OX, OY };
+}
+function area2(b, s, OX, OY, x0, y0, x1, y1, fn) {
+  for (let Y = Math.max(0, Math.floor((y0 + OY) * s)); Y < Math.min(b.h, Math.ceil((y1 + OY) * s)); Y++)
+    for (let X = Math.max(0, Math.floor((x0 + OX) * s)); X < Math.min(b.w, Math.ceil((x1 + OX) * s)); X++) {
+      const c = fn((X + 0.5) / s - OX, (Y + 0.5) / s - OY, X, Y);
+      if (c) b.set(X, Y, c);
+    }
+}
+function bigRocket(z, frost) {
+  const k = z + (frost ? 'f' : '');
+  if (!rocketCache.has(k)) rocketCache.set(k, buildBigRocket(z, frost));
+  return rocketCache.get(k);
+}
+
+// ---------------------------------------------------------------- effects (all worked out from t, so frames can be scrubbed)
+function puff(r) {
+  r = Math.max(1, Math.round(r));
+  if (!puffCache.has(r)) puffCache.set(r, smokePuff(P.smoke, r).canvas);
+  return puffCache.get(r);
+}
+function smokeLevel(t) {
+  if (t >= TL) return 5 + Math.min(10, (t - TL) * 6);
+  const n = countAt(t);
+  return n ? n + 1 : 0;
+}
+function billows(t) {
+  const out = [], dt = 0.05;
+  for (let k = Math.max(0, Math.floor((t - 3.4) / dt)); k <= Math.floor(t / dt); k++) {
+    const tk = k * dt, lv = smokeLevel(tk);
+    if (!lv || hash(k, 1) > lv / 12 + 0.1) continue;
+    const a = t - tk, life = 2 + hash(k, 2) * 1.3;
+    if (a > life) continue;
+    const side = hash(k, 3) < 0.5 ? -1 : 1;
+    const reach = 8 + lv * 5 + hash(k, 4) * 18;
+    let r = (1.6 + lv * 0.45 + hash(k, 6) * 2.2) * Math.min(1, 0.35 + a * 1.1);
+    if (a > life - 0.5) r *= (life - a) / 0.5;
+    out.push({ x: PAD_CX + side * (7 + reach * (1 - Math.exp(-a * 1.4))), y: PAD_TOP + 5 - a * (1.5 + hash(k, 5) * 3) - lv * 0.35 * a, r, front: hash(k, 7) < 0.45 });
+  }
+  return out;
+}
+function column(t) {
+  const out = [], dt = 0.04;
+  for (let k = Math.ceil((TL + 0.6) / dt); k * dt <= t; k++) {
+    const tk = k * dt, a = t - tk;
+    if (a > 2.6) continue;
+    const r0 = rocketAt(tk);
+    let r = (2 + a * 3.4) * (0.8 + hash(k, 2) * 0.4);
+    if (a > 2.1) r *= (2.6 - a) / 0.5;
+    out.push({ x: r0.x + 19 + (hash(k, 1) - 0.5) * (2 + a * 12), y: r0.y + 74 + flameLenAt(tk) * 0.9 + a * 4, r });
+  }
+  return out;
+}
+
+function flame(c, x, y, w, len, t, seed, z, core) {
+  const F = SPACE.fire, ms = t * 1000;
+  len += ((ms / 70 + seed * 3) | 0) % 3;
+  const Lp = Math.round(len * z);
+  for (let j = 0; j < Lp; j++) {
+    const f = j / Lp;
+    let fw = Math.max(1, Math.round((w * (1 - f * 0.7) + (f < 0.3 ? 1 : 0)) * z));
+    if (f > 0.6 && ((j + ((ms / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - Math.max(1, Math.round(z)));
+    c.fillStyle = f < 0.12 ? F[0] : f < 0.35 ? F[1] : f < 0.7 ? F[2] : F[3];
+    c.fillRect(Math.round(x - fw / 2), y + j, fw, 1);
+    if (z >= 1.8 && f < 0.5) {
+      const iw = Math.round(fw * 0.4 * (1 - f));
+      if (iw > 0) { c.fillStyle = f < 0.3 ? F[0] : F[1]; c.fillRect(Math.round(x - iw / 2), y + j, iw, 1); }
+    }
+  }
+  if (core && z >= 1.8 && len > 12)
+    for (let i = 0; i < 4; i++) {
+      const dc = (0.22 + i * 0.16) * Lp, hl = 0.05 * Lp, hw0 = w * z * 0.3 * (1 - i * 0.2);
+      for (let j = Math.ceil(dc - hl); j <= dc + hl; j++) {
+        const hw = Math.round(hw0 * (1 - Math.abs(j - dc) / hl));
+        if (hw > 0) { c.fillStyle = F[0]; c.fillRect(Math.round(x - hw), y + j, hw * 2, 1); }
+      }
+    }
+  if (len > 10) {
+    const k = ((ms / 50) | 0) + seed, d = Math.max(1, Math.round(z));
+    c.fillStyle = F[2];
+    c.fillRect(Math.round(x + ((k % 5) - 2) * d), y + Lp + (k % 3) * d, d, d);
+  }
+}
+
+// ---------------------------------------------------------------- one frame
+function render(c, vid, t) {
+  const cam = CAMS[vid](t);
+  const z = Math.round(cam.z * 40) / 40;
+  const lt = t - TL;
+  const shaking = (t < TL && countAt(t) >= 4) || (lt >= 0 && lt < 1.8);
+  const sh = shaking ? (((t * 1000) / 45) | 0) % 2 * (z >= 2 ? 2 : 1) : 0;
+  const cx = cam.cx - sh / z, cy = cam.cy;
+  const SX = (wx) => Math.round((wx - cx) * z + W / 2), SY = (wy) => Math.round((wy - cy) * z + H / 2);
+  const zi = Math.max(1, Math.round(z));
+
+  c.imageSmoothingEnabled = false;
+  c.drawImage(skyCv, 0, 0);
+  clouds.forEach((cl, i) => {
+    const x = (((cl.x + t * cl.v - (cx - W / 2) * 0.06) % (W + 80)) + W + 80) % (W + 80) - 60;
+    c.drawImage(cl.cv, Math.round(x), Math.round(cl.y - (cy - H / 2) * 0.06));
+  });
+  for (const [levels, d] of [[farLv, 0.12], [nearLv, 0.35], [groundLv, 1]]) {
+    const zl = 1 + (z - 1) * d;
+    const clx = W / 2 + (cx - W / 2) * d, cly = H / 2 + (cy - H / 2) * d;
+    const lv = levels.find((l) => l.L >= zl - 1e-6) || levels[levels.length - 1];
+    const k = zl / lv.L;
+    c.drawImage(lv.cv, Math.round((-M - clx) * zl + W / 2), Math.round((-M - cly) * zl + H / 2), Math.round(lv.cv.width * k), Math.round(lv.cv.height * k));
+  }
+
+  // Blinking lights: amber on the pad, red on top of the tower
+  if (((t * 2.5) | 0) % 2) {
+    c.fillStyle = '#ffb020';
+    for (const lx of [PAD_CX - 31, PAD_CX + 30]) c.fillRect(SX(lx), SY(PAD_TOP - 4), zi, zi);
+  }
+  if (((t / 0.6) | 0) % 2) {
+    c.fillStyle = '#ff4040';
+    c.fillRect(SX(TX + 3.5), SY(TOWER_TOP - 15), zi + 1, zi);
+  }
+
+  // Gantry arms: they pull back into the tower at liftoff
+  const T = P.tower, ak = lt <= 0 ? 0 : smooth(lt / 0.7);
+  for (const [ay, ax0] of [[PAD_TOP - 62, PAD_CX + 6], [PAD_TOP - 34, PAD_CX + 12]]) {
+    const xs = lerp(ax0, TX - 1, ak);
+    if (xs >= TX - 1.01) continue;
+    for (let Y = SY(ay); Y < SY(ay + 4); Y++)
+      for (let X = SX(xs); X < SX(TX); X++) {
+        const wx = (X + 0.5 - W / 2) / z + cx, wy = (Y + 0.5 - H / 2) / z + cy, ry = wy - ay;
+        let col;
+        if (ry < 1) col = T[0];
+        else if (ry >= 3) col = T[2];
+        else if (z >= 1.8) {
+          const u = (((wx - TX) % 3) + 3) % 3;
+          if (Math.abs(u - (ry - 1) * 1.5) < 0.45 || u < 0.4) col = T[1];
+          else continue;
+        } else col = ((Math.floor(wx) + Math.floor(wy)) % 3 === 0) ? T[2] : T[1];
+        if (wx - xs < 1) col = P.concrete[3];
+        c.fillStyle = col;
+        c.fillRect(X, Y, 1, 1);
+      }
+  }
+
+  const drawPuffs = (list) => list.forEach((p) => {
+    const cv = puff(p.r * z);
+    c.drawImage(cv, SX(p.x) - (cv.width >> 1), SY(p.y) - (cv.height >> 1));
+  });
+  const bl = billows(t);
+  drawPuffs(column(t));
+  drawPuffs(bl.filter((p) => !p.front));
+
+  // Rocket and flames
+  const r = rocketAt(t), lit = litAt(t), fl = flameLenAt(t);
+  NOZZLES.forEach((n, i) => {
+    if (!lit[i]) return;
+    flame(c, SX(r.x + n.x), SY(r.y + n.y), n.w - (i === 2 ? 2 : 1), i === 2 ? fl * 1.4 : fl, t, i, z, i === 2);
+  });
+  const rk = bigRocket(z, t < TL + 0.35);
+  c.drawImage(rk.cv, SX(r.x - rk.OX), SY(r.y - rk.OY));
+
+  drawPuffs(bl.filter((p) => p.front));
+
+  // Steam venting where the upper arm meets the rocket, until liftoff
+  for (let k = 0; k * 0.14 <= t; k++) {
+    const tk = k * 0.14, a = t - tk;
+    if (a > 1.8 || tk > TL + 0.2) continue;
+    const cv = puff((0.8 + a * 2.2) * z);
+    c.globalAlpha = 0.8 * (1 - a / 1.8);
+    c.drawImage(cv, SX(108 + a * 9 + hash(k, 1) * 2) - (cv.width >> 1), SY(PAD_TOP - 60 - a * 5 - hash(k, 2) * 2) - (cv.height >> 1));
+  }
+  c.globalAlpha = 1;
+
+  // Water deluge arcing onto the pad once the first booster lights
+  if (t >= LIGHTS[0]) {
+    const d = Math.max(1, Math.round(z * 0.6));
+    for (const side of [-1, 1])
+      for (let i = 0; i < 26; i++) {
+        const ph = (t * 1.1 + i / 26 + (side > 0 ? 0.5 : 0)) % 1;
+        c.fillStyle = i % 3 ? '#bfe6ff' : '#ffffff';
+        c.fillRect(SX(PAD_CX + side * 31 - side * ph * 20), SY(PAD_TOP - 1 - Math.sin(ph * Math.PI) * 9 * (0.7 + hash(i, side) * 0.3)), d, d);
+      }
+  }
+
+  // Ice shaken off the tanks at liftoff
+  for (let i = 0; i < 36; i++) {
+    const ts = TL + 0.3 + i * 0.045, a = t - ts;
+    if (a < 0 || a > 1.4) continue;
+    const r0 = rocketAt(ts), d = Math.max(1, Math.round(z * 0.6));
+    c.fillStyle = i % 2 ? '#ffffff' : '#cfe8ff';
+    c.fillRect(SX(r0.x + 13 + hash(i, 1) * 12 + (hash(i, 2) - 0.5) * a * 8), SY(r0.y + 46 + hash(i, 3) * 14 + 4 * a + 30 * a * a), d, d);
+  }
+
+  if (cam.flash > 0) {
+    c.fillStyle = `rgba(255,255,255,${cam.flash})`;
+    c.fillRect(0, 0, W, H);
+  }
+  return z;
+}
+
+// ---------------------------------------------------------------- page
+const grid = document.getElementById('grid');
+const views = VARIANTS.map((v) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<h2>${v.name}</h2><div class="frame"><canvas width="${W}" height="${H}"></canvas></div><div class="zoom"></div><p>${v.text}</p><ul>${v.pros.map((p) => `<li>${p}</li>`).join('')}</ul>`;
+  grid.appendChild(card);
+  return { v, ctx: card.querySelector('canvas').getContext('2d'), zoom: card.querySelector('.zoom') };
+});
+
+const KEYS = [[0.5, 'Waiting · frost, steam'], [4.5, '4 right answers'], [6.9, 'Liftoff'], [8.3, 'Climbing'], [11, 'Hand-off to flight']];
+const strips = document.getElementById('strips');
+const stripCtx = VARIANTS.map((v) => {
+  const row = document.createElement('div');
+  row.className = 'strip';
+  row.innerHTML = `<div class="lab">${v.name}</div>` + KEYS.map(([, cap]) => `<div><canvas width="${W}" height="${H}"></canvas><div class="cap">${cap}</div></div>`).join('');
+  strips.appendChild(row);
+  return [...row.querySelectorAll('canvas')].map((cv) => cv.getContext('2d'));
+});
+
+const beats = document.getElementById('beats');
+[...LIGHTS.map((x, i) => [x, `✓${i + 1}`]), [TL, 'LIFTOFF'], [TL + LIFT, 'HAND-OFF']].forEach(([x, label]) => {
+  const s = document.createElement('span');
+  s.style.left = `${(x / LOOP) * 100}%`;
+  s.textContent = label;
+  beats.appendChild(s);
+});
+
+async function loadHelmet() {
+  const img = new Image();
+  img.src = avatarURL('#ff8a3a', 1);
+  await img.decode();
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 14;
+  const x = cv.getContext('2d');
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, 14, 14).data;
+  const tint = P.key === 'night' ? '#5a64a8' : P.key === 'dusk' ? '#ffb890' : null;
+  helmetPix = [];
+  for (let i = 0; i < 196; i++) {
+    if (d[i * 4 + 3] < 128) { helmetPix.push(null); continue; }
+    const hex = '#' + [0, 1, 2].map((k) => d[i * 4 + k].toString(16).padStart(2, '0')).join('');
+    helmetPix.push(tint ? lerpHex(hex, tint, 0.3) : hex);
+  }
+}
+
+async function setPalette(key) {
+  document.getElementById('busy').textContent = 'building…';
+  document.querySelectorAll('[data-pal]').forEach((b) => b.classList.toggle('on', b.dataset.pal === key));
+  await new Promise((r) => setTimeout(r, 30));
+  P = PALETTES[key];
+  rocketCache.clear();
+  puffCache.clear();
+  await loadHelmet();
+  skyCv = buildSky();
+  farLv = makeLevels(1.25, drawFar);
+  nearLv = makeLevels(1.75, drawNear);
+  groundLv = makeLevels(3, drawGround);
+  clouds = [[5, 48, 16, 20, 40, 2], [7, 34, 12, 150, 70, 3], [11, 64, 20, 90, 18, 1.5]].map(([seed, w, h, x, y, v]) => ({ cv: cloudSprite(P.cloud, seed, w, h).canvas, x, y, v }));
+  stripCtx.forEach((ctxs, vi) => ctxs.forEach((cx, i) => render(cx, VARIANTS[vi].id, KEYS[i][0])));
+  document.getElementById('busy').textContent = '';
+}
+
+let t = 0, playing = true, speed = 1, last = performance.now();
+const slider = document.getElementById('t'), clock = document.getElementById('clock');
+slider.addEventListener('input', () => { t = +slider.value; });
+document.getElementById('play').onclick = (e) => { playing = !playing; e.target.textContent = playing ? 'PAUSE' : 'PLAY'; };
+document.getElementById('slow').onclick = (e) => { speed = speed === 1 ? 0.5 : 1; e.target.classList.toggle('on', speed !== 1); };
+document.querySelectorAll('[data-pal]').forEach((b) => (b.onclick = () => setPalette(b.dataset.pal)));
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (playing && P) { t = (t + dt * speed) % LOOP; slider.value = t; }
+  if (P) {
+    clock.textContent = `${t.toFixed(1)} s`;
+    views.forEach((view) => {
+      const z = render(view.ctx, view.v.id, t);
+      view.zoom.textContent = `ZOOM ${z.toFixed(2)}×`;
+    });
+  }
+  requestAnimationFrame(frame);
+}
+await setPalette(timeOfDay());
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

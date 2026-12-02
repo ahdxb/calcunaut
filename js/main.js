@@ -6,7 +6,7 @@ import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
 import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
-import { iconURL, avatarURL, guestURL, patchURL, rankURL, LOOK_PARTS, normLook } from './icons.js';
+import { iconURL, avatarURL, avatarPixels, guestURL, patchURL, rankURL, LOOK_PARTS, normLook } from './icons.js';
 import { ROCKETS, PAINTS, rocketById, paintById, buildRocket, silhouette } from './render/rockets.js';
 import { TRAILS, TrailFx, trailById, trailIconURL } from './render/trails.js';
 import { scaledURL } from './render/pixel.js';
@@ -249,7 +249,14 @@ function showHomeRocket(id) {
   const index = ROCKETS.findIndex((r) => r.id === id);
   const r = ROCKETS[index];
   homeInfo = { name: r.name, locked: !unlocked[index], hint: r.unlock == null ? '' : 'Reach ' + placeName(r.unlock), index, count: ROCKETS.length, unlocked };
+  setPilot();
   scene.setRocket(id, !unlocked[index], look());
+}
+
+/** Show the selected player's helmet through the rocket's window in launch pad close-ups. */
+function setPilot() {
+  const p = store.getPlayer(selectedPlayer);
+  scene.setPilot(p ? avatarPixels(p.color, p.look) : avatarPixels('#b8b8c8'));
 }
 
 function canvasPoint(e) {
@@ -714,6 +721,7 @@ function startGame() {
   scene.particles = [];
   scene.banners = [];
   const lk = look();
+  setPilot();
   scene.setRocket(lk.rocket, false, lk);
   scene.trail.clear();
   unlockQueue.length = 0;
