@@ -94,6 +94,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .d0 { background: #7fe0a0; } .d1 { background: #ffe066; } .d2 { background: #ffa84a; } .d3 { background: #ff6a6a; } .d4 { background: #c88aff; }
 .home-actions { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; }
 .home-foot { display: flex; gap: 12px; justify-content: space-between; }
+.version { font-family: var(--pixel); font-size: 8px; color: var(--muted); text-align: right; margin-top: -4px; }
 
 .trivia {
   position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 10px 14px 8px;

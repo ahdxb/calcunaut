@@ -15,6 +15,7 @@ import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
 import * as board from './leaderboard.js';
 import * as feedback from './feedback.js';
+import { VERSION } from './version.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -1154,6 +1155,8 @@ function releaseWakeLock() {
   try { wakeLock?.release(); } catch { /* ignore */ }
   wakeLock = null;
 }
+
+$('version').textContent = `VERSION ${VERSION}`;
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

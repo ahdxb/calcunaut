@@ -20,7 +20,7 @@ Each mission has a world top 25, stored in Supabase. Astronauts only appear once
 
 1. Create a Supabase project, open SQL Editor, paste `supabase/leaderboard.sql` and run it.
 2. In Project Settings → API, copy the project URL and the publishable (or anon) key into `js/config.js`.
-3. Bump `VERSION` in `sw.js`.
+3. Bump the version (see Tuning).
 
 With `js/config.js` left empty the WORLD BOARD button stays hidden. The server rejects impossible scores, but scores are worked out on the device, so a determined cheat could still post a fake one; delete it from the Table Editor.
 
@@ -43,4 +43,4 @@ Feedback uses the same `js/config.js` connection, so the button is hidden while 
 - Exhaust trails and the answer streak that unlocks each one: `TRAILS` in `js/render/trails.js`
 - Ranks (right answers needed) and mission patch tiers: `RANKS` and `PATCH_TIERS` in `js/hangar.js`
 - Home-screen icons: `node tools/make-icons.mjs`
-- After changing files, bump `VERSION` in `sw.js` so installed copies update.
+- After changing files, bump `VERSION` in `sw.js` so installed copies update, and bump `VERSION` in `js/version.js` to the same number: it is shown at the bottom of the home screen so players can tell which version they have.
