@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · Quill icon</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --pixel: 'Press Start 2P', ui-monospace, monospace; --read: 'VT323', ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 48px; color: #eee; font-family: system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--pixel); font-size: 16px; margin: 0 0 8px; color: #ffb454; }
+  h2 { font-family: var(--pixel); font-size: 12px; margin: 0 0 6px; color: #ffb454; }
+  .intro { color: #aaa; font-size: 15px; margin: 0 0 28px; max-width: 900px; line-height: 1.45; }
+  canvas { image-rendering: pixelated; display: block; }
+  .variant { display: grid; grid-template-columns: 200px 1fr; gap: 20px; margin-bottom: 36px; align-items: start; }
+  .variant p { color: #aaa; font-size: 14px; line-height: 1.4; margin: 0 0 10px; }
+  .zoom { background: #222; padding: 4px; width: max-content; }
+  .menus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .menu { padding: 10px; font-family: var(--read); background: var(--bg); color: var(--fg); }
+  .menu.day { --bg: #fff4d6; --fg: #5a3a2a; --muted: #9a7a62; --acc: #ff5a90; --frame2: #ffcf8a; }
+  .menu.dusk { --bg: #1e1838; --fg: #f4ecd8; --muted: #a898b8; --acc: #ffb454; --frame2: #6a4a2a; }
+  .menu.night { --bg: #0c0c28; --fg: #e0e4ff; --muted: #8088c0; --acc: #ffd84a; --frame2: #2a2a5a; }
+  .mission { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 3px var(--frame2); margin-bottom: 6px; }
+  .mission.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
+  .micon { width: 48px; height: 48px; display: grid; place-items: center; }
+  .name { font-family: var(--pixel); font-size: 10px; }
+  .inc { font-size: 16px; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 860px) { .variant { grid-template-columns: 1fr; } .menus { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quill · 16×16 cassette</h1>
+  <p class="intro">Current 12×12 tape first, then 16×16 proposals drawn at 3× in the real 48 px slot, between Kirk and Ripley so you can judge the neighbours. The big picture on the left is 12× for reading the pixels only.</p>
+  <div id="list"></div>
+</main>
+<script>
+const K = '#1a1a2a';
+const TAPE = { k: K, O: '#ff8a3a', D: '#c85a1a', y: '#ffe066', R: '#e8454a', w: '#ffffff', t: '#8a4a22', n: '#ff5a90', g: '#4a4a5a' };
+const GREY = { ...TAPE, O: '#8a8aa0', D: '#5a5a70', y: '#ffb454', R: '#e8454a' };
+
+const NEIGHBOURS = {
+  mars: [[
+    '..........r.', '.........rw.', '........rw..', '...ooooo.f..', '..oooooooo..', '.ooOooooooo.',
+    '.oooooOoooo.', 'ooooooooOooo', 'ooOoooooooo.', '.ooooooOoo..', '..oooooooo..', '...oooooo...',
+  ], { o: '#e8744a', O: '#a84a30', r: '#e8454a', w: '#ffffff', f: '#ffd040' }],
+  cat: [[
+    '............', '.O........O.', '.OO......OO.', '.OpO....OpO.', '.OOoOooOoOO.', 'OOOOOOOOOOOO',
+    'OOgkOOOOkgOO', 'OOggOOOOggOO', 'oOOOwppwOOOo', '.OOwwwwwwOO.', '..OOwwwwOO..', '....OOOO....',
+  ], { O: '#f0a040', o: '#b8682a', w: '#fff4e0', g: '#7fe070', k: '#1a1a1a', p: '#ff7aa8' }],
+};
+
+const CASSETTE = [
+  'kkkkkkkkkkkkkkkk',
+  'kODyyyyyyyyyyDOk',
+  'kOyRRRRRRRRRRyOk',
+  'kOykkkkkkkkkkyOk',
+  'kOykgtttgwwwkyOk',
+  'kOykttwttwkwkyOk',
+  'kOykgtttgwwwkyOk',
+  'kOykkkkkkkkkkyOk',
+  'kOyyyyyyyyyyyyOk',
+  'kOOOOkkkkkkOOOOk',
+  'kOOOkDkDDkDkOOOk',
+  'kkkkkkkkkkkkkkkk',
+];
+const blank = '................';
+
+const VARIANTS = [
+  { key: 'now', title: 'Now · 12×12 at 4×', note: 'The tape on main today. The reels are 1-pixel dots and the window has no frame, so it reads as an orange box with a face.', art: [[
+    '............', 'kkkkkkkkkkkk', 'kOOOOOOOOOOk', 'kOyyyyyyyyOk', 'kOwkwOOwkwOk', 'kOkkkOOkkkOk',
+    'kOwkwOOwkwOk', 'kOyyyyyyyyOk', 'kOOOOOOOOOOk', 'kOOkkkkkkOOk', 'kkkkkkkkkkkk', '............',
+  ], { O: '#ff8a3a', y: '#ffe066', w: '#ffffff', k: K }] },
+  { key: 'A', title: 'A · Classic tape', note: 'Same idea, full width. A framed window with a big spool of brown tape on one side and an empty white hub on the other (off-centre on purpose, so the reels don’t read as two eyes), a red stripe on the label, the shaped bottom edge. Shell is 16×12, centred.', art: [[blank, blank, ...CASSETTE, blank, blank], TAPE] },
+  { key: 'B', title: 'B · Tape + notes', note: 'A slightly shorter tape with a pink double note above it, so it says “music” and not just “box”. Taller silhouette than A.', art: [[
+    '......nnnnnnn...',
+    '......nnnnnnn...',
+    '......n.....n...',
+    '....nnn...nnn...',
+    '....nnn...nnn...',
+    '................',
+    'kkkkkkkkkkkkkkkk',
+    'kOyRRRRRRRRRRyOk',
+    'kOykkkkkkkkkkyOk',
+    'kOykgtttgwwwkyOk',
+    'kOykttwttwkwkyOk',
+    'kOykgtttgwwwkyOk',
+    'kOykkkkkkkkkkyOk',
+    'kOOOOkkkkkkOOOOk',
+    'kOOOkDkDDkDkOOOk',
+    'kkkkkkkkkkkkkkkk',
+  ], TAPE] },
+  { key: 'C', title: 'C · Tape player', note: 'A blue personal tape player with the orange tape showing in its window and two keys on top. The keys change the outline, which helps at small size.', art: [[
+    '................',
+    '..kkkk..kkkk....',
+    '..kRRk..kmmk....',
+    '.kkkkkkkkkkkkkk.',
+    '.kbbbbbbbbbbbbk.',
+    '.kbkkkkkkkkkkbk.',
+    '.kbkOyRRRRyOkbk.',
+    '.kbkgtttgwwwkbk.',
+    '.kbkttwttwkwkbk.',
+    '.kbkgtttgwwwkbk.',
+    '.kbkOOOOOOOOkbk.',
+    '.kbkkkkkkkkkkbk.',
+    '.kbbbbbbbbbbbbk.',
+    '.kbBBbbbbbbBBbk.',
+    '.kkkkkkkkkkkkkk.',
+    '................',
+  ], { ...TAPE, b: '#3a6ad0', B: '#26408a', m: '#c8c8d8' }] },
+  { key: 'D', title: 'D · Tangled tape', note: 'The classic tape with a loop of tape spilling out of the bottom: a small joke for the “very hard” mission. The loop is thin, so check it at real size.', art: [[
+    'kkkkkkkkkkkkkkkk',
+    'kOyRRRRRRRRRRyOk',
+    'kOykkkkkkkkkkyOk',
+    'kOykgtttgwwwkyOk',
+    'kOykttwttwkwkyOk',
+    'kOykgtttgwwwkyOk',
+    'kOykkkkkkkkkkyOk',
+    'kOODDDDDDDDDDOOk',
+    'kOOkkkkkkkkkkOOk',
+    'kkkkkkkttkkkkkkk',
+    '.......tt.......',
+    '.....tt..tttt...',
+    '....tt..tt..tt..',
+    '....tt..tt...t..',
+    '.....tttt...tt..',
+    '...........tt...',
+  ], { ...TAPE, t: '#b8743a' }] },
+  { key: 'E', title: 'E · Grey shell', note: 'A’s shape in a grey shell with an orange label, so it no longer sits orange-on-orange right under Kirk’s Mars.', art: [[blank, blank, ...CASSETTE, blank, blank], GREY] },
+  { key: 'F', title: 'F · Walkman + headphones', note: 'The classic silver-and-blue player with the tape in its window, and the orange-foam headphones resting on top of it. The headband gives it an outline nothing else on the menu has.', art: [[
+    '....kkkkkkkk....',
+    '..kkmmmmmmmmkk..',
+    '.kmmkkkkkkkkmmk.',
+    'kkmkk......kkmkk',
+    'kFFFk......kFFFk',
+    'kFfFk......kFfFk',
+    'kFFFk......kFFFk',
+    'kkkkkkRRkkkkkkkk',
+    'kskkkkkkkkkkkksk',
+    'kskOgtttgwwwOksk',
+    'kskOttwttwkwOksk',
+    'kskOgtttgwwwOksk',
+    'kskkkkkkkkkkkksk',
+    'kbbbbbbbbbbbbbbk',
+    'kkkkkkkkkkkkkkkk',
+  ], { ...TAPE, s: '#c8c8d8', b: '#3a6ad0', m: '#9a9ab0', F: '#ff8a3a', f: '#c85a1a' }] },
+  { key: 'L', title: 'L · Upright Walkman', note: 'Modelled on the classic player standing up: blue front, silver side strip with its round hole, an orange key on top and the cord. The arrow is gone, so the window is wider: a clear window with the cream label edge and red stripe, and two dark reels with white hubs. No brand names.', art: [[
+    '...kkk......k...',
+    '...kOk.....k....',
+    '.kkkkkkkkkkkkkk.',
+    '.kbbbbbbbbbbssk.',
+    '.kbkkkkkkkkbssk.',
+    '.kbkycgggckbssk.',
+    '.kbkycgwgckbssk.',
+    '.kbkycgggckbssk.',
+    '.kbkRccccckbssk.',
+    '.kbkycgggckbssk.',
+    '.kbkycgwgckbsSk.',
+    '.kbkycgggckbssk.',
+    '.kbkkkkkkkkbssk.',
+    '.kbbbbbbbbbbssk.',
+    '.kkkkkkkkkkkkkk.',
+    '................',
+  ], { k: K, b: '#4a8ae0', s: '#dcdce8', S: '#8a8aa0', y: '#fff4d8', R: '#e8454a', w: '#ffffff', c: '#dfe8f0', g: '#3a3a4a', O: '#ffb03a' }] },
+  { key: 'N', title: 'N · Upright Walkman + headphones', note: 'The upright player with its orange-foam headphones hooked over the top. The band is a thin arch above it and the pads hang a little lower on each side of it, so the whole front stays visible: blue body, silver strip, and a dark window with two white hubs and the red label stripe. No brand names.', art: [[
+    '...kkkkkkkkkk...',
+    '..kmmmmmmmmmmk..',
+    '.kmkkkkkkkkkkmk.',
+    'kmkkkkkkkkkkkkmk',
+    'kmkkbbbbbbbskkmk',
+    'kkkkbkkkkkbskkkk',
+    'kFFkbkgggkbskFFk',
+    'kFfkbkgwgkbskfFk',
+    'kFFkbkgggkbskFFk',
+    '.kkkbkRRRkbskkk.',
+    '...kbkgggkbsk...',
+    '...kbkgwgkbsk...',
+    '...kbkgggkbsk...',
+    '...kbkkkkkbsk...',
+    '...kbbbbbbbSk...',
+    '...kkkkkkkkkk...',
+  ], { k: K, b: '#4a8ae0', s: '#dcdce8', S: '#8a8aa0', R: '#e8454a', w: '#ffffff', c: '#dfe8f0', g: '#3a3a4a', m: '#c8c8d8', F: '#ff8a3a', f: '#c85a1a' }] },
+  { key: 'O', title: 'O · Upright Walkman, headphones at its side', note: 'The upright player with the orange-foam headphones hanging on its left side, so the tape window keeps its full height. No brand names.', art: [[
+    '................',
+    '..kkkkkkkkkkkkkk',
+    '.kmmmkkbbbbbbssk',
+    'kmkkkkkbkkkkkssk',
+    'kmkFFFkbkgggkssk',
+    'kmkFfFkbkgwgkssk',
+    'kmkFFFkbkgggkssk',
+    'kmkkkkkbkRRRkssk',
+    'kmk...kbkgggkssk',
+    'kmkkkkkbkgwgkssk',
+    'kmkFFFkbkgggkssk',
+    'kmkFfFkbkkkkkssk',
+    'kmkFFFkbbbbbbsSk',
+    'kmkkkkkbbbbbbssk',
+    '.kmmmkkkkkkkkkkk',
+    '..kkkk..........',
+  ], { k: K, b: '#4a8ae0', s: '#dcdce8', S: '#8a8aa0', R: '#e8454a', w: '#ffffff', g: '#3a3a4a', m: '#c8c8d8', F: '#ff8a3a', f: '#c85a1a' }] },
+  { key: 'M', title: 'M · Horizontal Walkman', note: 'The same player lying down: tape window on the left (label strip on top, two reels side by side), a white ▶ play mark on the right, the silver strip along the bottom, orange key and cord on top.', art: [[
+    '................',
+    '................',
+    '..kkk.......k...',
+    '..kOk......k....',
+    'kkkkkkkkkkkkkkkk',
+    'kbbbbbbbbbbbbbbk',
+    'kbkkkkkkkkkbbbbk',
+    'kbkyyRyyyykbbbbk',
+    'kbkgggcgggkbwbbk',
+    'kbkgwgcgwgkbwwbk',
+    'kbkgggcgggkbwbbk',
+    'kbkkkkkkkkkbbbbk',
+    'kbbbbbbbbbbbbbbk',
+    'kssssssssssssSsk',
+    'kkkkkkkkkkkkkkkk',
+    '................',
+  ], { k: K, b: '#4a8ae0', s: '#dcdce8', S: '#8a8aa0', y: '#fff4d8', R: '#e8454a', w: '#ffffff', c: '#dfe8f0', g: '#3a3a4a', O: '#ffb03a' }] },
+  { key: 'H', title: 'H · Walkman, white hubs', note: 'The Walkman with a plain tape window: two matching white hubs on a dark window, no brown. The most “cassette” of the two.', art: [[
+    '................',
+    '.kkk.kkk.kkk.kk.',
+    '.kmk.kRk.kOk.kk.',
+    'kkkkkkkkkkkkkkkk',
+    'kssssssssssssssk',
+    'kskkkkkkkkkkkksk',
+    'kskOyRRRRRRyOksk',
+    'kskOwwwggwwwOksk',
+    'kskOwkwggwkwOksk',
+    'kskOwwwggwwwOksk',
+    'kskkkkkkkkkkkksk',
+    'kssssssssssssssk',
+    'kbbbbbbbbbbbbbbk',
+    'kbbmmmmbbbbbbbbk',
+    'kbbbbbbbbbbbbbbk',
+    'kkkkkkkkkkkkkkkk',
+  ], { ...TAPE, s: '#c8c8d8', b: '#3a6ad0', m: '#e8e8f4' }] },
+  { key: 'H3', title: 'H3 · Walkman, big window', note: 'H with the blue base cut down to one row (still with its name plate) and the window two rows taller, so the tape inside gets its orange shell edge at the top and its shaped bottom.', art: [[
+    '................',
+    '.kkk.kkk.kkk.kk.',
+    '.kmk.kRk.kOk.kk.',
+    'kkkkkkkkkkkkkkkk',
+    'kssssssssssssssk',
+    'kskkkkkkkkkkkksk',
+    'kskOOOOOOOOOOksk',
+    'kskOyRRRRRRyOksk',
+    'kskOwwwggwwwOksk',
+    'kskOwkwggwkwOksk',
+    'kskOwwwggwwwOksk',
+    'kskODDDDDDDDOksk',
+    'kskkkkkkkkkkkksk',
+    'kssssssssssssssk',
+    'kbbmmmmbbbbbbbbk',
+    'kkkkkkkkkkkkkkkk',
+  ], { ...TAPE, s: '#c8c8d8', b: '#3a6ad0', m: '#e8e8f4' }] },
+  { key: 'H2', title: 'H2 · Walkman, brown spools', note: 'Same Walkman, but both spools are full of brown tape with a white hub dot. Warmer, but closer to two eyes.', art: [[
+    '................',
+    '.kkk.kkk.kkk.kk.',
+    '.kmk.kRk.kOk.kk.',
+    'kkkkkkkkkkkkkkkk',
+    'kssssssssssssssk',
+    'kskkkkkkkkkkkksk',
+    'kskOyRRRRRRyOksk',
+    'kskOtttggtttOksk',
+    'kskOtwtggtwtOksk',
+    'kskOtttggtttOksk',
+    'kskkkkkkkkkkkksk',
+    'kssssssssssssssk',
+    'kbbbbbbbbbbbbbbk',
+    'kbbmmmmbbbbbbbbk',
+    'kbbbbbbbbbbbbbbk',
+    'kkkkkkkkkkkkkkkk',
+  ], { ...TAPE, s: '#c8c8d8', b: '#3a6ad0', m: '#e8e8f4' }] },
+  { key: 'I', title: 'I · Rogue helmet, silver', note: 'An original space-rogue helmet: silver dome, wide teal visor, vented chin, and orange ear cups built into the sides like headphones, a nod to Quill’s music.', art: [[
+    '.....kkkkkk.....',
+    '...kkCCCCCCkk...',
+    '..kCCCCCCCCCCk..',
+    '.kCCcCCCCCCCCCk.',
+    '.kCcCCCCCCCCCCk.',
+    'kkCCCCCCCCCCCCkk',
+    'FFkkkkkkkkkkkkFF',
+    'FFkvvvvvvvvvvkFF',
+    'FFkvhhvvvvvvvkFF',
+    'FFkvvvvvvvvvvkFF',
+    'FFkkkkkkkkkkkkFF',
+    'kkCCCCCCCCCCCCkk',
+    '.kCCkCkCkCkCCCk.',
+    '.kCCCCCCCCCCCCk.',
+    '..kkCCCCCCCCkk..',
+    '....kkkkkkkk....',
+  ], { k: K, C: '#c8c8d8', c: '#ffffff', v: '#2ac0c0', h: '#bff4f4', F: '#ff8a3a' }] },
+  { key: 'J', title: 'J · Rogue helmet, maroon', note: 'Same helmet in dark maroon with an amber visor and silver ear cups. Moodier, closer to an outlaw than a pilot.', art: [[
+    '.....kkkkkk.....',
+    '...kkCCCCCCkk...',
+    '..kCCCCCCCCCCk..',
+    '.kCCcCCCCCCCCCk.',
+    '.kCcCCCCCCCCCCk.',
+    'kkCCCCCCCCCCCCkk',
+    'FFkkkkkkkkkkkkFF',
+    'FFkvvvvvvvvvvkFF',
+    'FFkvhhvvvvvvvkFF',
+    'FFkvvvvvvvvvvkFF',
+    'FFkkkkkkkkkkkkFF',
+    'kkCCCCCCCCCCCCkk',
+    '.kCCkCkCkCkCCCk.',
+    '.kCCCCCCCCCCCCk.',
+    '..kkCCCCCCCCkk..',
+    '....kkkkkkkk....',
+  ], { k: K, C: '#8a2a3a', c: '#c85a6a', v: '#ffb03a', h: '#fff0b0', F: '#c8c8d8' }] },
+  { key: 'K', title: 'K · Outlaw mask', note: 'An original closed, full-face mask: gunmetal shell, one wraparound glowing visor that dips to a point, chin vents. Tougher and more mysterious than I and J, still clearly a helmet.', art: [[
+    '....kkkkkkkk....',
+    '..kkGGGGGGGGkk..',
+    '.kGGgGGGGGGGGGk.',
+    '.kGgGGGGGGGGGGk.',
+    'kGGGGGGGGGGGGGGk',
+    'kGGGGGGGGGGGGGGk',
+    'kvvvvvvvvvvvvvvk',
+    'kvhhvvvvvvvvvvvk',
+    'kkvvvvvvvvvvvvkk',
+    'kGkkvvvvvvvvkkGk',
+    'kGGGkkvvvvkkGGGk',
+    '.kGGGGkkkkGGGGk.',
+    '.kGGkGkGGkGkGGk.',
+    '..kGGGGGGGGGGk..',
+    '...kkGGGGGGkk...',
+    '.....kkkkkk.....',
+  ], { k: K, G: '#6a6a80', g: '#a8a8c0', v: '#40e0f0', h: '#e0ffff' }] },
+  { key: 'G', title: 'G · Walkman headphones', note: 'Just the headphones: thin metal band, round orange foam pads, a pink note between them. No tape at all, so it leans on the headphones being recognisable. The note is optional.', art: [[
+    blank,
+    '....kkkkkkkk....',
+    '..kkmmmmmmmmkk..',
+    '.kmmkkkkkkkkmmk.',
+    '.kmk........kmk.',
+    'kmk..........kmk',
+    'kmk..........kmk',
+    'kmk..........kmk',
+    '.kkk........kkk.',
+    'kFFFk.nnnn.kFFFk',
+    'kFfFk.n..n.kFfFk',
+    'kFFFk.n..n.kFFFk',
+    'kFfFknn.nn.kFfFk',
+    'kFFFknn.nn.kFFFk',
+    '.kkk........kkk.',
+    blank,
+  ], { k: K, m: '#c8c8d8', F: '#ff8a3a', f: '#c85a1a', n: '#ff5a90' }] },
+];
+
+function draw(rows, colors, scale) {
+  const c = document.createElement('canvas');
+  c.width = rows[0].length * scale; c.height = rows.length * scale;
+  const g = c.getContext('2d');
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (colors[ch]) { g.fillStyle = colors[ch]; g.fillRect(x * scale, y * scale, scale, scale); } }));
+  return c;
+}
+const slot = (art) => draw(art[0], art[1], 48 / art[0][0].length);
+
+function band(art, name, inc, sel) {
+  const m = document.createElement('div');
+  m.className = 'mission' + (sel ? ' sel' : '');
+  const ic = document.createElement('span'); ic.className = 'micon'; ic.append(slot(art));
+  const t = document.createElement('div');
+  t.innerHTML = `<div class="name">${name}</div><div class="inc">${inc}</div>`;
+  m.append(ic, t);
+  return m;
+}
+
+const list = document.getElementById('list');
+for (const v of VARIANTS) {
+  for (const r of v.art[0]) if (r.length !== v.art[0][0].length) console.error('row length', v.key, r);
+  const sec = document.createElement('section'); sec.className = 'variant'; sec.id = v.key;
+  const left = document.createElement('div');
+  const z = document.createElement('div'); z.className = 'zoom'; z.append(draw(v.art[0], v.art[1], 192 / v.art[0][0].length));
+  left.append(z);
+  const right = document.createElement('div');
+  right.innerHTML = `<h2>${v.title}</h2><p>${v.note}</p>`;
+  const menus = document.createElement('div'); menus.className = 'menus';
+  for (const p of ['day', 'dusk', 'night']) {
+    const m = document.createElement('div'); m.className = 'menu ' + p;
+    m.append(band(NEIGHBOURS.mars, 'Kirk', 'Fractions · Percents', false), band(v.art, 'Quill', 'Squares · Roots · Equations', true), band(NEIGHBOURS.cat, 'Ripley', 'Big multiplications', false));
+    menus.append(m);
+  }
+  right.append(menus);
+  sec.append(left, right);
+  list.append(sec);
+}
+</script>
+</body>
+</html>

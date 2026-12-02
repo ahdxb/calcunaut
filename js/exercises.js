@@ -533,7 +533,7 @@ export const LEVELS = [
     slack: 1.5, flightSlack: 1.25,
   },
   {
-    id: 'musk', name: 'Quill', diff: 'Very hard', icon: 'tape',
+    id: 'musk', name: 'Quill', diff: 'Very hard', icon: 'walkman',
     types: ['gcd', 'lcm', 'mul2d2e', 'squares', 'roots', 'powers', 'neg', 'eq', 'order', 'pct2'],
     weights: { gcd: 1, lcm: 1, mul2d2e: 2, squares: 2, roots: 1, powers: 1, neg: 2, eq: 2, order: 2, pct2: 1 },
     // A very good Grade 9 student. Average t is 8.1 s, so a 50 s countdown. Answers are slower, so the
