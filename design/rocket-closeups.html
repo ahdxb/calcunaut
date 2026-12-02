@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · rocket close-ups</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; padding: 24px 16px 48px; }
+  h1 { font-family: ui-monospace, monospace; font-size: 16px; margin: 0 0 8px; }
+  .intro { color: #aaa; font-size: 14px; margin: 0 0 16px; max-width: 900px; line-height: 1.45; }
+  .controls { display: flex; gap: 8px; margin: 0 0 16px; flex-wrap: wrap; }
+  button { font: 12px ui-monospace, monospace; background: #2a2a34; color: #eee; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  button.on { background: #ffd84a; color: #1a1a24; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font: 11px ui-monospace, monospace; color: #aaa; margin-top: 6px; }
+  canvas { image-rendering: pixelated; display: block; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>ROCKET CLOSE-UPS ON THE PAD</h1>
+<p class="intro">Every rocket as the launch pad camera sees it up close (the largest zoom on a phone is 3×), with frost on the tanks and the pilot's helmet in the window. Shown at 2× on a sky colour.</p>
+<div class="controls" id="pal"></div>
+<div class="controls" id="zoom"></div>
+<div class="controls" id="paint"></div>
+<div class="row" id="row"></div>
+<script type="module">
+import { PALETTES } from '../js/render/palettes.js';
+import { ROCKETS, PAINTS, rocketCloseup } from '../js/render/rockets.js';
+import { avatarPixels } from '../js/icons.js';
+
+const state = { pal: 'day', z: 3, paint: 'factory' };
+const helmet = avatarPixels('#ff8a3a');
+function buttons(id, items, key) {
+  const el = document.getElementById(id);
+  el.innerHTML = '';
+  for (const [v, label] of items) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.className = state[key] === v ? 'on' : '';
+    b.onclick = () => { state[key] = v; render(); };
+    el.append(b);
+  }
+}
+function render() {
+  buttons('pal', Object.keys(PALETTES).map((k) => [k, k.toUpperCase()]), 'pal');
+  buttons('zoom', [1.5, 2, 2.5, 3].map((z) => [z, z + '×']), 'z');
+  buttons('paint', PAINTS.map((p) => [p.id, p.name]), 'paint');
+  const P = PALETTES[state.pal], row = document.getElementById('row');
+  row.innerHTML = '';
+  for (const r of ROCKETS) {
+    const { buf, ox, oy } = rocketCloseup(r.id, P, state.paint, state.z, { frost: true, helmet });
+    const pad = Math.ceil(2 * state.z);
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil((42) * state.z) + pad; cv.height = Math.ceil(78 * state.z) + pad;
+    const c = cv.getContext('2d');
+    c.fillStyle = P.sky[5]; c.fillRect(0, 0, cv.width, cv.height);
+    c.drawImage(buf.canvas, Math.round((2 - ox) * state.z), Math.round((2 - oy) * state.z));
+    cv.style.width = cv.width * 2 + 'px';
+    const f = document.createElement('figure');
+    const cap = document.createElement('figcaption');
+    cap.textContent = r.name;
+    f.append(cv, cap);
+    row.append(f);
+  }
+}
+render();
+</script>
+</body>
+</html>

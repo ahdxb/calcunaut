@@ -6,7 +6,7 @@ import { Buf, bayer, fbm, lerpHex, toU32 } from './pixel.js';
 // Margins around the 38x74 grid (in grid units): the fins stick out a little past it.
 export const CLASSIC_OX = 2, CLASSIC_OY = 1;
 
-const GLYPHS = {
+export const GLYPHS = {
   C: ['111', '100', '100', '100', '111'], A: ['010', '101', '111', '101', '101'], L: ['100', '100', '100', '100', '111'],
   U: ['101', '101', '101', '101', '111'], N: ['101', '111', '111', '111', '101'], T: ['111', '010', '010', '010', '010'],
 };
