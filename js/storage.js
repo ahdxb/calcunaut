@@ -4,7 +4,7 @@ const KEY = 'calcunaut.v1';
 const MAX_RECORDS = 300;
 
 function blank() {
-  return { players: [], records: {}, settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto' } };
+  return { players: [], records: {}, boardForget: [], settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto' } };
 }
 
 let state = load();
@@ -91,6 +91,22 @@ export function records(playerId) {
 
 export function bestScore(playerId, levelId) {
   return records(playerId).filter((r) => r.level === levelId).reduce((m, r) => Math.max(m, r.score), 0);
+}
+
+// World leaderboard keys whose scores should be taken off the board on the next sync.
+export function toForget() {
+  return (state.boardForget || []).slice();
+}
+
+export function forgetLater(key) {
+  state.boardForget ||= [];
+  if (!state.boardForget.includes(key)) state.boardForget.push(key);
+  persist();
+}
+
+export function unforget(key) {
+  state.boardForget = (state.boardForget || []).filter((k) => k !== key);
+  persist();
 }
 
 export function setting(key) {

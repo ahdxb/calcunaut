@@ -34,7 +34,10 @@
     <section id="view-home" class="view">
       <h2 class="h">WHO'S FLYING?</h2>
       <div id="players" class="players"></div>
-      <h2 class="h">CHOOSE YOUR MISSION</h2>
+      <div class="hrow">
+        <h2 class="h">CHOOSE YOUR MISSION</h2>
+        <button id="btn-board" class="btn small" hidden>WORLD BOARD</button>
+      </div>
       <div id="missions" class="missions"></div>
       <div class="home-actions">
         <button id="btn-launch" class="btn btn-go big">LAUNCH!</button>
@@ -77,6 +80,19 @@
         <span id="p-player" class="chip"></span>
       </div>
       <div id="p-body"></div>
+    </section>
+
+    <!-- WORLD LEADERBOARD -->
+    <section id="view-board" class="view" hidden>
+      <div class="game-top">
+        <button id="btn-board-back" class="btn small">&lt; BACK</button>
+        <span class="spacer"></span>
+        <span class="chip ghost">WORLD LEADERBOARD</span>
+      </div>
+      <div id="b-tabs" class="tabs"></div>
+      <div id="b-mission" class="board-mission"></div>
+      <div id="b-list" class="board scroll"></div>
+      <div id="b-me" class="board-me"></div>
     </section>
 
     <!-- OVERLAYS -->

@@ -10,6 +10,7 @@ import { iconURL, avatarURL, guestURL } from './icons.js';
 import { ROCKETS, rocketById, buildRocket } from './render/rockets.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
+import * as board from './leaderboard.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -77,7 +78,7 @@ new ResizeObserver(() => {
 
 function show(v) {
   view = v;
-  for (const id of ['view-home', 'view-game', 'view-progress']) $(id).hidden = id !== 'view-' + v;
+  for (const id of ['view-home', 'view-game', 'view-progress', 'view-board']) $(id).hidden = id !== 'view-' + v;
   $('trivia').hidden = v !== 'home';
 }
 
@@ -101,6 +102,7 @@ function renderPlayers() {
     wrap.appendChild(add);
   }
   $('btn-progress').hidden = selectedPlayer === 'guest';
+  $('btn-board').hidden = !board.enabled();
   showHomeRocket(chosenRocket());
 }
 
@@ -581,7 +583,7 @@ const OUTCOME = {
 function gameOver(rec) {
   const p = store.getPlayer(selectedPlayer);
   const prevBest = p ? store.bestScore(p.id, rec.level) : 0;
-  if (p && (rec.correct + rec.wrong) > 0) store.addRecord(p.id, rec);
+  if (p && (rec.correct + rec.wrong) > 0) { store.addRecord(p.id, rec); board.sync(); }
   releaseWakeLock();
   if (rec.outcome === 'quit') { goHome(); showUnlock(); return; }
   const [title, sub] = OUTCOME[rec.outcome] || OUTCOME.quit;
@@ -699,7 +701,9 @@ function removeBtn(p) {
   b.textContent = 'REMOVE ' + p.name.toUpperCase();
   b.onclick = () => {
     if (!confirm(`Remove ${p.name} and all their scores? This can't be undone.`)) return;
+    if (p.board && p.boardKey) store.forgetLater(p.boardKey);
     store.removePlayer(p.id);
+    board.sync();
     selectedPlayer = 'guest';
     goHome();
   };
@@ -731,6 +735,117 @@ function drawChart(cv, recs) {
 
 $('btn-progress').onclick = openProgress;
 $('btn-back').onclick = () => { sfx.key(); goHome(); };
+
+// ------------------------------------------------------------------ world leaderboard
+
+let boardLevel = null;
+let boardReq = 0;
+
+function openBoard() {
+  sfx.key();
+  boardLevel = selectedLevel;
+  show('board');
+  renderBoard();
+  board.sync().then(() => { if (view === 'board') renderBoard(); }); // freshly sent bests show up
+}
+
+function boardMessage(text, retry) {
+  const d = document.createElement('div');
+  d.className = 'empty';
+  d.textContent = text;
+  if (retry) {
+    const b = document.createElement('button');
+    b.className = 'btn small';
+    b.textContent = 'TRY AGAIN';
+    b.onclick = () => { sfx.key(); renderBoard(); };
+    d.append(document.createElement('br'), b);
+  }
+  $('b-list').replaceChildren(d);
+}
+
+async function renderBoard() {
+  const lv = LEVELS[levelIndex(boardLevel)];
+  // Mission tabs
+  const tabs = $('b-tabs');
+  tabs.innerHTML = '';
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.className = `d${i}` + (l.id === lv.id ? ' sel' : '');
+    b.textContent = l.diff.toUpperCase();
+    b.onclick = () => { if (l.id === boardLevel) return; sfx.key(); boardLevel = l.id; renderBoard(); };
+    tabs.appendChild(b);
+  });
+  $('b-mission').innerHTML = `<img alt="" src="${iconURL(lv.icon)}"><span><b></b><br></span>`;
+  $('b-mission').querySelector('b').textContent = lv.name.toUpperCase();
+  $('b-mission').querySelector('span').append(LEVEL_DESC[lv.id]);
+  renderBoardMe();
+
+  // Scores
+  const req = ++boardReq;
+  boardMessage('Calling mission control…');
+  let rows;
+  try {
+    rows = await board.top(lv.id);
+  } catch (e) {
+    if (req === boardReq) boardMessage(navigator.onLine ? "Mission control isn't answering right now." : 'No internet. Connect to see the world leaderboard.', true);
+    return;
+  }
+  if (req !== boardReq) return;
+  if (!rows.length) return boardMessage('No scores yet. Fly this mission and be the first!');
+  const mine = board.myPids();
+  const list = $('b-list');
+  list.innerHTML = '';
+  let rank = 0;
+  rows.forEach((r, i) => {
+    if (i === 0 || r.score < rows[i - 1].score) rank = i + 1; // equal scores share a place
+    const d = document.createElement('div');
+    d.className = 'brow' + (rank <= 3 ? ' r' + rank : '') + (mine.has(r.pid) ? ' mine' : '');
+    d.innerHTML = `<span class="rk">${rank}</span><img alt=""><span class="nm"></span><b>${r.score | 0}</b>`;
+    d.querySelector('img').src = avatarURL(/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#a898b8');
+    d.querySelector('.nm').textContent = String(r.name).toUpperCase();
+    list.appendChild(d);
+  });
+}
+
+function renderBoardMe() {
+  const me = $('b-me');
+  const p = store.getPlayer(selectedPlayer);
+  me.innerHTML = '<span></span>';
+  const say = (...parts) => me.firstChild.append(...parts);
+  const strong = (t) => Object.assign(document.createElement('b'), { textContent: t });
+  if (!p) {
+    say('Playing as a guest. Make an astronaut on the home screen to join the world leaderboard.');
+    return;
+  }
+  const btn = document.createElement('button');
+  if (p.board) {
+    say(strong(p.name.toUpperCase()), "'s best scores are on the world leaderboard.");
+    btn.className = 'btn small danger';
+    btn.textContent = 'TAKE ME OFF THE BOARD';
+    btn.onclick = async () => {
+      if (!confirm(`Take ${p.name} off the world leaderboard? Their scores stay on this iPad.`)) return;
+      sfx.key();
+      await board.leave(p.id);
+      renderBoard();
+    };
+  } else {
+    say(strong(p.name.toUpperCase()), ' is not on the world leaderboard.');
+    btn.className = 'btn small btn-go';
+    btn.textContent = 'PUT ME ON THE BOARD';
+    btn.onclick = async () => {
+      if (!confirm(`Show the name "${p.name}" and its best scores on the world leaderboard? Everyone who plays Calcunaut will see them.`)) return;
+      sfx.key();
+      btn.disabled = true;
+      await board.join(p.id);
+      renderBoard();
+    };
+  }
+  me.appendChild(btn);
+}
+
+$('btn-board').onclick = openBoard;
+$('btn-board-back').onclick = () => { sfx.key(); goHome(); };
+window.addEventListener('online', () => board.sync());
 
 // ------------------------------------------------------------------ wake lock & SW
 
@@ -795,6 +910,7 @@ renderMusicBtn();
 renderSkyBtn();
 goHome();
 requestAnimationFrame(frame);
+board.sync();
 
 // Handy for debugging in the console
 window.calcunaut = { scene, get game() { return game; }, countdownSeconds, handleMilestone, showHomeRocket };
