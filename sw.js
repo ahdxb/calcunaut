@@ -1,5 +1,5 @@
 // Offline support: serve the app from cache, refresh it in the background.
-const VERSION = 'calcunaut-v2';
+const VERSION = 'calcunaut-v3';
 const SHELL = [
   './',
   'index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   'js/render/sprites.js',
   'js/render/font.js',
   'js/render/scene.js',
+  'js/render/rockets.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',

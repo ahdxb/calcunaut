@@ -3,6 +3,7 @@ import { Buf, vgradient, bayer, fbm, rng, lerpHex, cropBuf, rotateBuf } from './
 import * as S from './sprites.js';
 import { SPACE } from './palettes.js';
 import { drawText, fancyText, textWidth } from './font.js';
+import { buildRocket, silhouette } from './rockets.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -87,6 +88,8 @@ export class Scene {
     this.shakeUntil = 0;
     this.lastT = 0;
     this.rotCache = new Map();
+    this.rocketId = 'classic';
+    this.rocketLocked = false;
   }
 
   resize(w, h) {
@@ -104,12 +107,7 @@ export class Scene {
     this.padTop = this.groundY - 3;
     this.padCx = Math.round(W * 0.42);
     this.flightY = Math.round(H * 0.4);
-    const rk = S.rocketSprite(P.rocket);
-    this.rocket = rk.full.canvas;
-    this.rocketBuf = rk.full;
-    this.coreRocket = rk.core.canvas;
-    this.parts = rk.parts.map((p) => p && cropBuf(p));
-    this.rotCache.clear();
+    this.buildRocketSprites();
     this.clouds = [
       S.cloudSprite(P.cloud, 5, 48, 16),
       S.cloudSprite(P.cloud, 7, 34, 12),
@@ -476,8 +474,33 @@ export class Scene {
 
   // ================================================================ sprites in motion
 
-  drawFlame(x, y, w, len, t, seed) {
-    const F = SPACE.fire, c = this.ctx;
+  /** Which rocket design to draw. locked = show it as a dark silhouette (home screen preview). */
+  setRocket(id, locked = false) {
+    if (id === this.rocketId && locked === this.rocketLocked) return;
+    this.rocketId = id;
+    this.rocketLocked = locked;
+    if (this.P && this.padBack) this.buildRocketSprites();
+  }
+
+  buildRocketSprites() {
+    const rk = buildRocket(this.rocketId || 'classic', this.P);
+    const full = this.rocketLocked ? silhouette(rk.full) : rk.full;
+    this.rocket = full.canvas;
+    this.rocketBuf = full;
+    this.coreRocket = rk.core.canvas;
+    this.parts = rk.parts.map((p) => p && cropBuf(p));
+    this.nozzles = rk.nozzles;
+    this.rotCache.clear();
+  }
+
+  /** Is the logical point (x, y) on the rocket standing on the launch pad? */
+  rocketHit(x, y) {
+    const rx = this.padCx - 19, ry = this.padTop - 73;
+    return x >= rx - 8 && x <= rx + 46 && y >= ry - 26 && y <= ry + 80;
+  }
+
+  drawFlame(x, y, w, len, t, seed, c = this.ctx) {
+    const F = SPACE.fire;
     len += ((t / 70 + seed * 3) | 0) % 3;
     for (let j = 0; j < len; j++) {
       const f = j / len;
@@ -496,7 +519,7 @@ export class Scene {
   /** Draw the rocket (full or core only) with flames from lit nozzles. */
   drawRocket(x, y, lit, t, flameLen, coreOnly = false) {
     x = Math.round(x); y = Math.round(y);
-    S.NOZZLES.forEach((n, i) => {
+    this.nozzles.forEach((n, i) => {
       if (!lit[i] || (coreOnly && i !== 2)) return;
       const len = i === 2 ? flameLen * 1.4 : flameLen;
       this.drawFlame(x + n.x, y + n.y, n.w - (i === 2 ? 2 : 1), Math.round(len), t, i);
@@ -693,6 +716,32 @@ export class Scene {
     drawText(c, sub, this.W / 2, 14 + logo.height + 8 + bob, { color: '#ffffff', outline: '#14081e', align: 'center' });
   }
 
+  /** Home screen: the rocket's name with tap arrows, a hint if it is locked, and one dot per design. */
+  drawRocketLabel(t, info) {
+    const c = this.ctx;
+    const x = this.padCx, top = this.padTop - 73;
+    const pulse = ((t / 400) | 0) % 2;
+    const name = info.locked ? 'LOCKED' : info.name.toUpperCase();
+    const w = textWidth(name, 1);
+    let y = top - (info.locked ? 30 : 20);
+    drawText(c, name, x, y, { color: info.locked ? '#c8c0e0' : '#ffffff', outline: '#14081e', align: 'center' });
+    drawText(c, '<', x - w / 2 - 8 - pulse, y, { color: '#ffd84a', outline: '#14081e', align: 'center' });
+    drawText(c, '>', x + w / 2 + 8 + pulse, y, { color: '#ffd84a', outline: '#14081e', align: 'center' });
+    if (info.locked) {
+      y += 10;
+      drawText(c, info.hint.toUpperCase(), x, y, { color: '#ffd84a', outline: '#14081e', align: 'center' });
+    }
+    y += 10;
+    const n = info.count, gap = 5, x0 = Math.round(x - ((n - 1) * gap) / 2);
+    for (let i = 0; i < n; i++) {
+      const cx = x0 + i * gap;
+      c.fillStyle = '#14081e';
+      c.fillRect(cx - 2, y - 1, 4, 4);
+      c.fillStyle = i === info.index ? '#ffd84a' : info.unlocked[i] ? '#ffffff' : '#5a5274';
+      c.fillRect(cx - 1, y, 2, 2);
+    }
+  }
+
   drawBanners(t) {
     const c = this.ctx;
     this.banners = this.banners.filter((b) => t - b.t0 < b.ms);
@@ -753,6 +802,7 @@ export class Scene {
     // HUD (not shaken)
     if (v.phase === 'home') {
       this.drawLogo(t);
+      if (v.rocket) this.drawRocketLabel(t, v.rocket);
     } else if (v.phase === 'pad') {
       this.drawLamps(v.boosters, t);
       this.drawCountdown(t, v.countdown, v.countdownMax);

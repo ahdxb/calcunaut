@@ -56,11 +56,12 @@ export function distanceKm(pts) {
 
 export class Game {
   /** ui must implement showQuestion(q), showMessage(text), feedback(ok, q, info), lock(bool), message(text) */
-  constructor({ levelId, scene, ui, onEnd }) {
+  constructor({ levelId, scene, ui, onEnd, onMilestone }) {
     this.levelId = levelId;
     this.scene = scene;
     this.ui = ui;
     this.onEnd = onEnd;
+    this.onMilestone = onMilestone || (() => {});
     this.picker = new QuestionPicker(levelId);
     this.time = 0;
     this.phase = 'pad';
@@ -246,6 +247,7 @@ export class Game {
     sfx.milestone();
     sc.banner('SPACE!', performance.now(), 'good', 2000);
     this.newQuestion();
+    this.onMilestone(0);
   }
 
   end(outcome) {
@@ -385,6 +387,7 @@ export class Game {
       this.ui.message(`${next.name} reached!`);
       const sc = this.scene;
       this.passing.push({ key: next.planet, x: this.planetX(this.milestone), y: sc.H * 0.36, vy: 16 });
+      this.onMilestone(this.milestone);
     }
     // Meteors
     const sc = this.scene;

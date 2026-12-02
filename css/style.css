@@ -149,6 +149,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tile .k { font-family: var(--pixel); font-size: 8px; color: var(--muted); }
 .tile .v { font-family: var(--pixel); font-size: 15px; color: var(--acc); margin-top: 8px; word-break: break-word; }
 .record { font-family: var(--pixel); font-size: 14px; text-align: center; color: #1a1028; background: #ffd84a; padding: 10px; animation: blink .6s steps(1) 5; }
+.overlay.unlock { z-index: 12; }
+.overlay.unlock .dialog { align-items: center; animation: pop .35s ease-out; }
+.overlay.unlock .sub { line-height: 1.05; }
+#u-canvas { height: min(34vh, 300px); aspect-ratio: 72 / 104; image-rendering: pixelated; box-shadow: inset 0 0 0 3px var(--frame2), 0 0 0 3px #000; }
+.unlock-name { font-family: var(--pixel); font-size: 20px; color: #ffd84a; text-shadow: 3px 3px 0 #8a3a1a; text-align: center; }
+.overlay.unlock .btn { align-self: stretch; }
+#scene { cursor: default; }
+#scene.tappable { cursor: pointer; }
 .field { font-family: var(--pixel); font-size: 11px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
 .field input {
   font-family: var(--pixel); font-size: 18px; padding: 14px; border: 0; outline: 0;

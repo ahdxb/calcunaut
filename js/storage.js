@@ -46,6 +46,14 @@ export function addPlayer(name, color) {
   return p;
 }
 
+/** Merge fields into a saved player (e.g. { rocket, maxMilestone }). */
+export function updatePlayer(id, patch) {
+  const p = getPlayer(id);
+  if (!p) return;
+  Object.assign(p, patch);
+  persist();
+}
+
 export function removePlayer(id) {
   state.players = state.players.filter((p) => p.id !== id);
   delete state.records[id];

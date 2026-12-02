@@ -83,6 +83,7 @@ export const sfx = {
   alarm() { tone(880, 0, 0.12, { vol: 0.14 }); tone(660, 0.14, 0.12, { vol: 0.14 }); },
   explosion() { duck(0.2, 1.5); noise(0, 1.4, { vol: 0.7, freq: 1200, sweepTo: 60 }); tone(90, 0, 0.6, { type: 'sawtooth', vol: 0.25, slide: -50 }); },
   abort() { tone(440, 0, 0.3, { vol: 0.16, slide: -200 }); tone(330, 0.3, 0.5, { vol: 0.16, slide: -200 }); },
+  unlock() { duck(0.25, 1.6); [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.09, i === 7 ? 0.4 : 0.15, { vol: 0.18 })); },
   start() { [392, 523, 659].forEach((f, i) => tone(f, i * 0.08, 0.12, { vol: 0.15 })); },
 };
 

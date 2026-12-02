@@ -7,6 +7,7 @@ import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
 import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
 import { iconURL, avatarURL, guestURL } from './icons.js';
+import { ROCKETS, rocketById, buildRocket } from './render/rockets.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -97,6 +98,7 @@ function renderPlayers() {
     wrap.appendChild(add);
   }
   $('btn-progress').hidden = selectedPlayer === 'guest';
+  showHomeRocket(chosenRocket());
 }
 
 function renderMissions() {
@@ -154,6 +156,152 @@ function goHome() {
   nextTrivia();
   releaseWakeLock();
 }
+
+// ------------------------------------------------------------------ rockets
+
+// Guests can unlock rockets too, but only for this visit.
+let guestMax = -1;
+let guestRocket = 'classic';
+let homeRocket = 'classic'; // the design on the pad (may be a locked preview)
+let homeInfo = null;
+
+/** Furthest milestone index this player has ever reached (-1 = never reached space). */
+function maxMilestone(id = selectedPlayer) {
+  const p = store.getPlayer(id);
+  if (!p) return guestMax;
+  return store.records(id).reduce((m, r) => Math.max(m, r.milestoneIdx ?? -1), p.maxMilestone ?? -1);
+}
+
+const isUnlocked = (r) => r.unlock == null || maxMilestone() >= r.unlock;
+
+function placeName(idx) {
+  const n = MILESTONES[idx].name;
+  return n === 'Space Station' || n === 'Moon' ? 'the ' + n : n;
+}
+
+function reachedText(idx) {
+  return idx === 0 ? 'You made it to space!' : `You reached ${placeName(idx)}!`;
+}
+
+function chosenRocket() {
+  const p = store.getPlayer(selectedPlayer);
+  const r = rocketById(p ? p.rocket : guestRocket);
+  return isUnlocked(r) ? r.id : 'classic';
+}
+
+function chooseRocket(id) {
+  const p = store.getPlayer(selectedPlayer);
+  if (p) store.updatePlayer(p.id, { rocket: id });
+  else guestRocket = id;
+}
+
+function showHomeRocket(id) {
+  homeRocket = id;
+  const unlocked = ROCKETS.map(isUnlocked);
+  const index = ROCKETS.findIndex((r) => r.id === id);
+  const r = ROCKETS[index];
+  homeInfo = { name: r.name, locked: !unlocked[index], hint: r.unlock == null ? '' : 'Reach ' + placeName(r.unlock), index, count: ROCKETS.length, unlocked };
+  scene.setRocket(id, !unlocked[index]);
+}
+
+function canvasPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  return [((e.clientX - r.left) * scene.W) / r.width, ((e.clientY - r.top) * scene.H) / r.height];
+}
+
+// Tap the rocket on the home screen to cycle through the designs (locked ones show as a silhouette).
+canvas.addEventListener('pointerdown', (e) => {
+  if (view !== 'home' || !scene.padBack || !scene.rocketHit(...canvasPoint(e))) return;
+  const i = ROCKETS.findIndex((r) => r.id === homeRocket);
+  const next = ROCKETS[(i + 1) % ROCKETS.length];
+  showHomeRocket(next.id);
+  if (isUnlocked(next)) {
+    chooseRocket(next.id);
+    sfx.correct();
+    scene.puff(scene.padCx - 12, scene.padTop - 4, 2);
+    scene.puff(scene.padCx + 12, scene.padTop - 4, 2);
+  } else {
+    sfx.del();
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  canvas.classList.toggle('tappable', view === 'home' && !!scene.padBack && scene.rocketHit(...canvasPoint(e)));
+});
+
+// Unlocking: reaching a milestone for the first time can earn a new rocket.
+const unlockQueue = []; // rockets waiting to be announced, oldest first
+let unlockAnim = 0;
+
+function handleMilestone(idx) {
+  if (idx <= maxMilestone()) return;
+  const p = store.getPlayer(selectedPlayer);
+  if (p) store.updatePlayer(p.id, { maxMilestone: idx });
+  else guestMax = idx;
+  const r = ROCKETS.find((x) => x.unlock === idx);
+  if (!r) return;
+  chooseRocket(r.id); // the new rocket flies on the next mission
+  unlockQueue.push({ rocket: r, idx });
+  game.after(1.8, showUnlock); // let the milestone banner play first
+}
+
+function showUnlock() {
+  if (!unlockQueue.length || !$('overlay-unlock').hidden) return;
+  const { rocket, idx } = unlockQueue.shift();
+  if (game && !game.over) { game.paused = true; engine(0); }
+  const guest = !store.getPlayer(selectedPlayer);
+  $('u-name').textContent = rocket.name.toUpperCase();
+  $('u-sub').textContent = `${reachedText(idx)} It's ready for your next mission.` + (guest ? ' Make a player on the home screen to keep it.' : '');
+  $('overlay-unlock').hidden = false;
+  sfx.unlock();
+  animateUnlock(rocket.id);
+}
+
+function closeUnlock() {
+  if ($('overlay-unlock').hidden) return;
+  $('overlay-unlock').hidden = true;
+  cancelAnimationFrame(unlockAnim);
+  if (unlockQueue.length) { showUnlock(); return; }
+  if (game && !game.over && $('overlay-pause').hidden) { game.paused = false; engine(0.4); }
+  sfx.key();
+}
+
+function animateUnlock(id) {
+  const cv = $('u-canvas'), c = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const img = buildRocket(id, PALETTES.day);
+  const stars = Array.from({ length: 28 }, (_, i) => [(i * 37 + 5) % W, (i * 53 + 11) % H, i]);
+  const t0 = performance.now();
+  const draw = (t) => {
+    const a = (t - t0) / 5000;
+    c.fillStyle = '#120c34';
+    c.fillRect(0, 0, W, H);
+    c.save();
+    c.translate(W / 2, H * 0.45);
+    for (let k = 0; k < 12; k++) {
+      const a0 = a + (k * Math.PI) / 6;
+      c.fillStyle = k % 2 ? '#1e1450' : '#2c1c6c';
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(Math.cos(a0) * 99, Math.sin(a0) * 99);
+      c.lineTo(Math.cos(a0 + Math.PI / 6) * 99, Math.sin(a0 + Math.PI / 6) * 99);
+      c.fill();
+    }
+    c.restore();
+    for (const [x, y, i] of stars) {
+      if (((t / 260 + i) | 0) % 4 === 0) continue;
+      c.fillStyle = i % 3 ? '#9a9ad0' : '#ffffff';
+      c.fillRect(x, y, 1, 1);
+    }
+    const rx = Math.round(W / 2 - 19), ry = 6 + Math.round(Math.sin((t - t0) / 350) * 2);
+    img.nozzles.forEach((n, i) => scene.drawFlame(rx + n.x, ry + n.y, n.w - (i === 2 ? 2 : 1), i === 2 ? 15 : 10, t, i, c));
+    c.drawImage(img.full.canvas, rx, ry);
+    unlockAnim = requestAnimationFrame(draw);
+  };
+  cancelAnimationFrame(unlockAnim);
+  unlockAnim = requestAnimationFrame(draw);
+}
+
+$('btn-unlock-ok').onclick = closeUnlock;
 
 // ------------------------------------------------------------------ new player
 
@@ -339,6 +487,10 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) keypad.addEvent
 
 document.addEventListener('keydown', (e) => {
   if (!$('modal-player').hidden) return;
+  if (!$('overlay-unlock').hidden) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); closeUnlock(); }
+    return;
+  }
   if (view !== 'game' || !game) return;
   if (/^[0-9]$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('del');
@@ -361,7 +513,9 @@ function startGame() {
   $('overlay-pause').hidden = true;
   scene.particles = [];
   scene.banners = [];
-  game = new Game({ levelId: selectedLevel, scene, ui, onEnd: gameOver });
+  scene.setRocket(chosenRocket(), false);
+  unlockQueue.length = 0;
+  game = new Game({ levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone });
   game.start();
   ui.lock(false);
   sfx.start();
@@ -387,7 +541,7 @@ function gameOver(rec) {
   const prevBest = p ? store.bestScore(p.id, rec.level) : 0;
   if (p && (rec.correct + rec.wrong) > 0) store.addRecord(p.id, rec);
   releaseWakeLock();
-  if (rec.outcome === 'quit') { goHome(); return; }
+  if (rec.outcome === 'quit') { goHome(); showUnlock(); return; }
   const [title, sub] = OUTCOME[rec.outcome] || OUTCOME.quit;
   $('o-title').textContent = title;
   let reached = sub;
@@ -409,6 +563,7 @@ function gameOver(rec) {
   $('o-trivia').textContent = randomTrivia();
   $('overlay-over').hidden = false;
   playMusic('home');
+  showUnlock(); // a rocket unlocked just before the mission ended
 }
 
 $('btn-launch').onclick = () => { initAudio(); startGame(); };
@@ -556,7 +711,7 @@ function frame(t) {
       scene.render(t, game.view());
       updateStatus();
     } else {
-      scene.render(t, { phase: 'home', boosters: [false, false, false, false, false] });
+      scene.render(t, { phase: 'home', boosters: [false, false, false, false, false], rocket: view === 'home' ? homeInfo : null });
     }
   }
   requestAnimationFrame(frame);
@@ -591,4 +746,4 @@ goHome();
 requestAnimationFrame(frame);
 
 // Handy for debugging in the console
-window.calcunaut = { scene, get game() { return game; }, countdownSeconds };
+window.calcunaut = { scene, get game() { return game; }, countdownSeconds, handleMilestone, showHomeRocket };
