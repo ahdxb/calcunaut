@@ -1,5 +1,5 @@
 // Offline support: serve the app from cache, refresh it in the background.
-const VERSION = 'calcunaut-v10';
+const VERSION = 'calcunaut-v11';
 const SHELL = [
   './',
   'index.html',
