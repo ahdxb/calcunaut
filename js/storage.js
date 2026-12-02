@@ -54,6 +54,22 @@ export function updatePlayer(id, patch) {
   persist();
 }
 
+/** The player's Spotter's log: { sightingId: first-seen timestamp }. */
+export function sightings(id) {
+  return { ...(getPlayer(id)?.seen || {}) };
+}
+
+/** Log a sighting for a saved player. Returns true the first time they spot it. */
+export function addSighting(id, sightingId) {
+  const p = getPlayer(id);
+  if (!p) return false;
+  p.seen ||= {};
+  if (p.seen[sightingId]) return false;
+  p.seen[sightingId] = Date.now();
+  persist();
+  return true;
+}
+
 export function removePlayer(id) {
   state.players = state.players.filter((p) => p.id !== id);
   delete state.records[id];

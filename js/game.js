@@ -493,6 +493,8 @@ export class Game {
       v.fieldFlash = this.fieldFlash;
       v.speed = 0.4 + this.speedBoost * 0.8;
       v.meteors = this.meteors;
+      v.streak = this.streak;
+      v.milestone = this.milestone;
       const planets = this.passing.map((p) => ({ key: p.key, x: p.x, y: p.y }));
       const next = MILESTONES[this.milestone + 1];
       if (this.phase === 'space' && next && this.milestone >= 0) {

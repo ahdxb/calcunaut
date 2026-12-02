@@ -4,6 +4,8 @@ import * as S from './sprites.js';
 import { SPACE } from './palettes.js';
 import { drawText, fancyText, textWidth } from './font.js';
 import { buildRocket, silhouette } from './rockets.js';
+import * as V from './visitors.js';
+import { season, today } from '../sightings.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -90,6 +92,11 @@ export class Scene {
     this.rotCache = new Map();
     this.rocketId = 'classic';
     this.rocketLocked = false;
+    this.onSight = null; // called with a sighting id each time something rare flies past
+    this.visitors = [];
+    this.nextVisit = {};
+    this.zone = null;
+    this.dt = 0;
   }
 
   resize(w, h) {
@@ -121,6 +128,8 @@ export class Scene {
     this.plane = plane.canvas;
     this.balloon = balloonSprite().canvas;
     this.satellite = S.satelliteSprite().canvas;
+    this.season = season(today());
+    if (!this.ufo) this.buildVisitorSprites();
     this.buildPadLayers();
     this.buildSpace();
     this.flightKey = null;
@@ -204,15 +213,17 @@ export class Scene {
       }
     }
     // Near hills
+    const snowy = this.season.snow;
+    const NEAR = snowy ? P.snow : P.near;
     const nearBase = Math.round(H * 0.77);
     const hill = [];
     for (let x = 0; x < W; x++) hill[x] = nearBase - Math.round(8 + 6 * Math.sin(x * 0.028 + 0.8) + 12 * fbm(x * 0.035, 7.7, 11, 3));
     for (let x = 0; x < W; x++)
       for (let y = hill[x]; y < gy; y++) {
         const depth = y - hill[x];
-        let c = P.near[1];
-        if (depth < 2 || (depth < 6 && bayer(x, y) > (depth - 2) / 4)) c = P.near[0];
-        if (y > gy - 6 && bayer(x, y) < (y - (gy - 6)) / 6) c = P.near[2];
+        let c = NEAR[1];
+        if (depth < 2 || (depth < 6 && bayer(x, y) > (depth - 2) / 4)) c = NEAR[0];
+        if (y > gy - 6 && bayer(x, y) < (y - (gy - 6)) / 6) c = NEAR[2];
         b.set(x, y, c);
       }
     // Floodlight beams (night)
@@ -234,7 +245,8 @@ export class Scene {
       }
     }
     // Trees
-    const pine = S.pineSprite(P.tree), bush = S.bushSprite(P.tree);
+    let pine = S.pineSprite(P.tree), bush = S.bushSprite(P.tree);
+    if (snowy) { pine = V.snowCap(pine, P.snow[0], P.snow[1]); bush = V.snowCap(bush, P.snow[0], P.snow[1]); }
     const r = rng(9);
     const trees = [];
     for (let i = 0; i < 40; i++) {
@@ -243,7 +255,7 @@ export class Scene {
     }
     trees.sort((a, c) => a.y - c.y).forEach((t) => b.blit(t.bush ? bush : pine, t.x - 4, Math.round(t.bush ? t.y + 8 : t.y)));
     // Ground
-    const G = P.grass;
+    const G = snowy ? P.snow : P.grass;
     for (let y = gy; y < H; y++)
       for (let x = 0; x < W; x++) {
         let c;
@@ -258,7 +270,7 @@ export class Scene {
     for (let i = 0; i < 90; i++) {
       const x = (rt() * W) | 0, y = gy + 2 + ((rt() * (H - gy - 2)) | 0);
       b.set(x, y, G[0]); b.set(x, y - 1, G[0]); b.set(x + 1, y, G[1]);
-      if (P.flowers && rt() < 0.35) b.set(x, y - 2, P.flowers[(rt() * 3) | 0]);
+      if (P.flowers && !snowy && rt() < 0.35) b.set(x, y - 2, P.flowers[(rt() * 3) | 0]);
     }
     // Road and mission control
     const C = P.concrete;
@@ -269,7 +281,9 @@ export class Scene {
       b.set(x, roadY + 5, C[2]);
       if (x % 8 < 4) b.set(x, roadY + 3, C[0]);
     }
-    b.blit(S.buildingSprite(P), 6, gy - 25);
+    const building = S.buildingSprite(P);
+    b.blit(snowy ? V.snowCap(building, P.snow[0], P.snow[1]) : building, 6, gy - 25);
+    if (snowy) b.blit(V.snowmanSprite(P.snow), this.padCx + 58, gy - 14);
     b.rect(28, gy + 5, 6, 4, C[1]);
     // Launch pad
     const pw = 66, px = this.padCx - 33, pt = this.padTop;
@@ -610,6 +624,242 @@ export class Scene {
     return list;
   }
 
+  // ================================================================ visitors (rare things flying past)
+
+  buildVisitorSprites() {
+    this.santa = V.santaFrames(3);
+    this.ufo = V.ufoSprite();
+    this.galaxies = V.GALAXY_LOOKS.map((g, i) => V.galaxySprite(g.R, g.tilt, g.turn, g.cols, g.arms, i + 5).canvas);
+    const cm = V.cometSprite();
+    this.comet = { canvas: cm.buf.canvas, head: cm.head };
+    this.shootStar = V.shootingStar(12).canvas;
+    this.chute = V.parachute().canvas;
+    this.wxBalloons = {};
+  }
+
+  sight(id) {
+    this.onSight?.(id);
+  }
+
+  /** Each part of the trip (pad, flight, space) has its own visitors and timers. */
+  enterZone(zone) {
+    if (zone === this.zone) return;
+    this.zone = zone;
+    this.visitors = [];
+    this.nextVisit = {};
+    this.auroraSeen = false;
+    this.wxDone = false;
+    this.ufoReady = 0;
+  }
+
+  /** Time for another `key`? The first comes `first` s after entering the zone, then every min..max s. */
+  due(key, t, first, min, max) {
+    const n = this.nextVisit;
+    if (n[key] === undefined) n[key] = t + first * 1000;
+    if (t < n[key]) return false;
+    n[key] = t + (min + Math.random() * (max - min)) * 1000;
+    return true;
+  }
+
+  visit(kind, t, o = {}) {
+    const layer = kind === 'ufo' ? 'front' : 'back';
+    this.visitors.push({ kind, layer, t0: t, ...o });
+    this.sight({ santa: 'santa', wx: null, shoot: 'shootingstar', galaxy: 'galaxy', comet: 'comet', sattrain: 'sattrain', ufo: 'ufo' }[kind]);
+  }
+
+  spawnVisitors(t, v) {
+    const { W, H } = this;
+    const R = Math.random;
+    const side = () => (R() < 0.5 ? -1 : 1);
+    if (this.zone === 'pad') {
+      if (this.season.santa && this.due('santa', t, 6, 30, 50)) this.visit('santa', t, { y: H * (0.22 + R() * 0.1), sp: 30, dy: 0 }); // below the logo
+    } else if (this.zone === 'flight') {
+      const alt = clamp(v.alt);
+      if (this.season.santa && alt < 0.55 && this.due('santa', t, 4, 25, 40)) this.visit('santa', t, { y: H * (0.06 + R() * 0.12), sp: 42, dy: 14 });
+      if (!this.wxDone && alt > 0.22 && alt < 0.34) {
+        this.wxDone = true;
+        this.visit('wx', t, { x: W * (R() < 0.5 ? 0.2 : 0.8), km0: alt * 100 + 4 });
+      }
+      if (alt > 0.72 && this.due('shoot', t, 0.3, 0.8, 2.6)) this.visit('shoot', t, { x: W * (0.3 + R() * 0.8), y: H * R() * 0.35 });
+    } else {
+      if (this.due('galaxy', t, 3, 22, 38)) {
+        const g = (R() * this.galaxies.length) | 0;
+        const cv = this.galaxies[g];
+        const room = Math.max(0, W * 0.36 - cv.width); // keep clear of the rocket in the middle
+        this.visit('galaxy', t, { g, x: side() < 0 ? R() * room : W - cv.width - R() * room, y: -cv.height + R() * (H * 0.3 + cv.height) });
+      }
+      if (this.due('comet', t, 16, 40, 70)) this.visit('comet', t, { dir: side(), y0: H * (0.04 + R() * 0.2) });
+      if ((v.milestone ?? 0) <= 1 && this.due('sattrain', t, 6, 35, 50)) this.visit('sattrain', t, { dir: side(), y0: H * (0.06 + R() * 0.3) });
+      if ((v.streak || 0) >= 5 && t >= this.ufoReady && !this.visitors.some((o) => o.kind === 'ufo')) {
+        this.ufoReady = t + 45000;
+        this.visit('ufo', t, { side: side(), y: H * (0.12 + R() * 0.1) });
+      }
+    }
+  }
+
+  drawVisitors(t, layer) {
+    this.visitors = this.visitors.filter((o) => o.layer !== layer || this['draw_' + o.kind](o, t) !== false);
+  }
+
+  draw_santa(o, t) {
+    const c = this.ctx, s = this.santa;
+    const age = (t - o.t0) / 1000;
+    const x = Math.round(this.W + 8 - age * o.sp);
+    if (x < -s.w - 30) return false;
+    const y = Math.round(o.y + Math.sin(age * 2.5) * 3 + age * o.dy);
+    const f = ((t / 180) | 0) % 2;
+    c.drawImage(s.frames[f], x, y);
+    if (((t / 300) | 0) % 2) {
+      c.fillStyle = 'rgba(255,90,90,0.45)';
+      c.fillRect(x + s.nose.x - 1, y + s.nose.y - f - 1, 3, 3);
+    }
+    if (Math.random() < 0.5)
+      this.particles.push({ kind: 'spark', x: x + s.w - 2, y: y + 9, vx: 18 + Math.random() * 14, vy: (Math.random() - 0.5) * 10, life: 0.5, max: 0.7, c: Math.random() < 0.5 ? '#ffe680' : '#ffffff' });
+  }
+
+  wxBalloon(r) {
+    return (this.wxBalloons[r] ||= V.weatherBalloon(r).canvas);
+  }
+
+  draw_wx(o, t) {
+    // Pinned to a real altitude (like the plane and balloon in drawFlightPhase), so it slides past as the rocket climbs
+    const c = this.ctx, H = this.H;
+    const age = (t - o.t0) / 1000;
+    const popAt = 9;
+    const km = age < popAt ? o.km0 + age * 0.5 : o.km0 + popAt * 0.5 - (age - popAt) * 1.2;
+    const y = Math.round(H * 0.3 + ((this.flightCam ?? 0) - km * ((H * 1.05) / 28)) * 1.6);
+    const x = o.x + Math.sin(age * 0.9) * 4;
+    if (y > -30 && y < H && !o.seen) { o.seen = true; this.sight('wxballoon'); }
+    if (age < popAt) {
+      // Swells as the air thins
+      const r = Math.round(3 + age * 0.6);
+      const cv = this.wxBalloon(r);
+      c.drawImage(cv, Math.round(x - cv.width / 2), y - r - 1);
+      return;
+    }
+    if (!o.popped) {
+      o.popped = true;
+      if (o.seen && y > -10 && y < H + 10) {
+        this.sparks(x, y, '#ffffff', 22);
+        this.puff(x, y, 2);
+      }
+    }
+    if (age > 40) return false;
+    c.drawImage(this.chute, Math.round(x - 4), y);
+  }
+
+  draw_shoot(o, t) {
+    const c = this.ctx;
+    const age = (t - o.t0) / 1000;
+    if (age > 0.7) return false;
+    c.globalAlpha = 1 - age / 0.7;
+    c.drawImage(this.shootStar, Math.round(o.x - age * 170), Math.round(o.y + age * 94));
+    c.globalAlpha = 1;
+  }
+
+  draw_galaxy(o, t) {
+    const c = this.ctx, cv = this.galaxies[o.g];
+    o.y += this.dt * 5 * (0.5 + (this.spd ?? 0.5));
+    if (o.y > this.H + 2) return false;
+    c.globalAlpha = 0.9 * clamp((t - o.t0) / 2500);
+    c.drawImage(cv, Math.round(o.x), Math.round(o.y));
+    c.globalAlpha = 1;
+  }
+
+  draw_comet(o, t) {
+    const c = this.ctx, cm = this.comet, W = this.W;
+    const p = (t - o.t0) / 13000;
+    if (p > 1) return false;
+    const x = o.dir > 0 ? -70 + p * (W + 140) : W + 70 - p * (W + 140);
+    const y = o.y0 + p * this.H * 0.3;
+    c.drawImage(cm.canvas, Math.round(x - cm.head.x), Math.round(y - cm.head.y));
+  }
+
+  draw_sattrain(o, t) {
+    const c = this.ctx, W = this.W;
+    const age = (t - o.t0) / 1000;
+    const n = 12, gap = 7, d = Math.hypot(1, 0.3);
+    const ux = o.dir / d, uy = 0.3 / d;
+    const lead = age * 15;
+    if (lead - n * gap > W + 20) return false;
+    const x0 = o.dir > 0 ? -5 : W + 5;
+    for (let i = 0; i < n; i++) {
+      const s = lead - i * gap;
+      c.fillStyle = ((t / 220 + i * 1.7) | 0) % 6 === 0 ? '#ffffff' : '#b8bce0';
+      c.fillRect(Math.round(x0 + ux * s), Math.round(o.y0 + uy * s), 1, 1);
+    }
+  }
+
+  draw_ufo(o, t) {
+    const c = this.ctx, u = this.ufo, W = this.W;
+    const age = (t - o.t0) / 1000;
+    if (age > 8) return false;
+    const hoverX = o.side < 0 ? W * 0.17 : W * 0.83;
+    const offX = o.side < 0 ? -30 : W + 30;
+    let x = hoverX, y = o.y + Math.sin(age * 3) * 2;
+    if (age < 1.4) x = offX + (hoverX - offX) * ease(age / 1.4);
+    else if (age > 6.6) {
+      const k = (age - 6.6) / 1.4;
+      x = hoverX - o.side * k * k * (W * 0.9);
+      y -= k * k * 140;
+    }
+    x = Math.round(x - 9); y = Math.round(y);
+    if (age > 1.6 && age < 6.4) {
+      // Tractor beam, sweeping bands of light
+      for (let k = 0; k < 34; k++) {
+        const hw = 2 + k * 0.33;
+        const band = ((k - ((t / 50) | 0)) % 7 + 7) % 7 === 0;
+        c.fillStyle = band ? 'rgba(200,255,200,0.4)' : 'rgba(140,255,170,0.18)';
+        c.fillRect(Math.round(x + 9 - hw), y + 9 + k, Math.round(hw * 2 + 1), 1);
+      }
+    }
+    c.drawImage(u.canvas, x, y);
+    const cols = ['#ff5a5a', '#ffd84a', '#5aff8a', '#5ab8ff'];
+    u.lights.forEach((l, i) => {
+      c.fillStyle = cols[(((t / 140) | 0) + i) % 4];
+      c.fillRect(x + l.x, y + l.y, 1, 1);
+    });
+  }
+
+  // ================================================================ seasonal decorations
+
+  drawTowerLights(t, dy = 0) {
+    if (!this.season.lights) return;
+    const c = this.ctx, tx = this.towerX, top = this.padTop - 124 + dy;
+    if (top > this.H) return;
+    const cols = ['#ff4a4a', '#ffd84a', '#5ae07a', '#5ab8ff'];
+    const step = (t / 450) | 0;
+    let i = 0;
+    for (let y = top + 4; y < this.padTop - 4 + dy; y += 6, i++) {
+      c.fillStyle = cols[(i + step) % 4];
+      c.fillRect(tx - 1, y, 1, 2);
+      c.fillStyle = cols[(i + step + 2) % 4];
+      c.fillRect(tx + 10, y + 3, 1, 2);
+    }
+    for (let x = tx - 13; x < tx + 10; x += 4, i++) {
+      c.fillStyle = cols[(i + step) % 4];
+      c.fillRect(x, top + 2, 1, 1);
+    }
+    // A star on top of the antenna
+    c.fillStyle = ((t / 700) | 0) % 2 ? '#fff6b0' : '#ffd84a';
+    const sx = tx + 4, sy = top - 18;
+    c.fillRect(sx - 1, sy, 3, 1);
+    c.fillRect(sx, sy - 1, 1, 3);
+  }
+
+  drawSnowfall(t) {
+    if (!this.season.snow) return;
+    const { ctx: c, W, H } = this;
+    c.fillStyle = this.P.key === 'night' ? '#c8d0f4' : '#ffffff';
+    for (let i = 0; i < 48; i++) {
+      const sp = 0.012 + (i % 5) * 0.005;
+      const y = ((i * 137.7 + t * sp) % (H + 10)) - 5;
+      const x = ((((i * 89.3 + Math.sin(t / 900 + i) * 6) % W) + W) % W);
+      const big = i % 4 === 0;
+      c.fillRect(Math.round(x), Math.round(y), big ? 2 : 1, big ? 2 : 1);
+    }
+  }
+
   // ================================================================ HUD
 
   drawLamps(lit, t, alarm = false) {
@@ -797,6 +1047,8 @@ export class Scene {
   render(t, v) {
     const dt = Math.min(0.05, Math.max(0, (t - this.lastT) / 1000));
     this.lastT = t;
+    this.dt = dt;
+    this.enterZone({ flight: 'flight', crash: 'flight', separation: 'space', space: 'space', destroyed: 'space' }[v.phase] || 'pad');
     const c = this.ctx;
     c.save();
     c.fillStyle = '#000';
@@ -855,7 +1107,10 @@ export class Scene {
     this.drawClouds(this.padClouds(t));
     this.drawBirds(t, 5, H * 0.32);
     if (this.P.key === 'night') this.drawNightExtras(t);
+    this.spawnVisitors(t, v);
+    this.drawVisitors(t, 'back');
     c.drawImage(this.padFront, 0, 0);
+    this.drawTowerLights(t);
     const lifting = v.phase === 'liftoff';
     const lt = v.liftT || 0;
     // Gantry arms swing away at liftoff
@@ -874,6 +1129,7 @@ export class Scene {
     if (v.phase === 'abort' && Math.random() < 0.15) this.puff(this.padCx + (Math.random() - 0.5) * 30, this.padTop - 4, 1, true);
     const flame = lifting ? 8 + Math.min(14, lt * 10) : 3 + count;
     this.drawRocket(rx, ry, lifting ? [true, true, true, true, true] : lit, t, flame);
+    this.drawSnowfall(t);
   }
 
   drawPadSmoke(t, level) {
@@ -933,7 +1189,10 @@ export class Scene {
       this.drawTwinkles(t);
       c.globalAlpha = 1;
     }
-    if (drop < H) c.drawImage(this.padFront, 0, drop);
+    if (drop < H) {
+      c.drawImage(this.padFront, 0, drop);
+      this.drawTowerLights(t, drop);
+    }
     // Things at a fixed altitude: where they sit on screen seen from there, plus parallax (f = depth)
     const at = (km, f, y) => Math.round(y + (cam - km * pxPerKm) * f);
     const by = at(0, 1.3, H * 0.32);
@@ -948,6 +1207,7 @@ export class Scene {
     this.drawClouds(this.cloudLayer(t, cam, true));
     const ay = at(93, 1, H * 0.2);
     if (ay > -30 && ay < H) {
+      if (!this.auroraSeen) { this.auroraSeen = true; this.sight('aurora'); }
       // Aurora ribbons near the edge of space
       for (let x = 0; x < W; x++) {
         const y = Math.round(ay + Math.sin(x * 0.05 + t / 900) * 10 + Math.sin(x * 0.13) * 4);
@@ -955,6 +1215,8 @@ export class Scene {
         c.fillRect(x, y, 1, 10 + ((x * 7) % 6));
       }
     }
+    if (v.phase === 'flight') this.spawnVisitors(t, v);
+    this.drawVisitors(t, 'back');
     // Speed lines: air rushing past, stretched by how fast we go (whichever way)
     c.fillStyle = alt > 0.5 ? 'rgba(200,210,255,0.45)' : 'rgba(255,255,255,0.5)';
     const stretch = Math.min(14, Math.abs(this.camVel) / 18);
@@ -1000,15 +1262,19 @@ export class Scene {
     c.drawImage(this.spaceLayer, 0, 0);
     c.globalAlpha = 1;
     const spd = 0.5 + (v.speed ?? 0.5);
+    this.spd = v.speed ?? 0.5;
     this.starLayers.forEach((L, i) => {
       const off = Math.round((t * [0.004, 0.01, 0.022][i] * spd) % H);
       c.drawImage(L, 0, off - H);
       c.drawImage(L, 0, off);
     });
+    if (v.phase === 'space') this.spawnVisitors(t, v);
+    this.drawVisitors(t, 'back');
     for (const p of v.planets || []) {
       const cv = this.planet(p.key);
       c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
     }
+    this.drawVisitors(t, 'front');
     const sway = Math.round(Math.sin(t / 600) * 2);
     const rx = W / 2 - 19 + sway, ry = this.flightY;
     if (sep) {

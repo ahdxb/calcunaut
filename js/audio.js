@@ -7,18 +7,31 @@ let master = null;
 let muted = false;
 let rumble = null;
 
+/**
+ * Start (or wake) the audio. Call it from a tap or key press: iPads only allow
+ * sound to start inside one, and may leave it "suspended" or "interrupted"
+ * (after a phone call, switching apps, locking the screen) until the next tap.
+ */
 export function initAudio() {
-  if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume();
-    return;
+  // Play like a game, not a ringtone: keep sounding when the iPad's silent mode is on (iPadOS 17+).
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.35;
+    master.connect(ctx.destination);
+    try { initMusic(); } catch (e) { console.error('Music could not start', e); }
   }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  ctx = new AC();
-  master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.35;
-  master.connect(ctx.destination);
-  initMusic();
+  if (ctx.state !== 'running') {
+    ctx.resume().catch(() => {});
+    // Older iPads only unlock audio once something actually plays during the tap.
+    const b = ctx.createBufferSource();
+    b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    b.connect(ctx.destination);
+    b.start(0);
+  }
 }
 
 export function setMuted(m) {
@@ -84,6 +97,9 @@ export const sfx = {
   explosion() { duck(0.2, 1.5); noise(0, 1.4, { vol: 0.7, freq: 1200, sweepTo: 60 }); tone(90, 0, 0.6, { type: 'sawtooth', vol: 0.25, slide: -50 }); },
   abort() { tone(440, 0, 0.3, { vol: 0.16, slide: -200 }); tone(330, 0.3, 0.5, { vol: 0.16, slide: -200 }); },
   unlock() { duck(0.25, 1.6); [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.09, i === 7 ? 0.4 : 0.15, { vol: 0.18 })); },
+  sleighBells() { [0, 0.09, 0.18, 0.36, 0.45, 0.54].forEach((s, i) => tone(i % 2 ? 2350 : 1980, s, 0.05, { type: 'triangle', vol: 0.07 })); },
+  ufo() { [0, 0.16, 0.32, 0.48].forEach((s, i) => tone(i % 2 ? 900 : 640, s, 0.16, { type: 'triangle', vol: 0.1, slide: i % 2 ? -260 : 260 })); },
+  spotted() { [1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.1, { type: 'triangle', vol: 0.14 })); },
   start() { [392, 523, 659].forEach((f, i) => tone(f, i * 0.08, 0.12, { vol: 0.15 })); },
 };
 

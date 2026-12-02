@@ -8,11 +8,14 @@ import { randomTrivia } from './trivia.js';
 import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
 import { iconURL, avatarURL, guestURL } from './icons.js';
 import { ROCKETS, rocketById, buildRocket } from './render/rockets.js';
+import { SIGHTINGS, sightingById } from './sightings.js';
+import { sightingIconURL } from './render/visitors.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const canvas = $('scene');
 const scene = new Scene(canvas);
+scene.onSight = logSighting;
 
 let paletteKey = null;
 let game = null;
@@ -498,6 +501,43 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') togglePause(true);
 });
 
+// ------------------------------------------------------------------ Spotter's log
+
+const guestSeen = new Set();
+let runSeen = []; // sightings during this mission, in order
+let runNew = []; // the ones this player had never seen before
+
+function logSighting(id) {
+  if (!id) return;
+  if (id === 'santa') sfx.sleighBells();
+  else if (id === 'ufo') sfx.ufo();
+  if (!game || game.over || view !== 'game') return; // only sightings made on a mission count
+  if (!runSeen.includes(id)) runSeen.push(id);
+  const p = store.getPlayer(selectedPlayer);
+  const first = p ? store.addSighting(p.id, id) : !guestSeen.has(id) && !!guestSeen.add(id);
+  if (!first) return;
+  runNew.push(id);
+  sfx.spotted();
+  ui.message(`Spotted: ${sightingById(id).name}!`);
+}
+
+function spotterLog(p) {
+  const seen = store.sightings(p.id);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<h2 class="h">SPOTTER'S LOG ${SIGHTINGS.filter((s) => seen[s.id]).length}/${SIGHTINGS.length}</h2><div class="spots"></div>`;
+  const grid = wrap.querySelector('.spots');
+  for (const s of SIGHTINGS) {
+    const got = !!seen[s.id];
+    const el = document.createElement('div');
+    el.className = 'spot' + (got ? '' : ' locked');
+    el.innerHTML = `<img alt="" src="${sightingIconURL(s.id, !got)}"><div><b></b><span></span></div>`;
+    el.querySelector('b').textContent = got ? s.name.toUpperCase() : '???';
+    el.querySelector('span').textContent = got ? s.fact : s.hint;
+    grid.appendChild(el);
+  }
+  return wrap;
+}
+
 function startGame() {
   initAudio();
   applyPalette(wantedPalette());
@@ -515,6 +555,8 @@ function startGame() {
   scene.banners = [];
   scene.setRocket(chosenRocket(), false);
   unlockQueue.length = 0;
+  runSeen = [];
+  runNew = [];
   game = new Game({ levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone });
   game.start();
   ui.lock(false);
@@ -560,7 +602,12 @@ function gameOver(rec) {
   $('o-stats').innerHTML = tiles.map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v"></div></div>`).join('');
   [...$('o-stats').querySelectorAll('.v')].forEach((el, i) => { el.textContent = String(tiles[i][1]).toUpperCase(); });
   $('o-record').hidden = !(p && rec.score > prevBest && prevBest > 0);
-  $('o-trivia').textContent = randomTrivia();
+  // A sighting from this mission beats a random fact: new ones first, else the latest one
+  const spot = sightingById(runNew[0] || runSeen[runSeen.length - 1]);
+  $('o-trivia-label').textContent = !spot ? 'SPACE FACT' : runNew.length ? `NEW IN YOUR SPOTTER'S LOG: ${spot.name.toUpperCase()}` : `YOU SPOTTED: ${spot.name.toUpperCase()}`;
+  $('o-trivia').textContent = spot ? spot.fact + (runNew.length > 1 ? ` (+${runNew.length - 1} more new in your log!)` : '') : randomTrivia();
+  $('o-trivia-img').hidden = !spot;
+  if (spot) $('o-trivia-img').src = sightingIconURL(spot.id);
   $('overlay-over').hidden = false;
   playMusic('home');
   showUnlock(); // a rocket unlocked just before the mission ended
@@ -641,6 +688,7 @@ function openProgress() {
     <canvas id="p-chart"></canvas>`;
   [...body.querySelectorAll('.tiles .v')].forEach((el, i) => { el.textContent = String(tiles[i][1]).toUpperCase(); });
   [...body.querySelectorAll('.mn')].forEach((el, i) => { el.textContent = missions[i].lv.name; });
+  body.appendChild(spotterLog(p));
   body.appendChild(removeBtn(p));
   requestAnimationFrame(() => drawChart($('p-chart'), recs.slice(-20)));
 }
@@ -717,9 +765,12 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-// Unlock audio on touch (iOS requires a user gesture, also to resume after
-// the app was in the background)
-window.addEventListener('pointerdown', () => initAudio());
+// Unlock audio on any tap or key (iPads require one, also to resume after the
+// app was in the background). For touch, iPadOS only accepts the end of a tap
+// as permission to play sound, not the moment the finger lands.
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(ev, () => initAudio(), { capture: true, passive: true });
+}
 
 // Re-check the sky every minute while on the home screen
 setInterval(() => { if (view === 'home') applyPalette(wantedPalette()); }, 60000);
