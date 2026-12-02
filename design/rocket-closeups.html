@@ -20,15 +20,1997 @@
 </head>
 <body>
 <h1>ROCKET CLOSE-UPS ON THE PAD</h1>
-<p class="intro">Every rocket as the launch pad camera sees it up close (the largest zoom on a phone is 3×), with frost on the tanks and the pilot's helmet in the window. Shown at 2× on a sky colour.</p>
+<p class="intro">Every rocket as the launch pad camera sees it up close (the largest zoom on a phone is 3×), with frost on the tanks and the pilot's helmet in the window. Shown at 2× on a sky colour. The page carries its own copy of the game's drawing code, so it opens as a local file; it is a snapshot and does not follow later changes to the game.</p>
 <div class="controls" id="pal"></div>
 <div class="controls" id="zoom"></div>
 <div class="controls" id="paint"></div>
 <div class="row" id="row"></div>
-<script type="module">
-import { PALETTES } from '../js/render/palettes.js';
-import { ROCKETS, PAINTS, rocketCloseup } from '../js/render/rockets.js';
-import { avatarPixels } from '../js/icons.js';
+<script>
+const __mods = {};
+
+// ---- ../js/render/palettes.js
+__mods["../js/render/palettes.js"] = (() => {
+// Time-of-day palettes. Day = pastel, dawn/dusk = sunset, night = starry.
+
+const ROCKET_DAY = {
+  o: '#2a2238', hi: '#ffffff', base: '#ecebf2', sh: '#bdb9cc', sh2: '#8f8aa4',
+  acc: '#e8454a', accHi: '#ff8a7a', accSh: '#a8283a',
+  glass: '#5ad0ff', glassHi: '#e0f8ff', frame: '#4a5878',
+  eng: ['#c8c8d6', '#8e8ea4', '#5c5c72'],
+};
+
+const PALETTES = {
+  day: {
+    key: 'day',
+    sky: ['#4aa8f0', '#5cb2f3', '#70bdf6', '#86c9f8', '#9dd4fa', '#b6e0fb', '#cfebfc', '#e6f5fd'],
+    stars: 0,
+    sun: { kind: 'sun', x: 0.8, y: 0.12, r: 11, core: '#fffbe6', base: '#fff09a', halo: '#d6effd' },
+    cloud: ['#ffffff', '#f0f8ff', '#cfe3f5'],
+    far: ['#a6cdec', '#8fbbe2', '#f4f9ff'], // base, shade, snow
+    near: ['#8ccf8a', '#74bb7a', '#5fa66c'],
+    tree: ['#4aa85a', '#2f8044', '#6a4430'],
+    grass: ['#9ade84', '#86cf76', '#72bf6a', '#5eac5e'],
+    flowers: ['#ffffff', '#ffe066', '#ff8ab4'],
+    snow: ['#ffffff', '#eef4fc', '#d8e4f4', '#c0d0e8'],
+    concrete: ['#e6e2da', '#c8c2b8', '#9a948a', '#5e5a56'],
+    tower: ['#ff9e6a', '#e8673e', '#b04428'],
+    building: ['#f4f0e8', '#d8d2c8', '#aaa49a'],
+    window: ['#bde8fa', '#7cc8ea'],
+    windowLit: null,
+    bird: '#3a4a6a',
+    smoke: ['#ffffff', '#eceff6', '#c8ccd8'],
+    rocket: ROCKET_DAY,
+    hud: { on: '#ffd84a', off: '#c8c0d8', frame: '#5a3a2a', text: '#ffffff', textShadow: '#3a4a7a' },
+    panel: {
+      bg: '#fff4d6', fg: '#5a3a2a', muted: '#9a7a62', acc: '#ff5a90', btn: '#8ee0c8', btnFg: '#24483a',
+      btnHi: '#c4f4e6', btnSh: '#58b89c', go: '#ff8ab4', goFg: '#ffffff', goHi: '#ffc0d8', goSh: '#d0507c',
+      frame: '#5a3a2a', frame2: '#ffcf8a', ansBg: '#ffffff', good: '#3aa860', bad: '#e0484a',
+    },
+  },
+
+  dusk: {
+    key: 'dusk',
+    sky: ['#24164a', '#35195a', '#4c1f68', '#6c2870', '#923470', '#b8446c', '#dc5c62', '#f07c5a', '#f8a05c', '#fcc46c'],
+    stars: 40, starSpan: 0.3, starColors: ['#ffffff', '#d8b8f0'],
+    sun: { kind: 'sunset', x: 0.28, y: 0.64, r: 22, core: '#fff4c8', base: '#ffd27a', halo: '#ffb070' },
+    cloud: ['#ffd0a0', '#f8987a', '#b8587a'],
+    far: ['#7a3c7a', '#5e2c66', '#f8b0a0'],
+    near: ['#4c2a5e', '#3e2252', '#321a46'],
+    tree: ['#2e1a42', '#221234', '#1a0e28'],
+    grass: ['#4a3058', '#3e284e', '#342044', '#2a1a3a'],
+    snow: ['#ffe4e8', '#f0c8d4', '#d0a4bc', '#a87c9c'],
+    flowers: null,
+    concrete: ['#c8a0a8', '#9a7888', '#6e5468', '#46344a'],
+    tower: ['#f08a5a', '#b85a48', '#7a3a40'],
+    building: ['#d0a8b0', '#a07c90', '#6e5470'],
+    window: ['#ffc070', '#3a2a50'],
+    windowLit: '#ffd27a',
+    bird: '#24164a',
+    smoke: ['#ffe0c8', '#d8a8a8', '#9a7090'],
+    rocket: {
+      o: '#2a1a38', hi: '#fff4e0', base: '#f2dcc8', sh: '#c89ca8', sh2: '#8c6a80',
+      acc: '#e0484a', accHi: '#ff9a70', accSh: '#982840',
+      glass: '#7fe0d8', glassHi: '#fff0c8', frame: '#4a3a5a',
+      eng: ['#c8a8b0', '#8a7088', '#5a4860'],
+    },
+    hud: { on: '#ffd27a', off: '#4a3a5a', frame: '#1a1030', text: '#fff4d6', textShadow: '#24164a' },
+    panel: {
+      bg: '#1e1838', fg: '#f4ecd8', muted: '#a898b8', acc: '#ffb454', btn: '#e8743b', btnFg: '#1e1838',
+      btnHi: '#ffa86a', btnSh: '#a8482a', go: '#ffd27a', goFg: '#1e1838', goHi: '#fff0b8', goSh: '#c8923a',
+      frame: '#c99a4a', frame2: '#6a4a2a', ansBg: '#120c26', good: '#7fe0a0', bad: '#ff7070',
+    },
+  },
+
+  night: {
+    key: 'night',
+    sky: ['#04041a', '#070822', '#0b0c2c', '#101236', '#151842', '#1b1f4e', '#22285c'],
+    stars: 150, starSpan: 0.85, starColors: ['#ffffff', '#9aa0e0'],
+    sun: { kind: 'moon', x: 0.2, y: 0.11, r: 12, core: '#fffbe8', base: '#ece6c8', shade: '#b8b090', halo: '#262a64' },
+    cloud: ['#4a4e86', '#363a6c', '#262a52'],
+    far: ['#1c1e48', '#151638', '#3a3e74'],
+    near: ['#121432', '#0f1029', '#0c0d22'],
+    tree: ['#0e1a2a', '#0a1220', '#08101a'],
+    grass: ['#142438', '#111e30', '#0e1828', '#0b1320'],
+    snow: ['#a4aed8', '#848ec0', '#666fa2', '#4c5484'],
+    flowers: null,
+    concrete: ['#5a6080', '#454a68', '#33374f', '#1e2034'],
+    tower: ['#8a5a6a', '#6a4252', '#4a2e3e'],
+    building: ['#4a5070', '#3a3f5c', '#2a2e46'],
+    window: ['#ffd86a', '#1a1c30'],
+    windowLit: '#ffd86a',
+    beam: '#2c3070',
+    bird: null,
+    smoke: ['#a0a4c8', '#7a7ea4', '#555878'],
+    rocket: {
+      o: '#141428', hi: '#e8ecff', base: '#bcc0e0', sh: '#8488b0', sh2: '#5a5e88',
+      acc: '#c03c58', accHi: '#e86a84', accSh: '#7a2440',
+      glass: '#6ae0ff', glassHi: '#ffffff', frame: '#30385a',
+      eng: ['#9a9cba', '#6a6c8a', '#44465e'],
+    },
+    hud: { on: '#ffd84a', off: '#2a2a5a', frame: '#000010', text: '#ffffff', textShadow: '#000010' },
+    panel: {
+      bg: '#0c0c28', fg: '#e0e4ff', muted: '#8088c0', acc: '#ffd84a', btn: '#3a5ae8', btnFg: '#ffffff',
+      btnHi: '#7090ff', btnSh: '#1a2a98', go: '#ffd84a', goFg: '#0c0c28', goHi: '#fff0a0', goSh: '#c89a1a',
+      frame: '#8a9ad8', frame2: '#2a2a5a', ansBg: '#000010', good: '#6ae08a', bad: '#ff6a6a',
+    },
+  },
+};
+
+const SPACE = {
+  bg: ['#06041a', '#0a0622', '#0e0a2c', '#120c34'],
+  nebula: ['#22124a', '#341a62', '#4c2478', '#6a3290'],
+  nebula2: ['#0e2440', '#143658', '#1c4a6e'],
+  stars: ['#4a4a7a', '#9a9ad0', '#ffffff'],
+  field: ['#e8fffb', '#8ef0e2', '#3ab8b0', '#1a6a78'],
+  rock: ['#c8b8a8', '#8a7a6c', '#5a4c44', '#2a2228'],
+  fire: ['#ffffff', '#fff2a0', '#ffb040', '#f05a28'],
+  rocket: ROCKET_DAY,
+};
+
+/** Which palette fits the current local time. Dawn and dusk both use the sunset palette. */
+function timeOfDay(date = new Date()) {
+  const h = date.getHours() + date.getMinutes() / 60;
+  if (h >= 6 && h < 8.5) return 'dusk';
+  if (h >= 8.5 && h < 18) return 'day';
+  if (h >= 18 && h < 20.5) return 'dusk';
+  return 'night';
+}
+
+return { PALETTES };
+})();
+
+// ---- ../js/render/pixel.js
+__mods["../js/render/pixel.js"] = (() => {
+// Low-level pixel helpers: an ImageData-backed buffer, ordered dithering, noise, and RNG.
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const bayer = (x, y) => BAYER4[((y & 3) << 2) | (x & 3)];
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+const u32Cache = new Map();
+function toU32(hex) {
+  let v = u32Cache.get(hex);
+  if (v === undefined) {
+    const n = parseInt(hex.slice(1, 7), 16);
+    const a = hex.length === 9 ? parseInt(hex.slice(7, 9), 16) : 255;
+    v = ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | ((n >> 16) & 255)) >>> 0;
+    u32Cache.set(hex, v);
+  }
+  return v;
+}
+
+function hexToRgb(h) {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function lerpHex(a, b, t) {
+  const A = hexToRgb(a);
+  const B = hexToRgb(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+/** A pixel buffer you draw into with exact colors, then turn into a canvas. */
+class Buf {
+  constructor(w, h) {
+    this.w = w;
+    this.h = h;
+    this.cv = makeCanvas(w, h);
+    this.ctx = this.cv.getContext('2d');
+    this.img = this.ctx.createImageData(w, h);
+    this.u32 = new Uint32Array(this.img.data.buffer);
+  }
+  set(x, y, col) {
+    x |= 0; y |= 0;
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    this.u32[y * this.w + x] = toU32(col);
+  }
+  has(x, y) {
+    x |= 0; y |= 0;
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
+    return this.u32[y * this.w + x] !== 0;
+  }
+  rect(x, y, w, h, col) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, col);
+  }
+  disc(cx, cy, r, col) {
+    const r2 = r * r;
+    for (let y = Math.floor(-r); y <= Math.ceil(r); y++)
+      for (let x = Math.floor(-r); x <= Math.ceil(r); x++)
+        if (x * x + y * y <= r2) this.set(cx + x, cy + y, col);
+  }
+  /** Copy the non-transparent pixels of another Buf onto this one. */
+  blit(src, ox, oy, flip = false) {
+    for (let y = 0; y < src.h; y++)
+      for (let x = 0; x < src.w; x++) {
+        const v = src.u32[y * src.w + (flip ? src.w - 1 - x : x)];
+        if (!v) continue;
+        const tx = (ox + x) | 0, ty = (oy + y) | 0;
+        if (tx < 0 || ty < 0 || tx >= this.w || ty >= this.h) continue;
+        this.u32[ty * this.w + tx] = v;
+      }
+  }
+  /** Draw a char-map sprite: rows of characters, each mapped to a color (space or '.' = transparent). */
+  map(rows, colors, ox = 0, oy = 0) {
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (colors[ch]) this.set(ox + x, oy + y, colors[ch]); }));
+  }
+  get canvas() {
+    this.ctx.putImageData(this.img, 0, 0);
+    return this.cv;
+  }
+}
+
+/** A Buf scaled up by a whole number with crisp pixels, as a PNG data URL (for <img> tags). */
+function scaledURL(buf, scale) {
+  const c = makeCanvas(buf.w * scale, buf.h * scale);
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(buf.canvas, 0, 0, c.width, c.height);
+  return c.toDataURL();
+}
+
+/** '#rrggbb' + alpha (0..1) -> '#rrggbbaa' */
+function withAlpha(hex, a) {
+  return hex.slice(0, 7) + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
+}
+
+/** Crop a Buf to its non-transparent bounding box. Returns { buf, ox, oy }. */
+function cropBuf(src) {
+  let x0 = src.w, y0 = src.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < src.h; y++)
+    for (let x = 0; x < src.w; x++)
+      if (src.u32[y * src.w + x]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (x1 < 0) return { buf: new Buf(1, 1), ox: 0, oy: 0 };
+  const b = new Buf(x1 - x0 + 1, y1 - y0 + 1);
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) b.u32[(y - y0) * b.w + (x - x0)] = src.u32[y * src.w + x];
+  return { buf: b, ox: x0, oy: y0 };
+}
+
+/** Nearest-neighbour rotation around the centre, keeping pixels crisp. The result is square and centred. */
+function rotateBuf(src, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const D = Math.ceil(Math.hypot(src.w, src.h)) + 2;
+  const b = new Buf(D, D);
+  const cx = src.w / 2, cy = src.h / 2, dc = D / 2;
+  for (let y = 0; y < D; y++)
+    for (let x = 0; x < D; x++) {
+      const dx = x + 0.5 - dc, dy = y + 0.5 - dc;
+      const sx = Math.floor(c * dx + s * dy + cx), sy = Math.floor(-s * dx + c * dy + cy);
+      if (sx < 0 || sy < 0 || sx >= src.w || sy >= src.h) continue;
+      b.u32[y * D + x] = src.u32[sy * src.w + sx];
+    }
+  return b;
+}
+
+/** Vertical gradient between color stops, ordered-dithered so it stays pixel-crisp. */
+function vgradient(buf, x0, y0, w, h, stops) {
+  const n = stops.length - 1;
+  for (let y = 0; y < h; y++) {
+    const v = n === 0 ? 0 : (y / Math.max(1, h - 1)) * n;
+    const i = Math.min(Math.max(n - 1, 0), Math.floor(v));
+    const f = v - i;
+    for (let x = 0; x < w; x++) {
+      const c = n === 0 ? stops[0] : stops[f > bayer(x0 + x, y0 + y) ? i + 1 : i];
+      buf.set(x0 + x, y0 + y, c);
+    }
+  }
+}
+
+function rng(seed) {
+  let s = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+function hash(x, y, seed) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function vnoise(x, y, seed = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const s = (t) => t * t * (3 - 2 * t);
+  const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+  const u = s(xf), v = s(yf);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+function fbm(x, y, seed = 0, octaves = 4) {
+  let sum = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * vnoise(x * freq, y * freq, seed + i * 17);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  return sum / norm;
+}
+
+return { Buf, bayer, fbm, lerpHex, toU32, rng, vnoise, withAlpha, scaledURL };
+})();
+
+// ---- ../js/render/sprites.js
+__mods["../js/render/sprites.js"] = (() => {
+// Procedural pixel-art sprites. Each returns a Buf (use .canvas to draw it).
+const { Buf, bayer, rng, fbm, vnoise, withAlpha } = __mods["../js/render/pixel.js"];
+
+// ---------- Rocket ----------
+
+function shadeIndex(i, w) {
+  if (i === 0 || i === w - 1) return 'o';
+  const t = (i - 1) / Math.max(1, w - 3);
+  if (t < 0.2) return 'hi';
+  if (t > 0.72) return 'sh';
+  return 'base';
+}
+
+function cylinder(b, x, y, w, h, S, accentRows = []) {
+  const acc = new Set(accentRows);
+  for (let r = 0; r < h; r++)
+    for (let i = 0; i < w; i++) {
+      const k = shadeIndex(i, w);
+      const col = k === 'o' ? S.o : acc.has(r) ? S[{ hi: 'accHi', base: 'acc', sh: 'accSh' }[k]] : S[k];
+      b.set(x + i, y + r, col);
+    }
+}
+
+function cone(b, x, y, w, h, S) {
+  for (let r = 0; r < h; r++) {
+    let cw = Math.max(2, Math.round(w * Math.pow((r + 1) / h, 0.65)));
+    if ((w - cw) % 2) cw += 1;
+    cw = Math.min(w, cw);
+    const x0 = x + (w - cw) / 2;
+    for (let i = 0; i < cw; i++) {
+      const k = r === 0 ? 'o' : shadeIndex(i, cw);
+      b.set(x0 + i, y + r, k === 'o' ? S.o : S[{ hi: 'accHi', base: 'acc', sh: 'accSh' }[k]]);
+    }
+  }
+}
+
+function nozzle(b, cx, y, topW, botW, h, E, o) {
+  for (let r = 0; r < h; r++) {
+    const w = Math.round(topW + (botW - topW) * (r / Math.max(1, h - 1)));
+    const x0 = Math.round(cx - w / 2);
+    for (let i = 0; i < w; i++) {
+      const c = i === 0 || i === w - 1 || r === h - 1 ? o : i === 1 ? E[0] : i >= w - 2 ? E[2] : E[1];
+      b.set(x0 + i, y + r, c);
+    }
+  }
+}
+
+/**
+ * The 5-booster rocket. Boosters are indexed left to right:
+ * 0 = outer left, 1 = inner left, 2 = core, 3 = inner right, 4 = outer right.
+ */
+const ROCKET_W = 38;
+const ROCKET_H = 74;
+const NOZZLES = [
+  { x: 6, y: 69, w: 4 },
+  { x: 10, y: 69, w: 4 },
+  { x: 19, y: 73, w: 8 },
+  { x: 28, y: 69, w: 4 },
+  { x: 32, y: 69, w: 4 },
+];
+
+/**
+ * The 5-booster rocket, built as separable parts (all on the same 38x74 grid).
+ * Booster/nozzle indices, left to right: 0 outer left, 1 inner left, 2 core, 3 inner right, 4 outer right.
+ * Returns { full, core, parts } where parts[i] is the side booster for nozzle i (parts[2] is undefined).
+ */
+function rocketSprite(R) {
+  const mk = () => new Buf(ROCKET_W, ROCKET_H);
+  const back = { ...R, hi: R.base, base: R.sh, sh: R.sh2, accHi: R.acc, acc: R.accSh };
+
+  const outer = (x, finSide) => {
+    const b = mk();
+    cone(b, x, 36, 6, 8, back);
+    cylinder(b, x, 44, 6, 22, back, [0, 1, 17]);
+    nozzle(b, x + 3, 66, 4, 6, 3, R.eng, R.o);
+    for (let r = 0; r < 10; r++) {
+      const fw = Math.min(3, 1 + (r >> 2));
+      for (let i = 0; i < fw; i++) {
+        const edge = i === fw - 1 || r === 9;
+        if (finSide < 0) b.set(2 - i, 56 + r, edge ? R.o : R.acc);
+        else b.set(35 + i, 56 + r, edge ? R.o : R.accSh);
+      }
+    }
+    return b;
+  };
+  const inner = (x) => {
+    const b = mk();
+    cone(b, x, 28, 6, 8, R);
+    cylinder(b, x, 36, 6, 30, R, [0, 1, 24]);
+    nozzle(b, x + 3, 66, 4, 6, 3, R.eng, R.o);
+    return b;
+  };
+
+  const core = mk();
+  cone(core, 13, 0, 12, 16, R);
+  cylinder(core, 13, 16, 12, 52, R, [0, 1, 26, 27, 28, 46, 47]);
+  for (let x = 15; x < 24; x += 2) { core.set(x, 36, R.sh); core.set(x, 56, R.sh); }
+  core.disc(18.5, 24.5, 3.6, R.frame);
+  core.disc(18.5, 24.5, 2.5, R.glass);
+  core.set(17, 23, R.glassHi);
+  core.set(18, 23, R.glassHi);
+  core.set(17, 24, R.glassHi);
+  nozzle(core, 19, 68, 6, 10, 5, R.eng, R.o);
+
+  const parts = [outer(3, -1), inner(7), undefined, inner(25), outer(29, 1)];
+  const full = mk();
+  for (const i of [0, 4, 1, 3]) full.blit(parts[i], 0, 0);
+  full.blit(core, 0, 0);
+  return { full, core, parts };
+}
+
+// ---------- Force field ----------
+
+/**
+ * A glowing elliptical shield. F = [white, bright, mid, deep]. crack 0..3 knocks gaps in the rim.
+ * Returns a Buf centred on the ellipse (cx, cy stored on it).
+ */
+function fieldSprite(rx, ry, F, crack = 0) {
+  const pad = 9;
+  const W = rx * 2 + pad * 2 + 1, H = ry * 2 + pad * 2 + 1;
+  const cx = rx + pad, cy = ry + pad;
+  const b = new Buf(W, H);
+  const gapSeed = 1234;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const nx = (x - cx) / rx, ny = (y - cy) / ry;
+      const d = Math.hypot(nx, ny);
+      const th = Math.atan2(ny, nx);
+      const rl = Math.hypot(rx * Math.cos(th), ry * Math.sin(th));
+      const e = (d - 1) * rl; // signed pixel distance from the rim (negative = inside)
+      if (e > 8 || e < -16) continue;
+      // Cracks: whole angular segments go dark
+      const seg = Math.floor(((th + Math.PI) / (Math.PI * 2)) * 28);
+      const segHash = ((seg * 2654435761 + gapSeed) >>> 0) % 100 / 100;
+      const broken = crack > 0 && segHash < crack * 0.17;
+      const lightDir = -Math.cos(th + Math.PI * 0.75); // >0 on the upper-left
+      const by = bayer(x, y);
+      if (e >= -3.2 && e <= 0.8) {
+        if (broken) { if (by < 0.25) b.set(x, y, withAlpha(F[3], 0.6)); continue; }
+        let k = e > -0.6 ? 0 : e > -1.8 ? 1 : 2; // white edge -> bright -> mid
+        if (lightDir > 0.45 && k > 0) k -= 1;
+        if (lightDir < -0.55 && k < 2 && by > 0.5) k += 1;
+        b.set(x, y, F[k]);
+      } else if (e > 0.8) {
+        if (broken) continue;
+        const a = 0.6 * (1 - (e - 0.8) / 7.2) ** 1.6;
+        const q = a > 0.38 ? 0.5 : a > 0.2 ? 0.3 : a > 0.07 ? 0.15 : 0;
+        if (q && by < 0.85) b.set(x, y, withAlpha(F[1], q));
+      } else {
+        // Inner glow fading toward the centre, plus a faint hex grid
+        const t = (-e - 3.2) / 12.8;
+        const a = 0.34 * (1 - t) ** 1.8;
+        const hx = x - cx, hy = y - cy;
+        const q2 = hy / 6, q1 = (hx / 5.2 - hy / 12);
+        const hexLine = Math.abs(q2 - Math.round(q2)) < 0.09 || Math.abs(q1 - Math.round(q1)) < 0.1 || Math.abs((q1 + q2) - Math.round(q1 + q2)) < 0.1;
+        if (hexLine && a > 0.05) b.set(x, y, withAlpha(F[1], Math.min(0.45, a * 1.5)));
+        else if (a > 0.04) b.set(x, y, withAlpha(F[2], a));
+      }
+    }
+  b.cx = cx;
+  b.cy = cy;
+  return b;
+}
+
+function satelliteSprite() {
+  const b = new Buf(23, 9);
+  b.map([
+    '.........ggg.........',
+    'bbbbbbbb.gwg.bbbbbbbb',
+    'BbBbBbBb-gwg-BbBbBbBb',
+    'bbbbbbbb.gwg.bbbbbbbb',
+    'BbBbBbBb-gwg-BbBbBbBb',
+    'bbbbbbbb.gwg.bbbbbbbb',
+    '.........ggg.........',
+    '..........r..........',
+  ], { b: '#4a7ae0', B: '#2a4aa0', g: '#a8a8b8', w: '#e8e8f0', '-': '#808090', r: '#ff4a4a' }, 1, 1);
+  return b;
+}
+
+// ---------- Clouds ----------
+
+function cloudSprite(C, seed, w, h) {
+  const b = new Buf(w, h);
+  const r = rng(seed);
+  const mask = new Uint8Array(w * h);
+  const base = h - 1;
+  const n = 3 + Math.floor(w / 12);
+  for (let i = 0; i < n; i++) {
+    const cx = 4 + ((i + 0.5) / n) * (w - 8) + (r() - 0.5) * 4;
+    const peak = Math.sin(Math.PI * ((i + 0.5) / n));
+    const rad = h * (0.28 + 0.42 * peak) + r() * 2;
+    const cy = base - rad * 0.55;
+    for (let y = Math.floor(cy - rad); y <= base; y++)
+      for (let x = Math.floor(cx - rad); x <= cx + rad; x++)
+        if (x >= 0 && x < w && y >= 0 && (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad) mask[y * w + x] = 1;
+  }
+  const m = (x, y) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x];
+  const bottomZone = h * 0.38;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!m(x, y)) continue;
+      let c = C[1];
+      if (!m(x, y - 1) || (!m(x, y - 2) && bayer(x, y) > 0.4) || (!m(x - 1, y) && !m(x - 1, y - 1))) c = C[0];
+      const d = (y - (h - bottomZone)) / bottomZone;
+      if (d > 0 && d > bayer(x, y) * 1.1) c = C[2];
+      if (!m(x + 1, y) && y > h * 0.4) c = C[2];
+      b.set(x, y, c);
+    }
+  return b;
+}
+
+// ---------- Small scenery ----------
+
+function pineSprite(T) {
+  const b = new Buf(9, 15);
+  b.map([
+    '....a....',
+    '...aab...',
+    '...aab...',
+    '..aaabb..',
+    '...aab...',
+    '..aaabb..',
+    '.aaaabbb.',
+    '..aaabb..',
+    '.aaaabbb.',
+    'aaaaabbbb',
+    '.aaaabbb.',
+    'aaaaabbbb',
+    '....t....',
+    '....t....',
+    '....t....',
+  ], { a: T[0], b: T[1], t: T[2] });
+  return b;
+}
+
+function bushSprite(T) {
+  const b = new Buf(9, 6);
+  b.map([
+    '..aaab...',
+    '.aaaabb..',
+    'aaaaabbb.',
+    'aaaabbbbb',
+    '.aabbbbb.',
+    '...t.t...',
+  ], { a: T[0], b: T[1], t: T[2] });
+  return b;
+}
+
+const BIRD_FRAMES = [
+  ['x...x', '.x.x.', '..x..'],
+  ['.....', 'xx.xx', '..x..'],
+];
+
+function buildingSprite(P, seed = 3) {
+  const B = P.building;
+  const W = 48, H = 30;
+  const b = new Buf(W, H);
+  const r = rng(seed);
+  // Roof slab
+  b.rect(0, 7, W, 2, B[2]);
+  b.rect(1, 6, W - 2, 1, B[1]);
+  // Wall
+  b.rect(1, 9, W - 2, H - 9, B[1]);
+  b.rect(1, 9, W - 2, 1, B[0]);
+  b.rect(W - 3, 9, 2, H - 9, B[2]);
+  b.rect(1, 9, 1, H - 9, B[0]);
+  // Windows
+  for (const wy of [12, 19]) {
+    for (let wx = 4; wx < W - 8; wx += 7) {
+      if (wx >= 20 && wx <= 27 && wy === 19) continue;
+      b.rect(wx, wy, 5, 4, B[2]);
+      const lit = P.windowLit ? r() > 0.35 : true;
+      const glass = lit ? P.window[0] : P.window[1];
+      b.rect(wx + 1, wy + 1, 3, 2, glass);
+      if (!P.windowLit) b.set(wx + 1, wy + 1, '#ffffff');
+    }
+  }
+  // Door
+  b.rect(21, 22, 6, 8, B[2]);
+  b.rect(22, 23, 4, 7, P.windowLit ? P.window[0] : P.window[1]);
+  // Dish antenna
+  b.rect(38, 2, 1, 5, B[2]);
+  b.map([
+    'aaaaaaa',
+    '.abbbb.',
+    '..bbb..',
+  ], { a: B[0], b: B[2] }, 35, 0);
+  b.set(38, 0, B[2]);
+  // Antenna mast
+  b.rect(8, 0, 1, 6, B[2]);
+  b.set(8, 0, P.windowLit ? '#ff4040' : B[2]);
+  return b;
+}
+
+function smokePuff(Sm, r) {
+  const s = Math.ceil(r) * 2 + 1;
+  const b = new Buf(s, s);
+  const c = Math.ceil(r);
+  for (let y = -c; y <= c; y++)
+    for (let x = -c; x <= c; x++) {
+      const d = Math.sqrt(x * x + y * y);
+      if (d > r) continue;
+      const lit = (-x - y) / (r * 1.4) + 0.2;
+      const col = lit > 0.35 ? Sm[0] : lit > -0.3 + (bayer(x + c, y + c) - 0.5) * 0.3 ? Sm[1] : Sm[2];
+      b.set(c + x, c + y, col);
+    }
+  return b;
+}
+
+// ---------- Space ----------
+
+/**
+ * A shaded planet. colors = [highlight, base, shade, deep shade].
+ * Options: bands (gas giant stripes), ring {colors:[a,b], tilt}, craters.
+ */
+function planetSprite(r, colors, opts = {}) {
+  const ring = opts.ring;
+  const rx = ring ? Math.round(r * 1.9) : r;
+  const pad = 2;
+  const W = rx * 2 + pad * 2 + 1, H = r * 2 + pad * 2 + 1;
+  const cx = Math.floor(W / 2), cy = Math.floor(H / 2);
+  const b = new Buf(W, H);
+  const L = [-0.62, -0.5, 0.6];
+  const ll = Math.hypot(...L);
+  const ringPx = (front) => {
+    if (!ring) return;
+    const ry = Math.max(2, Math.round(r * (ring.tilt ?? 0.32)));
+    for (let a = 0; a < 720; a++) {
+      const t = (a / 720) * Math.PI * 2;
+      for (const k of [0, 1, 2]) {
+        const x = Math.round(cx + Math.cos(t) * (rx - k));
+        const y = Math.round(cy + Math.sin(t) * (ry - k * 0.35));
+        const isFront = Math.sin(t) >= 0;
+        if (isFront !== front) continue;
+        if (!front && (x - cx) ** 2 + (y - cy) ** 2 <= r * r) continue;
+        b.set(x, y, ring.colors[k === 1 ? 0 : 1]);
+      }
+    }
+  };
+  ringPx(false);
+  for (let y = -r; y <= r; y++)
+    for (let x = -r; x <= r; x++) {
+      if (x * x + y * y > r * r) continue;
+      const nx = x / r, ny = y / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+      let d = (nx * L[0] + ny * L[1] + nz * L[2]) / ll;
+      if (opts.bands) d += 0.28 * Math.sin(ny * 9 + vnoise(nx * 3, ny * 6, 4) * 3) * 0.6;
+      if (opts.mottled) d += (fbm(x * 0.25 + 10, y * 0.25, 9, 3) - 0.5) * 0.5;
+      const v = (d + 0.35) * 2.6 + (bayer(x + cx, y + cy) - 0.5) * 0.9;
+      const idx = Math.max(0, Math.min(3, 3 - Math.floor(v)));
+      b.set(cx + x, cy + y, colors[idx]);
+    }
+  if (opts.craters) {
+    const rr = rng(opts.craters);
+    for (let i = 0; i < 4; i++) {
+      const a = rr() * 6.28, d = rr() * r * 0.6, cr = 1 + rr() * r * 0.18;
+      const px = Math.round(cx + Math.cos(a) * d), py = Math.round(cy + Math.sin(a) * d);
+      for (let y = -cr; y <= cr; y++)
+        for (let x = -cr; x <= cr; x++)
+          if (x * x + y * y <= cr * cr && b.has(px + x, py + y)) b.set(px + x, py + y, x + y > 0 ? colors[3] : colors[2]);
+      b.set(px + Math.round(cr * 0.7), py + Math.round(cr * 0.7), colors[0]);
+    }
+  }
+  ringPx(true);
+  b.cx = cx;
+  b.cy = cy;
+  return b;
+}
+
+/** A lumpy shaded asteroid. colors = [hi, base, shade, outline]. */
+function rockSprite(r, colors, seed) {
+  const s = Math.ceil(r * 1.3) * 2 + 3;
+  const b = new Buf(s, s);
+  const c = Math.floor(s / 2);
+  const rad = (a) => r * (0.78 + 0.38 * vnoise(Math.cos(a) * 2 + 5, Math.sin(a) * 2 + 5, seed));
+  for (let y = -c; y <= c; y++)
+    for (let x = -c; x <= c; x++) {
+      const d = Math.hypot(x, y);
+      const rr = rad(Math.atan2(y, x));
+      if (d > rr) continue;
+      const edge = d > rr - 1;
+      const lit = (-x * 0.7 - y * 0.7) / r + (fbm(x * 0.5, y * 0.5, seed, 2) - 0.5) * 0.8;
+      const col = edge ? colors[3] : lit > 0.35 ? colors[0] : lit > -0.35 + (bayer(x + c, y + c) - 0.5) * 0.4 ? colors[1] : colors[2];
+      b.set(c + x, c + y, col);
+    }
+  // A crater
+  const cxp = c + Math.round(r * 0.2), cyp = c + Math.round(r * 0.1);
+  if (r >= 4) {
+    b.set(cxp, cyp, colors[2]);
+    b.set(cxp + 1, cyp, colors[2]);
+    b.set(cxp, cyp + 1, colors[0]);
+  }
+  return b;
+}
+
+return { rocketSprite, NOZZLES, ROCKET_W, ROCKET_H };
+})();
+
+// ---- ../js/render/closeup.js
+__mods["../js/render/closeup.js"] = (() => {
+// The Classic rocket drawn close up, for the launch pad camera: the same shapes as its 38x74 sprite,
+// redrawn s times bigger with detail that only shows up close (panel seams, rivets, frost on the fuel
+// tanks, ribbed nozzles, the pilot's helmet in the window and the game's name down the core).
+const { Buf, bayer, fbm, lerpHex, toU32 } = __mods["../js/render/pixel.js"];
+
+// Margins around the 38x74 grid (in grid units): the fins stick out a little past it.
+const CLASSIC_OX = 2, CLASSIC_OY = 1;
+
+const GLYPHS = {
+  C: ['111', '100', '100', '100', '111'], A: ['010', '101', '111', '101', '101'], L: ['100', '100', '100', '100', '111'],
+  U: ['101', '101', '101', '101', '111'], N: ['101', '111', '111', '111', '101'], T: ['111', '010', '010', '010', '010'],
+};
+
+function outline(b, o) {
+  const q = b.u32.slice(), oc = toU32(o);
+  for (let y = 0; y < b.h; y++)
+    for (let x = 0; x < b.w; x++) {
+      if (!q[y * b.w + x]) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= b.w || Y >= b.h || !q[Y * b.w + X]) { b.u32[y * b.w + x] = oc; break; }
+      }
+    }
+}
+
+/**
+ * R = the palette's rocket colours (with the paint job applied), s = pixels per grid unit (> 1),
+ * frost = ice on the tanks (before liftoff), helmet = 14x14 colours of the pilot's helmet, or null.
+ * Returns a Buf whose (0, 0) is grid point (-CLASSIC_OX, -CLASSIC_OY).
+ */
+function classicCloseup(R, s, frost, helmet) {
+  const E = R.eng, OX = CLASSIC_OX, OY = CLASSIC_OY;
+  const CW = Math.ceil((38 + 2 * OX) * s), CH = Math.ceil((74 + 2 * OY) * s);
+  const mk = () => new Buf(CW, CH);
+  const dark = (c, k = 0.3) => lerpHex(c, '#000000', k);
+  const BASE = [R.sh2, R.sh, R.base, R.hi], ACC = [dark(R.accSh), R.accSh, R.acc, R.accHi];
+  const BACK = [dark(R.sh2, 0.2), R.sh2, R.sh, R.base], BACC = [dark(R.accSh, 0.45), dark(R.accSh), R.accSh, R.acc];
+  const FROST = [lerpHex(R.hi, R.glass, 0.3), R.hi];
+  const fine = s >= 1.8;
+
+  // Fill pixels covering a grid rectangle; fn(gx, gy, X, Y) returns a colour or null.
+  function area(b, x0, y0, x1, y1, fn) {
+    for (let Y = Math.max(0, Math.floor((y0 + OY) * s)); Y < Math.min(b.h, Math.ceil((y1 + OY) * s)); Y++)
+      for (let X = Math.max(0, Math.floor((x0 + OX) * s)); X < Math.min(b.w, Math.ceil((x1 + OX) * s)); X++) {
+        const c = fn((X + 0.5) / s - OX, (Y + 0.5) / s - OY, X, Y);
+        if (c) b.set(X, Y, c);
+      }
+  }
+  // A shape that is round around a vertical axis: hwf(gy) = half width; colf picks the colour from the
+  // shade band k (0 dark .. 3 lit) and n (-1..1 across).
+  function lathe(b, cx, y0, y1, hwf, colf) {
+    for (let Y = Math.floor((y0 + OY) * s); Y < Math.ceil((y1 + OY) * s); Y++) {
+      const wy = (Y + 0.5) / s - OY;
+      if (wy < y0 || wy >= y1) continue;
+      const hw = hwf(wy);
+      for (let X = Math.floor((cx - hw + OX) * s); X < Math.ceil((cx + hw + OX) * s); X++) {
+        const wx = (X + 0.5) / s - OX, n = (wx - cx) / hw;
+        if (n < -1 || n >= 1) continue;
+        const tt = (n + 1) / 2 + (fine ? (bayer(X, Y) - 0.5) * 0.07 : 0);
+        let k = tt < 0.2 ? 3 : tt > 0.72 ? 1 : 2;
+        if (fine && tt > 0.87) k = 0;
+        const c = colf(wx, wy, n, k, X, Y);
+        if (c) b.set(X, Y, c);
+      }
+    }
+  }
+  const cone = (y0, h, hw) => (wy) => hw * Math.min(1, Math.pow((wy - y0 + 0.5) / h, 0.65));
+  const inBand = (wy, bands) => bands.some(([a, c]) => wy >= a && wy < c);
+  const onRow = (wy, rows) => rows.some((r) => Math.abs(wy - r) < 0.5 / s);
+  const rivet = (wx) => (((wx * 1.25) % 1) + 1) % 1 < 1 / s;
+  // A tank: bands in the accent colour, and up close, seams, rivets and frost
+  const tank = (ramp, acc, bands, seams, rivets, frostRange) => (wx, wy, n, k, X, Y) => {
+    if (inBand(wy, bands)) {
+      if (fine && onRow(wy, rivets.filter((r) => inBand(r, bands))) && rivet(wx)) return k >= 2 ? acc[1] : acc[3];
+      return acc[k];
+    }
+    if (frost && frostRange && wy > frostRange[0] && wy < frostRange[1]) {
+      const f = fbm(wx * 0.7, wy * 0.45, 3, 3);
+      if (f > 0.55 + (bayer(X, Y) - 0.5) * 0.08) return FROST[f > 0.61 ? 1 : 0];
+    }
+    let kk = k;
+    if (fine) {
+      if (onRow(wy, seams) || Math.abs(n - 0.4) < 0.5 / (s * 6)) kk = Math.max(0, kk - 1);
+      if (onRow(wy, rivets) && rivet(wx)) return kk >= 2 ? ramp[1] : ramp[3];
+    }
+    return ramp[kk];
+  };
+  // Engine bell, ribbed up close
+  const bell = (b, cx, y0, y1, hw0, hw1) => lathe(b, cx, y0, y1, (wy) => hw0 + ((hw1 - hw0) * (wy - y0)) / (y1 - y0), (wx, wy, n) => {
+    if (fine && wy > y1 - 0.7) return E[0];
+    if (fine && Math.abs(n) < 0.85 && ((((wx - cx) % 1) + 1) % 1) < 1 / s) return E[2];
+    return n < -0.45 ? E[0] : n > 0.45 ? E[2] : E[1];
+  });
+
+  // Outer boosters (further back, so a shade darker), with fins
+  const outer = (cx, side) => {
+    const b = mk();
+    lathe(b, cx, 36, 44, cone(36, 8, 3), (wx, wy, n, k) => BACC[k]);
+    lathe(b, cx, 44, 66, () => 3, tank(BACK, BACC, [[44, 46], [61, 62]], [52], [46.6, 60.4], [48, 59]));
+    bell(b, cx, 66, 69, 2, 3);
+    const fx = side < 0 ? cx - 3 : cx + 3;
+    area(b, fx - 3.5, 56, fx + 3.5, 66, (wx, wy) => {
+      const fw = Math.min(3.2, 1 + (wy - 56) * 0.3), d = side < 0 ? fx - wx : wx - fx;
+      if (d < 0 || d > fw) return null;
+      return fine && d < 0.6 ? (side < 0 ? R.accHi : R.acc) : side < 0 ? R.acc : R.accSh;
+    });
+    outline(b, R.o);
+    return b;
+  };
+  const inner = (cx) => {
+    const b = mk();
+    lathe(b, cx, 28, 36, cone(28, 8, 3), (wx, wy, n, k) => ACC[k]);
+    lathe(b, cx, 36, 66, () => 3, tank(BASE, ACC, [[36, 38], [60, 61]], [44, 52], [38.6, 59.4], [46, 58]));
+    bell(b, cx, 66, 69, 2, 3);
+    outline(b, R.o);
+    return b;
+  };
+  const core = mk();
+  lathe(core, 19, 0, 16, cone(0, 16, 6), (wx, wy, n, k) => ACC[k]);
+  lathe(core, 19, 16, 68, () => 6, tank(BASE, ACC, [[16, 18], [42, 45], [62, 64]], [30, 36, 50, 56], [18.6, 41.4, 45.6, 61.4], [46, 61.5]));
+  bell(core, 19, 68, 73, 3, 5);
+  outline(core, R.o);
+
+  // Window, with the pilot's helmet behind the glass once there is room for it
+  const wcx = 19, wcy = 25, glassIn = lerpHex(R.frame, R.glass, 0.4);
+  area(core, wcx - 3.8, wcy - 3.8, wcx + 3.8, wcy + 3.8, (wx, wy, X, Y) => {
+    const dx = wx - wcx, dy = wy - wcy, d = Math.hypot(dx, dy);
+    if (d >= 3.6) return null;
+    if (d >= 2.5) {
+      if (fine && d > 3.6 - 1 / s) return R.o;
+      if (s >= 2.4) for (let i = 0; i < 8; i++) { // bolts
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        if (Math.hypot(dx - Math.cos(a) * 3.05, dy - Math.sin(a) * 3.05) < 0.3) return R.hi;
+      }
+      const l = (-dx - dy) / d;
+      return l > 0.4 ? lerpHex(R.frame, R.hi, 0.35) : l < -0.4 ? dark(R.frame) : R.frame;
+    }
+    if (fine && d > 1.45 && d < 1.95 && dx < -0.35 && dy < -0.35) return R.glassHi;
+    if (fine && Math.hypot(dx + 0.9, dy + 0.9) < 0.35) return R.glassHi;
+    if (!fine && dx < -0.5 && dy < -0.5 && d < 1.7) return R.glassHi;
+    if (s >= 2.4 && helmet) {
+      const hx = Math.floor(X - (wcx + OX) * s + 7), hy = Math.floor(Y - (wcy + OY) * s + 6);
+      if (hx >= 0 && hy >= 0 && hx < 14 && hy < 14 && helmet[hy * 14 + hx]) return helmet[hy * 14 + hx];
+      return glassIn;
+    }
+    return (dx + dy) / 2.5 + (bayer(X, Y) - 0.5) * 0.5 > 0.35 ? lerpHex(R.glass, R.frame, 0.4) : R.glass;
+  });
+
+  // The game's name painted down the core, reading bottom to top
+  if (s >= 2.6) {
+    const x0 = Math.round((17 + OX) * s) - 2, yb = Math.round((35.6 + OY) * s) + 18;
+    [...'CALCUNAUT'].forEach((ch, i) => GLYPHS[ch].forEach((row, gy) => [...row].forEach((v, gx) => {
+      if (v === '1') core.set(x0 + gy, yb - i * 4 - (2 - gx) - 1, R.accSh);
+    })));
+  }
+
+  const full = mk();
+  for (const part of [outer(6, -1), outer(32, 1), inner(10), inner(28), core]) full.blit(part, 0, 0);
+  return full;
+}
+
+return { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS };
+})();
+
+// ---- ../js/render/rockets.js
+__mods["../js/render/rockets.js"] = (() => {
+// The rocket designs players can unlock. Every design sits on the same 38x74 grid with
+// five boosters (0 outer left, 1 inner left, 2 core, 3 inner right, 4 outer right),
+// so the scene can swap one for another. A design with no side boosters (Apollo 11) uses
+// the four side parts for its first stage instead, and drops them together. Each design
+// also has its own way of letting go of its boosters (sep) when it reaches space.
+const { Buf, bayer, fbm, lerpHex, toU32 } = __mods["../js/render/pixel.js"];
+const { rocketSprite, NOZZLES, ROCKET_W: W, ROCKET_H: H } = __mods["../js/render/sprites.js"];
+const { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS } = __mods["../js/render/closeup.js"];
+
+/**
+ * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
+ * Unlocks are spread out (every other milestone) so new designs stay a long-term goal.
+ * Order here is the order the home screen cycles through.
+ */
+const ROCKETS = [
+  { id: 'classic', name: 'Classic', unlock: null },
+  { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
+  { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
+  { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
+  { id: 'nova', name: 'Nova', unlock: 6 }, // Uranus
+  { id: 'apollo', name: 'Apollo 11', unlock: 8 }, // Pluto
+];
+
+const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
+
+/**
+ * Paint jobs: a 4-colour ramp (dark..light) that replaces each design's main colour (the Classic's
+ * red trim, Bubble Buddy's mint body, Tin Toy's red, Heavy Lifter's orange tank, Nova's neon, Apollo 11's black roll pattern and fins).
+ * rank = index into RANKS (hangar.js) that unlocks the paint, or null if always available.
+ */
+const PAINTS = [
+  { id: 'factory', name: 'Factory', rank: null, ramp: null, swatch: ['#e8454a', '#5ee0c8', '#ffa040'] },
+  { id: 'ocean', name: 'Ocean', rank: 1, ramp: ['#1a3a7a', '#2a6ad0', '#4aa8f0', '#a8e0ff'] },
+  { id: 'sunset', name: 'Sunset', rank: 2, ramp: ['#8a2a1a', '#e0602a', '#ffa040', '#ffe0a0'] },
+  { id: 'lime', name: 'Lime', rank: 3, ramp: ['#2a6a1a', '#4ab02a', '#8ae04a', '#d8ffa0'] },
+  { id: 'grape', name: 'Grape', rank: 4, ramp: ['#3a1a6a', '#7040c0', '#a878f0', '#e0c8ff'] },
+  { id: 'gold', name: 'Gold', rank: 5, ramp: ['#7a5010', '#c89020', '#f0c840', '#fff4a0'] },
+];
+
+const paintById = (id) => PAINTS.find((p) => p.id === id) || PAINTS[0];
+
+// ---------------------------------------------------------------- drawing helpers
+// The designs are written on the 38x74 grid. For a close-up they are drawn again S pixels per grid
+// unit: round shapes, discs and polygons come out smooth at that size, and single grid cells set by
+// hand become S x S blocks.
+
+let S = 1;
+
+/** A buffer for one part at the current scale; set() fills a whole grid cell, px() one pixel. */
+class GridBuf extends Buf {
+  constructor() {
+    super(Math.ceil(W * S), Math.ceil(H * S));
+    this.s = S;
+  }
+  set(x, y, col) {
+    const s = this.s;
+    if (s === 1) return super.set(x, y, col);
+    for (let Y = Math.round(y * s); Y < Math.round((y + 1) * s); Y++)
+      for (let X = Math.round(x * s); X < Math.round((x + 1) * s); X++) super.set(X, Y, col);
+  }
+  px(X, Y, col) {
+    super.set(X, Y, col);
+  }
+}
+
+const dk = (r) => [lerpHex(r[0], '#000000', 0.35), r[0], r[1], r[2]];
+
+/** A shape that is round around a vertical axis. wf(row) = width, rf(row, n) = 4-colour ramp (dark..light), n = -1..1 across. */
+function lathe(b, cx, y0, h, wf, rf) {
+  if (S !== 1) return latheScaled(b, cx, y0, h, wf, rf);
+  for (let r = 0; r < h; r++) {
+    const w = Math.max(2, 2 * Math.round(wf(r) / 2));
+    const x0 = cx - w / 2;
+    for (let i = 0; i < w; i++) {
+      const n = ((i + 0.5) / w) * 2 - 1;
+      const ramp = rf(r, n);
+      if (!ramp) continue;
+      const light = Math.max(0, -n * 0.55 + Math.sqrt(Math.max(0, 1 - n * n)) * 0.84);
+      const k = Math.max(0, Math.min(3, Math.floor(light * 3.2 + (bayer(x0 + i, y0 + r) - 0.5) * 0.8)));
+      b.set(x0 + i, y0 + r, ramp[k]);
+    }
+  }
+}
+
+/** The same at S pixels per grid unit: widths blend smoothly from row to row, and the shading is finer. */
+function latheScaled(b, cx, y0, h, wf, rf) {
+  const wAt = (r) => wf(Math.max(0, Math.min(h - 1, r)));
+  for (let Y = Math.floor(y0 * S); Y < Math.ceil((y0 + h) * S); Y++) {
+    const yc = (Y + 0.5) / S - y0;
+    if (yc < 0 || yc >= h) continue;
+    const u = yc - 0.5, r0 = Math.floor(u), f = u - r0;
+    const hw = Math.max(1, wAt(r0) * (1 - f) + wAt(r0 + 1) * f) / 2;
+    for (let X = Math.floor((cx - hw) * S); X < Math.ceil((cx + hw) * S); X++) {
+      const n = ((X + 0.5) / S - cx) / hw;
+      if (n < -1 || n >= 1) continue;
+      const ramp = rf(Math.floor(yc), n);
+      if (!ramp) continue;
+      const light = Math.max(0, -n * 0.55 + Math.sqrt(Math.max(0, 1 - n * n)) * 0.84);
+      const k = Math.max(0, Math.min(3, Math.floor(light * 3.2 + (bayer(X, Y) - 0.5) * 0.5)));
+      b.px(X, Y, ramp[k]);
+    }
+  }
+}
+
+/** Filled circle around a continuous centre (cx, cy). */
+function disc(b, cx, cy, r, col) {
+  for (let Y = Math.floor((cy - r) * S); Y <= Math.ceil((cy + r) * S); Y++)
+    for (let X = Math.floor((cx - r) * S); X <= Math.ceil((cx + r) * S); X++)
+      if (((X + 0.5) / S - cx) ** 2 + ((Y + 0.5) / S - cy) ** 2 <= r * r) b.px(X, Y, col);
+}
+
+function poly(b, pts, col) {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  for (let Y = Math.floor(Math.min(...ys) * S); Y <= Math.ceil(Math.max(...ys) * S); Y++)
+    for (let X = Math.floor(Math.min(...xs) * S); X <= Math.ceil(Math.max(...xs) * S); X++) {
+      const px = (X + 0.5) / S, py = (Y + 0.5) / S;
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (inside && X >= 0) b.px(X, Y, col);
+    }
+}
+
+/** Darken every edge pixel to the outline colour, except glowing pixels listed in keep. */
+function outline(b, o, keep = []) {
+  const q = b.u32.slice();
+  const k = new Set(keep.map(toU32));
+  const oc = toU32(o);
+  const w = b.w, h = b.h;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const v = q[y * w + x];
+      if (!v || k.has(v)) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= w || Y >= h || !q[Y * w + X]) { b.u32[y * w + x] = oc; break; }
+      }
+    }
+}
+
+const nb = () => new GridBuf();
+
+// ---------------------------------------------------------------- close-up detail
+// Drawn only in close-ups (CU is set): frost on the tanks, and from 1.8x panel seams, rivets, ribbed
+// nozzles and each design's own touches; from 2.4x the pilot's helmet in a window that is big enough.
+
+let CU = null; // { frost, helmet } while a close-up is being drawn
+const fine = () => CU && S >= 1.8;
+const roomy = () => CU && S >= 2.4;
+
+/** Recolour pixels already drawn in a grid rectangle: fn(gx, gy, X, Y, v) returns a colour, or null to leave it. */
+function touch(b, x0, y0, x1, y1, fn) {
+  for (let Y = Math.max(0, Math.floor(y0 * S)); Y < Math.min(b.h, Math.ceil(y1 * S)); Y++)
+    for (let X = Math.max(0, Math.floor(x0 * S)); X < Math.min(b.w, Math.ceil(x1 * S)); X++) {
+      const v = b.u32[Y * b.w + X];
+      if (!v) continue;
+      const c = fn((X + 0.5) / S, (Y + 0.5) / S, X, Y, v);
+      if (c) b.px(X, Y, c);
+    }
+}
+
+/** Fill pixels in a grid rectangle, drawn or not: fn(gx, gy, X, Y) returns a colour, or null. */
+function area(b, x0, y0, x1, y1, fn) {
+  for (let Y = Math.max(0, Math.floor(y0 * S)); Y < Math.min(b.h, Math.ceil(y1 * S)); Y++)
+    for (let X = Math.max(0, Math.floor(x0 * S)); X < Math.min(b.w, Math.ceil(x1 * S)); X++) {
+      const c = fn((X + 0.5) / S, (Y + 0.5) / S, X, Y);
+      if (c) b.px(X, Y, c);
+    }
+}
+
+/**
+ * Steps along the ramps a design is painted with: sh(v, -1) is the colour one shade darker than pixel v
+ * (null if v is in none of them), sh.level(v) its place in its ramp (0..3, or -1), sh.in(v, ramp) whether it is in that one.
+ */
+function shifter(...ramps) {
+  const m = new Map();
+  for (const r of ramps) r.forEach((c, i) => { const u = toU32(c); if (!m.has(u)) m.set(u, [r, i]); });
+  const sh = (v, d) => { const e = m.get(v); return e ? e[0][Math.max(0, Math.min(3, e[1] + d))] : null; };
+  sh.level = (v) => (m.has(v) ? m.get(v)[1] : -1);
+  sh.in = (v, ...rs) => rs.some((r) => r.some((c) => toU32(c) === v));
+  return sh;
+}
+
+const onRow = (gy, rows) => rows.some((r) => Math.abs(gy - r) < 0.5 / S);
+const every = (g, gap, from = 0) => ((((g - from) / gap) % 1) + 1) % 1 < 1 / (S * gap);
+
+/** Panel seams: a shade darker along each row in rows. */
+function seams(b, sh, x0, x1, rows, only) {
+  if (!fine()) return;
+  for (const r of rows) touch(b, x0, r - 0.5, x1, r + 0.5, (gx, gy, X, Y, v) => (onRow(gy, [r]) && (!only || sh.in(v, ...only)) ? sh(v, -1) : null));
+}
+
+/** Rows of rivets: dark dots on the lit side, light dots in the shade. */
+function rivets(b, sh, x0, x1, rows, gap = 0.8) {
+  if (!fine()) return;
+  for (const r of rows) touch(b, x0, r - 0.5, x1, r + 0.5, (gx, gy, X, Y, v) => {
+    if (!onRow(gy, [r]) || !every(gx, gap, 0.3)) return null;
+    const l = sh.level(v);
+    return l < 0 ? null : l >= 2 ? sh(v, 1 - l) : sh(v, 3 - l);
+  });
+}
+
+/** Vertical stringers (corrugation) every gap grid units, a shade darker. */
+function stringers(b, sh, x0, y0, x1, y1, gap = 1) {
+  if (!fine()) return;
+  touch(b, x0, y0, x1, y1, (gx, gy, X, Y, v) => (every(gx, gap, 0.5) ? sh(v, -1) : null));
+}
+
+/** An engine bell, ribbed, with a dark rim at the bottom. */
+function ribs(b, sh, cx, y0, y1) {
+  if (!fine()) return;
+  touch(b, cx - 6, y0, cx + 6, y1, (gx, gy, X, Y, v) => {
+    if (gy > y1 - 0.6) return sh(v, -3);
+    return every(gx, 1, cx) ? sh(v, 1) : null;
+  });
+}
+
+/** Ice on a tank before liftoff, in patches; only on pixels in the ramps listed (all, if none). */
+function frost(b, T, sh, x0, y0, x1, y1, seed, only = null, k = 0.56) {
+  if (!CU || !CU.frost) return;
+  const F = [T('#c4ecff'), T('#ffffff')];
+  touch(b, x0, y0, x1, y1, (gx, gy, X, Y, v) => {
+    if (only && !sh.in(v, ...only)) return null;
+    const f = fbm(gx * 0.7, gy * 0.45, seed, 3);
+    return f > k + (bayer(X, Y) - 0.5) * 0.08 ? F[f > k + 0.06 ? 1 : 0] : null;
+  });
+}
+
+/** Little round bolts on a window's frame. */
+function bolts(b, cx, cy, r, n, rad, col, a0 = 0.39) {
+  if (!roomy()) return;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2;
+    disc(b, cx + Math.cos(a) * r, cy + Math.sin(a) * r, rad, col);
+  }
+}
+
+/** The pilot's helmet behind round glass of radius r (from 2.4x, when the close-up has a helmet). */
+function pilot(b, cx, cy, r, glass, glint, dy = 0) {
+  if (!roomy() || !CU.helmet) return false;
+  const h = CU.helmet;
+  area(b, cx - r, cy - r, cx + r, cy + r, (gx, gy, X, Y) => {
+    const dx = gx - cx, dyy = gy - cy, d = Math.hypot(dx, dyy);
+    if (d >= r) return null;
+    if (d > r - 0.9 && d < r - 0.45 && dx < -0.3 && dyy < -0.3) return glint; // reflection along the rim
+    const hx = Math.floor(X - cx * S + 7), hy = Math.floor(Y - (cy + dy) * S + 6);
+    if (hx >= 0 && hy >= 0 && hx < 14 && hy < 14 && h[hy * 14 + hx]) return h[hy * 14 + hx];
+    return glass;
+  });
+  return true;
+}
+
+/** Text painted down a tank, reading bottom to top, centred on (cx, cy); from 2.6x. */
+function vtext(b, text, cx, cy, col) {
+  if (!CU || S < 2.6) return;
+  const x0 = Math.round(cx * S - 2.5), yb = Math.round(cy * S + text.length * 2);
+  [...text].forEach((ch, i) => GLYPHS[ch].forEach((row, gy) => [...row].forEach((v, gx) => {
+    if (v === '1') b.px(x0 + gy, yb - i * 4 - (2 - gx) - 1, col);
+  })));
+}
+
+/** A soft glow on the hull pixels (in the ramps listed) touching a glowing pixel. */
+function glowAround(b, sh, hull, neon, col) {
+  if (!fine()) return;
+  const q = b.u32.slice(), ns = new Set(neon.map(toU32)), w = b.w, h = b.h;
+  for (let Y = 0; Y < h; Y++)
+    for (let X = 0; X < w; X++) {
+      const v = q[Y * w + X];
+      if (!v || ns.has(v)) continue;
+      const near = (X > 0 && ns.has(q[Y * w + X - 1])) || (X < w - 1 && ns.has(q[Y * w + X + 1]))
+        || (Y > 0 && ns.has(q[(Y - 1) * w + X])) || (Y < h - 1 && ns.has(q[(Y + 1) * w + X]));
+      if (near && sh.in(v, ...hull)) b.px(X, Y, col);
+    }
+}
+
+/** A five-pointed star of radius r. */
+function star(b, cx, cy, r, col) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r;
+    pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+  }
+  poly(b, pts, col);
+}
+
+// ---------------------------------------------------------------- designs
+// Each takes T (a colour tint for the time of day) and returns { parts: [5 Bufs], nozzles, o, keep }, plus, optionally:
+//   sep: how the side parts leave at separation (see SEP_STYLES; the Classic tumbles them outward, 'spread')
+//   coreNozzle: where the core's flame comes from once the side parts are gone
+//   tower: the escape tower's height in rows at the top of the core, jettisoned once in space
+//   glow: [bright, main, accent] colours for effects such as the drones' neon streaks
+
+/**
+ * spread: tumble outward (Classic). drop: the whole first stage falls straight down (Apollo 11).
+ * pop: pods wobble and burst into bubbles (Bubble Buddy). spring: pods shoot out on springs (Tin Toy).
+ * chute: boosters peel away and drift down on parachutes (Heavy Lifter). drones: boosters fly off lit (Nova).
+ */
+const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones'];
+
+function bubble(T, paint) {
+  const o = T('#1e2440');
+  const Mn = (paint || ['#1a6a78', '#2ea8a0', '#5ee0c8', '#b0fff0']).map(T);
+  const Y = ['#9a6018', '#e0a020', '#ffd84a', '#fff8b0'].map(T);
+  const P = ['#7a2448', '#c83a6a', '#ff6a9a', '#ffb8d4'].map(T);
+  const M = ['#4a4e70', '#7a80a8', '#b0b6d8', '#e0e4f8'].map(T);
+  const c = nb();
+  for (let y = 3; y < 7; y++) c.set(18, y, M[1]);
+  disc(c, 18.5, 2, 1.7, P[2]);
+  c.set(18, 1, P[3]);
+  lathe(c, 19, 6, 10, (r) => 16 * Math.sqrt(Math.max(0, 1 - ((9.5 - r) / 10) ** 2)), () => Mn);
+  lathe(c, 19, 16, 41, () => 16, (r) => (r >= 30 && r < 33 ? P : Mn));
+  lathe(c, 19, 57, 9, (r) => 16 - r * 0.75, () => Y);
+  lathe(c, 19, 66, 4, (r) => 6 + r, () => M);
+  // Bubble window with a little astronaut
+  disc(c, 19, 26, 5.9, Y[1]);
+  disc(c, 19, 26, 5.1, Y[2]);
+  disc(c, 19, 26, 4.3, T('#c8f0ff'));
+  disc(c, 19, 27, 3.1, T('#ffffff'));
+  c.set(21, 27, T('#d8dcef'));
+  c.set(21, 28, T('#d8dcef'));
+  for (let x = 17; x < 21; x++) { c.set(x, 26, T('#2a3a6a')); c.set(x, 27, T('#2a3a6a')); }
+  c.set(17, 26, T('#8ad8ff'));
+  c.set(16, 23, T('#ffffff'));
+  c.set(17, 22, T('#ffffff'));
+  ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'].forEach((row, y) =>
+    [...row].forEach((ch, x) => { if (ch === '#') c.set(16 + x, 36 + y, y < 2 ? Y[3] : Y[2]); }));
+  const side = (cx, y0, back, d) => {
+    const b = nb(), yy = back ? dk(Y) : Y, pp = back ? dk(P) : P, h = 66 - (y0 + 4);
+    lathe(b, cx, y0, 4, (r) => 6 * Math.sqrt(Math.max(0, 1 - ((3.5 - r) / 4) ** 2)), () => yy);
+    lathe(b, cx, y0 + 4, h, () => 6, (r) => ((r >= 3 && r < 5) || r >= h - 3 ? pp : yy));
+    lathe(b, cx, 66, 3, (r) => 4 + r, () => (back ? dk(M) : M));
+    if (d) poly(b, [[cx + 3 * d, 52], [cx + 5 * d, 56], [cx + 5 * d, 68], [cx + 3 * d, 66]], pp[2]);
+    if (CU) {
+      const sh = shifter(yy, pp, back ? dk(M) : M);
+      frost(b, T, sh, 0, y0 + 10, W, 63, 3 + cx, [yy], 0.59);
+      rivets(b, sh, 0, W, [y0 + 8, 64.5]);
+      shine(b, sh, cx - 1.6, y0 + 2, 63, [yy], 0.3);
+      ribs(b, sh, cx, 66, 69);
+    }
+    return b;
+  };
+  // A cartoon shine: a bright streak down the lit side
+  const shine = (b, sh, x, y0, y1, only, hw = 0.4) =>
+    fine() && touch(b, x - hw, y0, x + hw, y1, (gx, gy, X, Yp, v) => (sh.in(v, ...only) ? lerpHex(sh(v, 3), T('#ffffff'), 0.6) : null));
+  if (CU) {
+    const sh = shifter(Mn, Y, P, M);
+    // The pilot in the bubble window, and bolts round its frame
+    pilot(c, 19, 26, 4.3, T('#7ac8ec'), T('#ffffff'), 0.5);
+    bolts(c, 19, 26, 5.5, 10, 0.3, Y[3]);
+    shine(c, sh, 14.4, 9, 44, [Mn]);
+    shine(c, sh, 14.4, 50, 56, [Mn]);
+    // Polka dots on the pink band
+    if (fine()) touch(c, 0, 46, W, 49, (gx, gy, X, Yp, v) => {
+      const dx = ((((gx - 12.6) % 2.6) + 2.6) % 2.6) - 1.3;
+      return sh.in(v, P) && Math.hypot(dx, gy - 47.5) < 0.6 ? P[3] : null;
+    });
+    seams(c, sh, 0, W, [16.5, 53], [Mn]);
+    frost(c, T, sh, 0, 49.5, W, 57, 7, [Mn]);
+    rivets(c, sh, 0, W, [58.6, 64.4]);
+    ribs(c, sh, 19, 66, 70);
+  }
+  return {
+    parts: [side(5, 36, true, -1), side(9, 30, false, 0), c, side(29, 30, false, 0), side(33, 36, true, 1)],
+    nozzles: [{ x: 5, y: 69, w: 4 }, { x: 9, y: 69, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 29, y: 69, w: 4 }, { x: 33, y: 69, w: 4 }],
+    sep: 'pop',
+    glow: ['#ffffff', Mn[3], Y[3]],
+    o,
+  };
+}
+
+function tin(T, paint) {
+  const o = T('#2a1420');
+  const R = (paint || ['#6a1830', '#a82838', '#e03c3c', '#ff7a6a']).map(T);
+  const C = ['#8a6a68', '#c8a888', '#f4dcb4', '#fff2d8'].map(T);
+  const M = ['#4a5478', '#8a98bc', '#ccd6ec', '#ffffff'].map(T);
+  const glass = T('#6adcff'), glint = T('#ffffff');
+  const c = nb();
+  lathe(c, 19, 0, 66,
+    (r) => (r < 30 ? 14 * Math.pow(Math.sin(((r + 1) / 30) * Math.PI / 2), 0.9) : 14 - ((r - 30) / 36) * 5),
+    (r) => (r < 11 || (r >= 45 && r < 49) || r >= 59 ? R : r < 13 ? M : C));
+  disc(c, 19, 22, 3.4, M[1]);
+  disc(c, 19, 22, 2.5, glass);
+  c.set(17, 20, glint); c.set(18, 20, glint); c.set(17, 21, glint);
+  disc(c, 19, 33, 2.7, M[1]);
+  disc(c, 19, 33, 1.8, glass);
+  c.set(18, 32, glint);
+  const fin = [[14, 50], [8, 63], [8, 70], [11, 70], [14, 64]];
+  poly(c, fin, R[2]);
+  poly(c, fin.map(([x, y]) => [38 - x, y]), R[1]);
+  for (let y = 48; y < 66; y++) { c.set(18, y, R[3]); c.set(19, y, R[1]); }
+  lathe(c, 19, 66, 4, (r) => 6 + r, () => M);
+  const pod = (cx, y0, back, d) => {
+    const b = nb(), rr = back ? dk(R) : R, mm = back ? dk(M) : M, h = 66 - y0;
+    lathe(b, cx, y0, h,
+      (r) => (r < 6 ? 6 * Math.sqrt(Math.max(0, 1 - ((6 - r) / 6.5) ** 2)) : r > h - 6 ? 6 - (r - (h - 6)) * 0.4 : 6),
+      (r) => (r < 6 || (r >= 12 && r < 14) ? rr : mm));
+    lathe(b, cx, 66, 3, (r) => 4 + r, () => mm);
+    if (d) poly(b, [[cx + 2 * d, 50], [cx + 6 * d, 58], [cx + 6 * d, 68], [cx + 2 * d, 64]], rr[2]);
+    if (CU) {
+      const sh = shifter(rr, mm);
+      frost(b, T, sh, 0, y0 + 15, W, 63, 5 + cx, [mm], 0.59);
+      rivets(b, sh, 0, W, [y0 + 13, y0 + 15, 62.5]);
+      seams(b, sh, 0, W, [y0 + 24], [mm]);
+      ribs(b, sh, cx, 66, 69);
+    }
+    return b;
+  };
+  if (CU) {
+    const sh = shifter(R, C, M);
+    const Yl = ['#a86a10', '#e0a020', '#ffd040', '#fff0a0'].map(T);
+    // The pilot at the top window; bolts round both
+    pilot(c, 19, 22, 2.5, lerpHex(M[1], glass, 0.4), glint);
+    bolts(c, 19, 22, 2.95, 8, 0.27, M[3]);
+    bolts(c, 19, 33, 2.25, 6, 0.22, M[3], 0);
+    // A printed star, like on a tin toy, and the tabs that hold the tin band on
+    if (fine()) {
+      star(c, 19, 40.2, 2.9, R[1]);
+      star(c, 19, 40.2, 2.15, Yl[2]);
+      star(c, 18.6, 39.6, 0.7, Yl[3]);
+      for (const tx of [15.4, 22.6])
+        touch(c, tx - 0.45, 45.3, tx + 0.45, 48.7, (gx) => (gx < tx - 0.15 ? R[3] : R[0]));
+    }
+    rivets(c, sh, 0, W, [11.5, 13.6, 44.4, 49.6, 58.4, 62.5]);
+    seams(c, sh, 0, W, [28], [C]);
+    frost(c, T, sh, 0, 50, W, 58.5, 9, [C]);
+    ribs(c, sh, 19, 66, 70);
+  }
+  return {
+    parts: [pod(6, 34, true, -1), pod(10, 26, false, 0), c, pod(28, 26, false, 0), pod(32, 34, true, 1)],
+    nozzles: [NOZZLES[0], NOZZLES[1], { x: 19, y: 70, w: 7 }, NOZZLES[3], NOZZLES[4]],
+    sep: 'spring',
+    o,
+  };
+}
+
+function heavy(T, paint) {
+  const o = T('#14141e');
+  const Wt = ['#8c92a8', '#c8ccd8', '#eef0f4', '#ffffff'].map(T);
+  const K = ['#101018', '#1c1e2a', '#2e3040', '#4a4e60'].map(T);
+  const O = (paint || ['#7a3a20', '#c0602a', '#f08a3c', '#ffb070']).map(T);
+  const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
+  const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
+  const Rd = ['#a02020', '#c83030', '#e84848', '#ff8080'].map(T);
+  const c = nb();
+  lathe(c, 19, 0, 8, (r) => (r === 2 || r === 3 ? 4 : 2), (r) => (r === 0 ? Rd : G)); // escape tower
+  lathe(c, 19, 8, 6, (r) => 4 + r * 1.2, () => Wt); // capsule
+  if (!fine()) c.set(17, 11, K[1]);
+  lathe(c, 19, 14, 2, () => 10, () => K);
+  lathe(c, 19, 16, 6, (r) => 10 + r * 0.4, () => Wt);
+  lathe(c, 19, 22, 14, () => 12, (r, n) => ((r >= 1 && r < 6 && n < 0) || (r >= 6 && r < 11 && n >= 0) ? K : Wt)); // roll pattern
+  lathe(c, 19, 36, 3, () => 12, () => K);
+  lathe(c, 19, 39, 25, () => 12, (r) => (r % 8 === 7 ? [O[0], O[0], O[1], O[2]] : O)); // fuel tank
+  lathe(c, 19, 64, 4, () => 12, () => K);
+  lathe(c, 19, 68, 5, (r) => 6 + r, () => E);
+  const srb = (cx, y0, back) => {
+    const b = nb(), ww = back ? dk(Wt) : Wt, kk = back ? dk(K) : K, h = 63 - (y0 + 8);
+    lathe(b, cx, y0, 8, (r) => 2 + r * 0.6, (r) => (r < 2 ? kk : ww));
+    lathe(b, cx, y0 + 8, h, () => 6, (r) => (r >= h - 12 && r < h - 10 ? kk : ww));
+    lathe(b, cx, 63, 3, () => 8, () => kk);
+    lathe(b, cx, 66, 3, (r) => 4 + r, () => E);
+    if (CU) { // segment joints, and a ribbed skirt
+      const sh = shifter(ww, kk, E), joints = [37, 44, 58].filter((r) => r > y0 + 9);
+      seams(b, sh, 0, W, joints, [ww]);
+      rivets(b, sh, 0, W, joints.map((r) => r + 0.7));
+      stringers(b, sh, 0, 63, W, 66, 0.8);
+      ribs(b, sh, cx, 66, 69);
+    }
+    return b;
+  };
+  if (CU) {
+    const sh = shifter(Wt, K, O, G, E, Rd);
+    // Two little windows on the capsule
+    if (fine()) for (const wx of [17.3, 19.9])
+      touch(c, wx - 0.6, 10.2, wx + 0.6, 11.4, (gx, gy) => (gx < wx - 0.25 && gy < 10.6 ? K[3] : K[1]));
+    // A lattice escape tower
+    if (fine()) touch(c, 0, 4, W, 8, (gx, gy, X, Yp, v) => (sh.in(v, G) && (X + Yp) % 3 && (X - Yp + 999) % 3 ? sh(v, -1) : null));
+    seams(c, sh, 0, W, [19], [Wt]);
+    rivets(c, sh, 0, W, [16.7, 21.4, 22.6, 35.4]);
+    stringers(c, sh, 0, 36, W, 39, 0.8);
+    stringers(c, sh, 0, 64, W, 68, 0.8);
+    // The tank's foam, mottled, with frost on it, a feed line down its side and the game's name
+    if (fine()) touch(c, 0, 39, W, 64, (gx, gy, X, Yp, v) => {
+      if (!sh.in(v, O) || Math.floor(gy - 39) % 8 === 7) return null; // not on the ribs
+      const f = fbm(gx * 1.4, gy * 0.9, 11, 2);
+      return f > 0.64 ? sh(v, 1) : f < 0.36 ? sh(v, -1) : null;
+    });
+    frost(c, T, sh, 0, 40, W, 63, 13, [O], 0.6);
+    if (fine()) {
+      touch(c, 23.3, 39.4, 24.5, 64, (gx) => (gx < 23.7 ? O[3] : gx < 24.1 ? O[2] : O[0]));
+      for (const by of [44, 50, 56]) touch(c, 22.9, by, 24.9, by + 0.5, () => K[2]);
+    }
+    vtext(c, 'CALCUNAUT', 18.4, 51.5, O[0]);
+    ribs(c, sh, 19, 68, 73);
+  }
+  return { parts: [srb(6, 32, true), srb(10, 24, false), c, srb(28, 24, false), srb(32, 32, true)], nozzles: NOZZLES, sep: 'chute', tower: 8, o };
+}
+
+function nova(T, paint) {
+  const o = T('#0a0a18');
+  const Hu = ['#1a1e40', '#2e3460', '#545e90', '#9aa4d8'].map(T);
+  const D = ['#0e1028', '#1a1e40', '#2e3460', '#4a5288'].map(T);
+  // Glowing colours are not tinted: they light themselves.
+  const [cyB, cyD, cy, hi] = paint ? [paint[1], lerpHex(paint[1], paint[2], 0.5), paint[2], paint[3]] : ['#2a9ab8', '#20b8e0', '#6afcff', '#e8ffff'];
+  const mg = '#ff5ae0', mgH = '#ffb0f0';
+  const c = nb();
+  lathe(c, 19, 0, 24, (r) => 2 + 10 * Math.pow(r / 23, 1.3), () => Hu);
+  lathe(c, 19, 24, 35, (r) => 12 - 2 * Math.sin((Math.PI * r) / 34), () => Hu);
+  lathe(c, 19, 59, 9, (r) => 12 + r * 0.25, (r) => (r === 1 ? [mg, mg, mg, mgH] : D));
+  lathe(c, 19, 68, 5, (r) => 8 + r * 0.5, () => D);
+  for (let y = 12; y <= 20; y++) {
+    const hw = y >= 14 && y <= 18 ? 1 : 0;
+    for (let x = 18 - hw; x <= 19 + hw; x++) c.set(x, y, cy);
+  }
+  c.set(18, 13, hi);
+  c.set(17, 15, hi);
+  for (let y = 26; y < 57; y++) if ((y - 26) % 8 < 6) { c.set(18, y, cy); c.set(19, y, cyD); }
+  const side = (cx, y0, back, d) => {
+    const b = nb(), hh = back ? dk(Hu) : Hu, dd = back ? dk(D) : D, h = 66 - (y0 + 10), ne = back ? cyB : cy;
+    lathe(b, cx, y0, 10, (r) => 2 + 4 * (r / 9), () => hh);
+    lathe(b, cx, y0 + 10, h, () => 6, (r) => (r >= h - 3 ? dd : hh));
+    for (let y = y0 + 12; y < 63; y++) if ((y - y0) % 6 < 4) b.set(cx - 1, y, ne);
+    lathe(b, cx, 66, 3, (r) => 4 + r, () => dd);
+    if (d) {
+      poly(b, [[cx + 3 * d, 48], [cx + 6 * d, 58], [cx + 6 * d, 72], [cx + 4 * d, 70], [cx + 3 * d, 64]], dd[3]);
+      for (let y = 60; y < 71; y++) b.set(d < 0 ? 0 : W - 1, y, ne);
+    }
+    if (CU) {
+      const sh = shifter(hh, dd);
+      seams(b, sh, 0, W, [y0 + 10, 44, 52, 60].filter((r) => r >= y0 + 10), [hh]);
+      glowAround(b, sh, [hh], [ne], lerpHex(hh[2], ne, 0.45));
+      ribs(b, sh, cx, 66, 69);
+    }
+    return b;
+  };
+  if (CU) {
+    const sh = shifter(Hu, D);
+    // Hull plates: rings in the gaps between the neon dashes, and staggered joints
+    seams(c, sh, 0, W, [8, 24, 33, 41, 49, 57], [Hu]);
+    if (fine()) touch(c, 0, 25, W, 57, (gx, gy, X, Yp, v) => {
+      const j = Math.floor((gy - 25) / 8) % 2 ? 5 : 3.5;
+      return sh.in(v, Hu) && (Math.abs(gx - 19 - j) < 0.5 / S || Math.abs(gx - 19 + j) < 0.5 / S) ? sh(v, -1) : null;
+    });
+    glowAround(c, sh, [Hu], [cy, cyD, hi], lerpHex(Hu[2], cy, 0.45));
+    // Cooling vents above the engine, and a light at the tip
+    if (fine()) touch(c, 15.5, 62.4, 22.5, 67, (gx, gy) => {
+      const f = (gy - 62.4) % 1.5;
+      return f < 0.6 ? D[0] : f < 0.85 ? D[3] : null;
+    });
+    if (fine()) disc(c, 19, 0.7, 0.55, mgH);
+    ribs(c, sh, 19, 68, 73);
+  }
+  return {
+    parts: [side(6, 34, true, -1), side(10, 28, false, 0), c, side(28, 28, false, 0), side(32, 34, true, 1)],
+    nozzles: NOZZLES,
+    sep: 'drones',
+    glow: [hi, cy, mg],
+    o,
+    keep: [cy, cyD, cyB, mg, mgH, hi],
+  };
+}
+
+/**
+ * Apollo 11's Saturn V: one tall stack with no side boosters. The first stage is split across the
+ * side parts (1 = body with the inner left and centre engines, 0 and 4 = fin, fairing and outer
+ * engine, 3 = inner right engine), so it drops away as one piece, and the upper stages fly on.
+ */
+function apollo(T, paint) {
+  const o = T('#14141e');
+  const Wt = ['#8c92a8', '#c8ccd8', '#eef0f4', '#ffffff'].map(T);
+  const K = (paint || ['#101018', '#1c1e2a', '#2e3040', '#4a4e60']).map(T);
+  const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
+  const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
+  const Rd = ['#a02020', '#c83030', '#e84848', '#ff8080'].map(T);
+  const c = nb();
+  lathe(c, 19, 0, 6, () => 2, (r) => (r < 2 ? Rd : G)); // escape tower
+  lathe(c, 19, 6, 4, (r) => 2 + r * 0.7, () => Wt); // command module under its cover
+  lathe(c, 19, 10, 5, () => 4, (r) => (r === 0 ? K : G)); // service module
+  lathe(c, 19, 15, 6, (r) => 4 + r * 0.45, () => Wt); // lunar module adapter
+  lathe(c, 19, 21, 10, () => 6, (r) => (r >= 7 ? K : Wt)); // third stage
+  lathe(c, 19, 31, 3, (r) => 6 + r * 1.6, () => Wt); // flare
+  lathe(c, 19, 34, 12, () => 10, (r) => (r === 0 ? K : Wt)); // second stage
+  const bell = (b, cx) => lathe(b, cx, 68, 4, (r) => 2 + r * 0.7, () => E);
+  // First stage: roll pattern at the top and bottom, "USA" down the side
+  const s1 = nb();
+  lathe(s1, 19, 46, 22, () => 10, (r, n) => (r < 6 ? ((r < 3) === (n < 0) ? K : Wt) : r >= 20 && n < 0 ? K : Wt));
+  const USA = [['#.#', '#.#', '#.#', '###'], ['.##', '#..', '..#', '##.'], ['.#.', '#.#', '###', '#.#']];
+  USA.forEach((letter, i) => letter.forEach((row, y) =>
+    [...row].forEach((ch, x) => { if (ch === '#') s1.set(17 + x, 52 + i * 5 + y, K[1]); })));
+  bell(s1, 16);
+  bell(s1, 19);
+  const side = (d) => {
+    const b = nb(), m = (x) => (d < 0 ? x : W - x);
+    lathe(b, m(14), 58, 10, (r) => 2 + r * 0.35, () => Wt); // engine fairing
+    poly(b, [[13, 58], [7, 68], [7, 71], [11, 71], [13, 66]].map(([x, y]) => [m(x), y]), K[d < 0 ? 2 : 1]); // fin
+    bell(b, m(12));
+    if (CU) {
+      const sh = shifter(Wt, K, E);
+      rivets(b, sh, 0, W, [61.5, 65]);
+      ribs(b, sh, m(12), 68, 72);
+    }
+    return b;
+  };
+  const inner = nb();
+  bell(inner, 22);
+  if (CU) {
+    const sh = shifter(Wt, K, G, E, Rd);
+    // A lattice escape tower, and radiator panels on the service module
+    if (fine()) touch(c, 0, 2, W, 6, (gx, gy, X, Yp, v) => (sh.in(v, G) && (X + Yp) % 3 && (X - Yp + 999) % 3 ? sh(v, -1) : null));
+    stringers(c, sh, 0, 11, W, 15, 0.7);
+    // Third stage, interstage and second stage: seams, rivets, corrugated skirts, frost and the flag
+    rivets(c, sh, 0, W, [20.4, 27.4, 35.2, 45.3]);
+    seams(c, sh, 0, W, [24.5, 38.5, 42.5], [Wt]);
+    stringers(c, sh, 0, 28, W, 34, 0.7);
+    frost(c, T, sh, 0, 36, W, 45.5, 21, [Wt]);
+    if (roomy()) {
+      const x0 = Math.round(17.2 * S), y0 = Math.round(38.6 * S), fw = Math.round(3.6 * S), fh = Math.max(5, Math.round(2.4 * S) | 1);
+      const red = T('#c8303a'), wh = T('#ffffff'), blue = T('#2a3a8a');
+      for (let y = 0; y < fh; y++)
+        for (let x = 0; x < fw; x++) {
+          const canton = x < fw * 0.42 && y < fh * 0.55;
+          c.px(x0 + x, y0 + y, canton ? ((x + y) % 2 === 0 && x % 2 ? wh : blue) : y % 2 ? wh : red);
+        }
+    }
+    // First stage: frost on the tank (not on the letters), seams, rivets and a corrugated thrust section
+    frost(s1, T, sh, 0, 52, W, 65, 23, [Wt]);
+    seams(s1, sh, 0, W, [59.5], [Wt]);
+    rivets(s1, sh, 0, W, [46.6, 51.4]);
+    stringers(s1, sh, 0, 64, W, 68, 0.7);
+    for (const [b, cx] of [[s1, 16], [s1, 19], [inner, 22]]) ribs(b, sh, cx, 68, 72);
+  }
+  return {
+    parts: [side(-1), s1, c, inner, side(1)],
+    nozzles: [{ x: 12, y: 72, w: 4 }, { x: 16, y: 72, w: 4 }, { x: 19, y: 72, w: 4 }, { x: 22, y: 72, w: 4 }, { x: 26, y: 72, w: 4 }],
+    coreNozzle: { x: 19, y: 46, w: 6 },
+    sep: 'drop',
+    tower: 6,
+    o,
+  };
+}
+
+const BUILDERS = { bubble, tin, heavy, nova, apollo };
+
+// Time-of-day tint, matched to how the classic rocket's colours shift in each palette.
+const TINTS = {
+  day: (c) => c,
+  dusk: (c) => lerpHex(c, '#ffb890', 0.28),
+  night: (c) => lerpHex(c, '#5a64a8', 0.35),
+};
+
+/**
+ * Build a rocket design for a palette, in a paint job (an id from PAINTS). Returns { full, core, parts, nozzles,
+ * coreNozzle, sep, tower, bare, glow } where parts[i] is the side booster for nozzle i (parts[2] is undefined),
+ * all on the 38x74 grid. coreNozzle is where the core's flame comes from once it flies alone; sep is one of
+ * SEP_STYLES; tower and bare (the core without it) are null for designs with no escape tower.
+ */
+function buildRocket(id, P, paintId = 'factory') {
+  const T = TINTS[P.key] || TINTS.day;
+  const ramp = paintById(paintId).ramp;
+  if (!BUILDERS[id]) {
+    const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
+    return { ...rocketSprite(R), nozzles: NOZZLES, coreNozzle: NOZZLES[2], sep: 'spread', tower: null, bare: null, glow: null };
+  }
+  const d = BUILDERS[id](T, ramp);
+  // Split off the escape tower before outlining, so both pieces get a clean edge where they meet
+  let tower = null, bare = null;
+  if (d.tower) {
+    tower = nb();
+    bare = nb();
+    const src = d.parts[2];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const v = src.u32[y * W + x];
+        if (v) (y < d.tower ? tower : bare).u32[y * W + x] = v;
+      }
+    outline(tower, d.o, d.keep);
+    outline(bare, d.o, d.keep);
+  }
+  for (const p of d.parts) outline(p, d.o, d.keep);
+  const full = nb();
+  for (const i of [0, 4, 1, 3, 2]) full.blit(d.parts[i], 0, 0);
+  const parts = d.parts.slice();
+  const core = parts[2];
+  parts[2] = undefined;
+  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread', tower, bare, glow: d.glow || null };
+}
+
+/**
+ * The whole rocket drawn s times bigger (s > 1) and sharp at that size, for close-ups on the launch pad.
+ * frost = ice on the tanks before liftoff; helmet = 14x14 colours of the pilot's helmet (or null), for
+ * designs with a window big enough to see in. Returns { buf, ox, oy }: draw buf with its top-left at grid
+ * point (-ox, -oy).
+ */
+function rocketCloseup(id, P, paintId, s, { frost = false, helmet = null } = {}) {
+  const T = TINTS[P.key] || TINTS.day;
+  const ramp = paintById(paintId).ramp;
+  if (!BUILDERS[id]) {
+    const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
+    return { buf: classicCloseup(R, s, frost, helmet && helmet.map((c) => c && T(c))), ox: CLASSIC_OX, oy: CLASSIC_OY };
+  }
+  S = s;
+  CU = { frost, helmet: helmet && helmet.map((c) => c && T(c)) };
+  try {
+    const d = BUILDERS[id](T, ramp);
+    for (const p of d.parts) outline(p, d.o, d.keep);
+    const full = nb();
+    for (const i of [0, 4, 1, 3, 2]) full.blit(d.parts[i], 0, 0);
+    return { buf: full, ox: 0, oy: 0 };
+  } finally {
+    S = 1;
+    CU = null;
+  }
+}
+
+/** A dark silhouette of a rocket, for designs that are still locked. */
+function silhouette(full, fill = '#1c1830', edge = '#4a4468') {
+  const b = nb();
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (!full.has(x, y)) continue;
+      const rim = !full.has(x - 1, y) || !full.has(x + 1, y) || !full.has(x, y - 1) || !full.has(x, y + 1);
+      b.set(x, y, rim ? edge : fill);
+    }
+  return b;
+}
+
+return { ROCKETS, PAINTS, rocketCloseup };
+})();
+
+// ---- ../js/icons.js
+__mods["../js/icons.js"] = (() => {
+// Small pixel icons (missions, player helmets) rendered to data URLs for use in the HTML UI.
+const { Buf, lerpHex, scaledURL } = __mods["../js/render/pixel.js"];
+
+const ICONS = {
+  dog: [[
+    '.BB......BB.',
+    '.BBB....BBB.',
+    '.BBbbbbbbBB.',
+    '..bbbbbbbb..',
+    '.bbwkbbwkbb.',
+    '.bbwwbbwwbb.',
+    '.bbbbbbbbbb.',
+    '..bbbkkbbb..',
+    '..bbwkkwbb..',
+    '...bwwwwb...',
+    '....bppb....',
+    '.....pp.....',
+  ], { B: '#6a3a1a', b: '#c88a4a', w: '#ffffff', k: '#1a1a1a', p: '#ff7aa8' }],
+  helmet: [[
+    '...wwwwww...',
+    '..wwwwwwww..',
+    '.wwrrrrrrww.',
+    '.wrvvvvvvrw.',
+    'wwvvvvvvvvww',
+    'wwvhvvvvvvww',
+    'wwvvvvvvvvww',
+    'wwrvvvvvvrww',
+    '.wwrrrrrrww.',
+    '.wwwwwwwwww.',
+    '..gggggggg..',
+    '..gggggggg..',
+  ], { w: '#f4f4fa', r: '#e8454a', v: '#2a3a7a', h: '#8ab0ff', g: '#9a9ab0' }],
+  moon: [[
+    '.......f....',
+    '.......fRRR.',
+    '.......fRWR.',
+    '...yyyyf....',
+    '..yyyyyfyy..',
+    '.yyccyyfyyy.',
+    '.yyyyyyyycy.',
+    'yyyyyccyyyyy',
+    'yycyyyyyyyyy',
+    '.yyyyyycyyy.',
+    '..yyyyyyyy..',
+    '...yyyyyy...',
+  ], { f: '#c8c8d8', R: '#e8454a', W: '#ffffff', y: '#e8e4c8', c: '#a8a48a' }],
+  mars: [[
+    '..........r.',
+    '.........rw.',
+    '........rw..',
+    '...ooooo.f..',
+    '..oooooooo..',
+    '.ooOooooooo.',
+    '.oooooOoooo.',
+    'ooooooooOooo',
+    'ooOoooooooo.',
+    '.ooooooOoo..',
+    '..oooooooo..',
+    '...oooooo...',
+  ], { o: '#e8744a', O: '#a84a30', r: '#e8454a', w: '#ffffff', f: '#ffd040' }],
+  // Tereshkova's call sign was Chaika, the seagull.
+  gull: [[
+    '............',
+    'k..........k',
+    'kg........gk',
+    'kgg......ggk',
+    '.ggg....ggg.',
+    '.gggg..gggg.',
+    '..ggwwwwgg..',
+    '...wwwwww...',
+    '...wkwwkw...',
+    '...wwyyww...',
+    '....wyyw....',
+    '.....ww.....',
+  ], { g: '#a8b0c0', w: '#ffffff', k: '#1a1a2a', y: '#ffd040' }],
+  // Jones, Ripley's ginger cat.
+  cat: [[
+    '............',
+    '.O........O.',
+    '.OO......OO.',
+    '.OpO....OpO.',
+    '.OOoOooOoOO.',
+    'OOOOOOOOOOOO',
+    'OOgkOOOOkgOO',
+    'OOggOOOOggOO',
+    'oOOOwppwOOOo',
+    '.OOwwwwwwOO.',
+    '..OOwwwwOO..',
+    '....OOOO....',
+  ], { O: '#f0a040', o: '#b8682a', w: '#fff4e0', g: '#7fe070', k: '#1a1a1a', p: '#ff7aa8' }],
+};
+
+const cache = new Map();
+
+function toURL(rows, colors, scale) {
+  const b = new Buf(rows[0].length * scale, rows.length * scale);
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (colors[ch]) b.rect(x * scale, y * scale, scale, scale, colors[ch]); }));
+  return b.canvas.toDataURL();
+}
+
+function iconURL(name, scale = 4) {
+  const k = name + scale;
+  if (!cache.has(k)) {
+    const [rows, colors] = ICONS[name];
+    cache.set(k, toURL(rows, colors, scale));
+  }
+  return cache.get(k);
+}
+
+// ---------------------------------------------------------------- player helmets
+
+/** Parts a player can pick in the astronaut editor, first option = default. */
+const LOOK_PARTS = {
+  helmet: ['classic', 'dark', 'knight'],
+  face: ['none', 'frog', 'penguin'],
+  ears: ['none', 'cat', 'bunny'],
+  shell: ['plain', 'two'],
+};
+
+/** A complete look from whatever was saved: missing or unknown parts fall back to the default. */
+function normLook(look) {
+  const out = {};
+  for (const [part, opts] of Object.entries(LOOK_PARTS)) out[part] = opts.includes(look?.[part]) ? look[part] : opts[0];
+  if (out.helmet !== 'classic') out.face = 'none'; // the knights have no open visor
+  return out;
+}
+
+// Helmets are 12×14: two spare rows on top for ears and plumes.
+const CLASSIC = [
+  '............',
+  '............',
+  '...cccccc...',
+  '..cccccccc..',
+  '.ccvvvvvvcc.',
+  '.cvvhhvvvvc.',
+  'ccvvhvvvvvcc',
+  'ccvvvvvvvvcc',
+  '.cvvvvvvvvc.',
+  '.ccvvvvvvcc.',
+  '..cccccccc..',
+  '.dddddddddd.',
+  'dddwddddwddd',
+  'dddddddddddd',
+];
+const DARK = [
+  '............',
+  '............',
+  '...kkkkkk...',
+  '..kkkkkkkk..',
+  '.kkGGkkkkkk.',
+  '.kGkkkkkkkk.',
+  '.kkkkkkkkkk.',
+  '.krrrrrrrrk.', // visor band in the player's colour
+  '.krrrrrrrrk.',
+  '.kkkkkkkkkk.',
+  'kkkkmkkmkkkk',
+  'kkkkmkkmkkkk',
+  'kkkkkkkkkkkk',
+  'kkk......kkk',
+];
+// Faces fill the classic visor (rows 4–9, columns 2–9) and stay inside it.
+const FACES = {
+  frog: [['wwggggww', 'wkggggkw', 'gggggggg', 'gFFFFFFg', 'gggggggg', '.gggggg.'], { g: '#6ad86a', F: '#2a7a3a', k: '#1a1a2a', w: '#ffffff' }],
+  penguin: [['kkkkkkkk', 'kwwkkwwk', 'kwkwwkwk', 'kwwaawwk', '.wwwwww.', '..wwww..'], { k: '#2a2a3a', w: '#ffffff', a: '#ffb03a' }],
+};
+const EARS = {
+  cat: [[['S.', 'Se', 'SS'], 0, 2], [['.S', 'eS', 'SS'], 0, 8]],
+  bunny: [[['SS..SS', 'Se..eS', 'Se..eS'], 0, 3]],
+};
+
+function stamp(g, art, r0, c0) {
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') g[r0 + r][c0 + c] = ch; }));
+}
+function stripe(g, from, to, cell) {
+  for (let r = from; r <= to; r++) for (const c of [5, 6]) if (g[r][c] === cell) g[r][c] = 't';
+}
+
+/** Astronaut helmet in the player's colour and look ({ helmet, face, ears, shell }). */
+function avatarURL(color, scale = 4, look = null) {
+  const k = 'av' + color + scale + Object.values(normLook(look)).join();
+  if (!cache.has(k)) cache.set(k, toURL(...avatarArt(color, look), scale));
+  return cache.get(k);
+}
+
+/** The same helmet as a 14×14 array of colours (null = see-through), row by row: for drawing it into the scene. */
+function avatarPixels(color, look = null) {
+  const [rows, colors] = avatarArt(color, look);
+  return rows.flatMap((row) => [...row].map((ch) => colors[ch] || null));
+}
+
+function avatarArt(color, look) {
+  const L = normLook(look);
+  let g, colors;
+  if (L.helmet === 'dark') {
+    g = DARK.map((r) => [...r]);
+    colors = { k: '#22222e', G: '#5a5a70', m: '#8a8aa0', r: color, S: '#22222e', t: '#5a5a70' };
+    if (L.shell === 'two') stripe(g, 2, 6, 'k');
+  } else if (L.helmet === 'knight') {
+    g = CLASSIC.map((r) => [...r].map((ch) => (ch === 'v' || ch === 'h' ? 'c' : ch)));
+    colors = { c: '#b8c4d8', d: '#7a8498', w: '#f4f4fa', k: '#1a1a2a', P: color, S: '#b8c4d8', t: color };
+    if (L.shell === 'two') stripe(g, 2, 10, 'c');
+    stamp(g, ['kkkkkk'], 5, 3); // T-shaped visor slit
+    stamp(g, ['kk', 'kk', 'kk'], 6, 5);
+  } else {
+    g = CLASSIC.map((r) => [...r]);
+    colors = { c: color, d: lerpHex(color, '#000000', 0.35), v: '#1e2448', h: '#c8d8ff', w: '#ffffff', S: color, t: '#f4f4fa' };
+    if (L.shell === 'two') stripe(g, 2, 10, 'c');
+    if (FACES[L.face]) {
+      const [face, faceColors] = FACES[L.face];
+      face.forEach((row, r) => [...row].forEach((ch, c) => {
+        const cell = g[r + 4][c + 2];
+        if (ch !== '.' && (cell === 'v' || cell === 'h')) g[r + 4][c + 2] = ch;
+      }));
+      g = g.map((row) => row.map((ch) => (ch === 'h' ? 'v' : ch)));
+      Object.assign(colors, faceColors);
+    }
+  }
+  colors.e = '#ff9ac8'; // inside of the ears
+  for (const [art, r, c] of EARS[L.ears] || []) stamp(g, art, r, c);
+  if (L.helmet === 'knight') stamp(g, ['PP', 'PP'], 0, 5); // plume
+  const rows = g.map((row) => '.' + row.join('') + '.'); // pad to 14×14 so the image stays square
+  return [rows, colors];
+}
+
+function guestURL(scale = 4) {
+  return avatarURL('#b8b8c8', scale);
+}
+
+// ---------------------------------------------------------------- hangar badges
+
+const RIMS = [
+  ['#8a4a1a', '#c87a3a', '#f0a868'], // bronze
+  ['#6a7488', '#b8c4d8', '#f0f4fa'], // silver
+  ['#8a6010', '#e8b830', '#fff0a0'], // gold
+];
+
+/** A round mission patch: the mission's icon inside a bronze, silver or gold rim (tier 0..2). locked = dark outline. */
+function patchURL(icon, tier, locked = false, scale = 3) {
+  const k = `patch${icon}${tier}${locked}${scale}`;
+  if (!cache.has(k)) {
+    const S = 18, c = 8.5;
+    const b = new Buf(S, S);
+    const [rows, colors] = ICONS[icon];
+    const rim = locked ? ['#3a3456', '#4a4468', '#5a5478'] : RIMS[tier];
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const dx = x + 0.5 - c, dy = y + 0.5 - c, d = Math.hypot(dx, dy);
+        if (d > 8.6) continue;
+        if (d > 6.9) {
+          const light = (-dx - dy) / d; // lit from the top left
+          b.set(x, y, light > 0.45 ? rim[2] : light < -0.45 ? rim[0] : rim[1]);
+          continue;
+        }
+        b.set(x, y, locked ? '#1c1830' : '#1e2448');
+        const ch = rows[y - 3]?.[x - 3];
+        if (ch && colors[ch] && d < 6.9) b.set(x, y, locked ? '#3a3456' : colors[ch]);
+      }
+    if (!locked) { b.set(5, 2, '#ffffff'); b.set(4, 3, rim[2]); } // shine
+    cache.set(k, scaledURL(b, scale));
+  }
+  return cache.get(k);
+}
+
+// Rank insignia are 12×15: one to three gold chevrons, then a silver star, and a gold star for the top rank.
+const RANK_STAR = [
+  '.....s....',
+  '....shs...',
+  '....sss...',
+  '.sssssssss',
+  '..sssssss.',
+  '...sssss..',
+  '..sssssss.',
+  '..sss.sss.',
+  '.ss.....ss',
+];
+const CHEVRON = [[5, 0], [6, 0], [4, 1], [7, 1], [3, 2], [8, 2], [2, 3], [9, 3]]; // top edge of one chevron, two pixels thick
+const MAX_CHEVRONS = 3;
+
+/** Insignia for rank `index` (null for Cadet); `top` is the highest rank's index. */
+function rankURL(index, top, scale = 3) {
+  if (!index) return null;
+  const k = `rank${index}${top}${scale}`;
+  if (!cache.has(k)) {
+    const W = 12, H = 15;
+    const g = Array.from({ length: H }, () => Array(W).fill('.'));
+    let colors;
+    if (index > MAX_CHEVRONS) {
+      RANK_STAR.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') g[y + 3][x] = ch; }));
+      colors = index >= top ? { s: '#ffd84a', h: '#fff4b0' } : { s: '#d8e0f0', h: '#ffffff' };
+    } else {
+      const y0 = H - 1 - (4 * (index - 1) + 5); // stacked from the bottom, a two-pixel gap between chevrons
+      for (let i = 0; i < index; i++) {
+        for (const [x, dy] of CHEVRON) {
+          g[y0 + 4 * i + dy][x] = 'h';
+          g[y0 + 4 * i + dy + 1][x] = 'g';
+        }
+      }
+      colors = { h: '#fff4b0', g: '#ffd84a' };
+    }
+    // A dark outline keeps them readable on light and dark backgrounds.
+    const filled = (x, y) => g[y]?.[x] !== undefined && g[y][x] !== '.' && g[y][x] !== 'o';
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (g[y][x] === '.' && (filled(x + 1, y) || filled(x - 1, y) || filled(x, y + 1) || filled(x, y - 1))) g[y][x] = 'o';
+      }
+    }
+    const b = new Buf(W, H);
+    b.map(g.map((row) => row.join('')), { ...colors, o: '#3a2a10' });
+    cache.set(k, scaledURL(b, scale));
+  }
+  return cache.get(k);
+}
+
+// ---------------------------------------------------------------- home footer buttons
+
+// 12×12 one-colour glyphs, drawn as inline SVG in currentColor so a palette change recolours them.
+// '#' = the glyph, 'x' = the "off" mark, drawn at full strength while the rest is dimmed.
+const GLYPHS = {
+  progress: ['........###.', '........###.', '........###.', '........###.', '....###.###.', '....###.###.', '....###.###.', '....###.###.', '###.###.###.', '###.###.###.', '###.###.###.', '############'],
+  auto: ['...#........', '.#...#......', '..###.......', '#.###.#.....', '..###.......', '.#...#......', '...#....###.', '.......##...', '......##....', '......##....', '.......##...', '........###.'],
+  day: ['.....##.....', '.....##.....', '.#........#.', '..#.####.#..', '...######...', '##.######.##', '##.######.##', '...######...', '..#.####.#..', '.#........#.', '.....##.....', '.....##.....'],
+  dusk: ['............', '.....##.....', '.#...##...#.', '..#......#..', '....####....', '...######...', '..########..', '############', '............', '..########..', '............', '....####....'],
+  night: ['....####....', '..#####.....', '.####.......', '.###........', '####.....#..', '###.....###.', '###......#..', '####........', '.###........', '.####.......', '..#####.....', '....####....'],
+  music: ['............', '....#######.', '....#######.', '....#.....#.', '....#.....#.', '....#.....#.', '....#.....#.', '..###...###.', '.####..####.', '.####..####.', '..##....##..', '............'],
+  sound: ['............', '.....#......', '....##...#..', '...###....#.', '######..#..#', '######...#.#', '######...#.#', '######..#..#', '...###....#.', '....##...#..', '.....#......', '............'],
+  soundOff: ['............', '.....#......', '....##......', '...###......', '######.x...x', '######..x.x.', '######...x..', '######..x.x.', '...###.x...x', '....##......', '.....#......', '............'],
+};
+
+function glyphRects(rows, ch) {
+  let r = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      if (row[x] !== ch) { x++; continue; }
+      let w = 1;
+      while (row[x + w] === ch) w++;
+      r += `<rect x="${x}" y="${y}" width="${w}" height="1"/>`;
+      x += w;
+    }
+  });
+  return r;
+}
+
+/** A footer button glyph as SVG markup: 'progress', a sky ('auto', 'day', 'dusk', 'night'), 'music' or 'sound'. off = dimmed and crossed out. */
+function glyphSVG(name, off = false, scale = 3) {
+  const s = 12 * scale;
+  let body;
+  if (name === 'music' && off) {
+    // The note dimmed, then a thick slash with a gap cut around it in the button's face colour.
+    let cut = '', slash = '';
+    for (let i = 0; i < 12; i++) {
+      cut += `<rect x="${i - 1}" y="${i}" width="4" height="1"/>`;
+      slash += `<rect x="${i}" y="${i}" width="2" height="1"/>`;
+    }
+    body = `<g opacity=".45">${glyphRects(GLYPHS.music, '#')}</g><g fill="var(--btn-sh)">${cut}</g>${slash}`;
+  } else {
+    const rows = GLYPHS[name === 'sound' && off ? 'soundOff' : name];
+    body = `<g opacity="${off ? 0.45 : 1}">${glyphRects(rows, '#')}</g>${glyphRects(rows, 'x')}`;
+  }
+  return `<svg viewBox="0 0 12 12" width="${s}" height="${s}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+}
+
+return { avatarPixels };
+})();
+
+// ---- page
+(() => {
+
+const { PALETTES } = __mods["../js/render/palettes.js"];
+const { ROCKETS, PAINTS, rocketCloseup } = __mods["../js/render/rockets.js"];
+const { avatarPixels } = __mods["../js/icons.js"];
 
 const state = { pal: 'day', z: 3, paint: 'factory' };
 const helmet = avatarPixels('#ff8a3a');
@@ -66,6 +2048,8 @@ function render() {
   }
 }
 render();
+
+})();
 </script>
 </body>
 </html>
