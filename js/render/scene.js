@@ -7,6 +7,7 @@ import { buildRocket, silhouette, rocketCloseup } from './rockets.js';
 import { TrailFx } from './trails.js';
 import * as V from './visitors.js';
 import { PadLevels, DEPTHS } from './padzoom.js';
+import { GroundLife } from './ground.js';
 import { season, today } from '../sightings.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -165,6 +166,8 @@ export class Scene {
     this.season = season(today());
     if (!this.ufo) this.buildVisitorSprites();
     this.buildPadLayers();
+    if (this.ground) this.ground.build();
+    else this.ground = new GroundLife(this);
     this.planPadZoom();
     this.buildSpace();
     this.flightKey = null;
@@ -1324,6 +1327,8 @@ export class Scene {
       for (const lx of [this.padCx - 31, this.padCx + 29]) c.fillRect(cam.sx(lx), cam.sy(this.padTop - 4), cam.zi, cam.zi);
     }
     this.drawArms(lt, cam);
+    if (v.phase === 'home') this.ground.draw(c, t); // little scenes on the ground now and then
+    else this.ground.reset();
     // Smoke
     const smoke = lifting ? 5 + Math.min(10, lt * 6) : v.phase === 'abort' ? 6 : count;
     if (smoke > 0) this.drawPadSmoke(t, smoke, cam);

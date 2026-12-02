@@ -41,6 +41,7 @@ Feedback uses the same `js/config.js` connection, so the button is hidden while 
 - Rocket designs and the milestone that unlocks each one: `ROCKETS` in `js/render/rockets.js`
 - Paint jobs and the rank that unlocks each one: `PAINTS` in `js/render/rockets.js`
 - Launch pad camera (how close it starts, how fast it zooms in): `MAX_ZOOM` and `ZOOM_IN_SECS` in `js/render/scene.js`; it pulls back over `liftoffSecs` in `TUNING`. Each rocket design is redrawn up close from its own shapes in `js/render/rockets.js`; the Classic has its own detailed close-up in `js/render/closeup.js`
+- Little scenes on the home-screen ground (which ones, how soon the first comes, the gap between them): `KINDS`, `FIRST` and `GAP` in `js/render/ground.js`
 - Exhaust trails and the answer streak that unlocks each one: `TRAILS` in `js/render/trails.js`
 - Ranks (right answers needed) and mission patch tiers: `RANKS` and `PATCH_TIERS` in `js/hangar.js`
 - Home-screen icons: `node tools/make-icons.mjs`

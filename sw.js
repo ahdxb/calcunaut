@@ -1,6 +1,6 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Keep the number in step with js/version.js, which players see on the home screen.
-const VERSION = 'calcunaut-v20';
+const VERSION = 'calcunaut-v22';
 const SHELL = [
   './',
   'index.html',
@@ -31,6 +31,7 @@ const SHELL = [
   'js/render/padzoom.js',
   'js/render/trails.js',
   'js/render/visitors.js',
+  'js/render/ground.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
