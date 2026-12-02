@@ -518,7 +518,7 @@ export const LEVELS = [
     slack: 1.7, flightSlack: 1.3,
   },
   {
-    id: 'tereshkova', name: 'Armstrong', diff: 'Medium', icon: 'moon', // ids stay with their difficulty: saved scores and the world board use them
+    id: 'tereshkova', name: 'Armstrong', diff: 'Medium', icon: 'apollo', // ids stay with their difficulty: saved scores and the world board use them
     types: ['mul10', 'mulback', 'pm9', 'hundreds', 'sub100', 'half200', 'times10', 'teenx', 'next100'],
     weights: { mul10: 4, mulback: 2, pm9: 2, hundreds: 2, sub100: 2, half200: 1, times10: 1, teenx: 1, next100: 1 },
     // End of Grade 2: times tables by heart both ways, mental work up to 1000. Average t is 5.7 s,

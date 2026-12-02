@@ -284,6 +284,87 @@ S.lander = [[
   'll........ll',
 ], { s: '#c8c8d8', h: '#ffffff', k: '#2a2a3a', g: '#e8b830', G: '#a87a10', l: '#9a9ab0' }];
 
+// ---- Armstrong at 16×16
+
+// The current idea, redrawn: a bigger shaded Moon with an outline and craters, and the flag planted on top.
+S.moon16 = [over(gen((x, y) => {
+  const dx = x - 6.6, dy = y - 9.3, d = Math.hypot(dx, dy);
+  if (d > 6.6) return;
+  if (d > 5.75) return 'O';
+  for (const [cx, cy, r] of [[4.6, 7.6, 1.55], [9.2, 11.6, 1.35], [3.4, 12.2, 0.95], [9.4, 6.9, 0.8], [6.6, 13.6, 0.7]]) {
+    const c = Math.hypot(x - cx, y - cy);
+    if (c < r) return (x - cx) + (y - cy) > 0.2 ? 'c' : 'C'; // crater floor, shadow on the upper left
+  }
+  const lit = (-dx - dy) / (d || 1);
+  if (lit > 0.45 && d > 4) return 'Y';
+  if (lit < -0.3 && d > 3) return 'c';
+  return 'y';
+}, 16), [
+  '..........fBBRRR',
+  '..........fBBWWW',
+  '..........fRRRRR',
+  '..........fWWWWW',
+  '..........fRRRRR',
+]), { O: '#4a4a5a', y: '#e0dcc0', Y: '#fffbe8', c: '#b0ac92', C: '#7e7a66', f: '#9a9ab0', B: '#2a4ab8', R: '#e8454a', W: '#ffffff' }];
+
+// His helmet: the Apollo gold sun visor, with the grey Moon ground reflected low in it, white suit at the neck.
+// Same frame as Gagarin's helmet, so the two read as a pair; the gold makes the difference.
+S.apollo16 = [[
+  '....oooooooo....',
+  '..oowwwwwwwwoo..',
+  '.owwwwwwwwwwwwo.',
+  'owwVVVVVVVVVVwwo',
+  'owVvvvvvvvvvvVwo',
+  'owVvhhvvvvvvvVwo',
+  'owVvhvvvvvvvvVwo',
+  'owVvvvvvvvvvvVwo',
+  'owVvvvvvvvvvvVwo',
+  'owVmmmvvvvvvvVwo',
+  'owVMmmmmmmvvvVwo',
+  'owwVVVVVVVVVVwwo',
+  '.owwwwwwwwwwwwo.',
+  '..gggggggggggg..',
+  '.oSSSrSSSSbSSSo.',
+  'oSSSSrSSSSbSSSSo',
+], { o: '#6a6a80', w: '#f4f4fa', V: '#9a6a10', v: '#e0a828', h: '#fff0a0', m: '#b8b8c0', M: '#8a8a94', g: '#9a9ab0', S: '#e4e4ec', r: '#e8454a', b: '#3a6ae0' }];
+
+// "One small step": one big ribbed boot print pressed into a Moon-dust disc.
+S.step16 = [gen((x, y) => {
+  const dx = x - 8, dy = y - 8, d = Math.hypot(dx, dy);
+  if (d > 8) return;
+  if (d > 7.1) return 'O';
+  const px = x - 8;
+  const toe = y > 1.5 && y < 8.5 ? 3.6 * Math.sqrt(Math.max(0, 1 - ((y - 5) / 3.5) ** 2)) : 0;
+  const heel = y > 8 && y < 14 ? 2.6 * Math.sqrt(Math.max(0, 1 - ((y - 11) / 3) ** 2)) : 0;
+  const waist = y > 7 && y < 10 ? 1.6 : 0;
+  const hw = Math.max(toe, heel, waist);
+  if (Math.abs(px) < hw) return Math.abs(px) > hw - 1 || Math.floor(y) % 2 === 1 ? 'k' : 'r';
+  const lit = (-dx - dy) / (d || 1);
+  if (lit > 0.5 && d > 5) return 'Y';
+  if (lit < -0.4 && d > 4) return 'c';
+  return 'd';
+}, 16), { O: '#4a4a5a', d: '#c8c4b0', Y: '#ece8d4', c: '#a8a492', k: '#3e3a34', r: '#8a867a' }];
+
+// Eagle on the Moon: boxy silver cabin with its dark window, gold-foil descent stage, splayed legs on footpads.
+S.eagle16 = [[
+  '................',
+  '...OOOOOOOOOO...',
+  '..OsssssssshsO..',
+  '..OsKKKssssSSO..',
+  '..OsKKsssssSSO..',
+  '.OOOOOOOOOOOOOO.',
+  '.OggggggggggggO.',
+  '.OgGggggggggGgO.',
+  '.OggggggggggggO.',
+  '.OGGGGGGGGGGGGO.',
+  '.l.OOOOOOOOOO.l.',
+  'l..l...ll...l..l',
+  'l.l....ll....l.l',
+  'LL....LLLL....LL',
+  '.mmmmmmmmmmmmmm.',
+  '..MMMmmmmmmMMM..',
+], { O: '#3a3a4a', s: '#c8c8d8', S: '#8a8aa0', K: '#1e2448', k: '#2a2a3a', g: '#e8b830', G: '#a87a10', l: '#9a9ab0', L: '#c8c8d8', m: '#a8a49a', M: '#7a766a' }];
+
 // ---- Kirk
 S.mars = [[
   '..........r.',
@@ -713,6 +794,10 @@ const MISSIONS = [
     ['moon', 'Current', 'Moon with a flag.'],
     ['boot', 'Footsteps', '"One small step": two ribbed boot prints, left then right.'],
     ['lander', 'Lunar module', 'Gold foil, silver cabin, splayed legs. Thin legs are 1 px.'],
+    ['moon16', 'Moon and flag · 16×16', 'The current idea redrawn: outline, lit edge, shaded side and craters, and a striped flag planted on top.'],
+    ['apollo16', 'His helmet · 16×16', 'The Apollo gold sun visor with the Moon\'s grey ground reflected in it. Same frame as Gagarin\'s helmet: a pair.'],
+    ['step16', 'One small step · 16×16', 'One big ribbed boot print (wide toe, narrow waist, round heel) pressed into a round patch of Moon dust.'],
+    ['eagle16', 'Eagle · 16×16', 'The lunar module landed: boxy silver cabin with its dark window, gold foil, legs on footpads, Moon ground.'],
   ] },
   { name: 'Kirk', diff: 'Hard', inc: 'Division · Fractions · Decimals', why: 'Starship captain. The current Mars is left over from the old "Musk" mission. Originals only: no Enterprise, no delta badge.', opts: [
     ['mars', 'Current', 'Mars with a flag: belonged to the old mission.'],
@@ -733,12 +818,13 @@ const MISSIONS = [
 const picks = MISSIONS.map((m) => m.opts[0][0]);
 picks[0] = 'laika16';
 picks[1] = 'gagarin16';
+picks[2] = 'moon16';
 
 let band = 'small';
 
 function menuScale([rows]) { return Math.floor((band === 'big' ? 64 : 48) / rows.length); }
 function renderZoom() {
-  document.getElementById('zoom').innerHTML = [['laika16', 'Laika'], ['gagarin16', 'Gagarin']].map(([k, t]) =>
+  document.getElementById('zoom').innerHTML = [['laika16', 'Laika'], ['gagarin16', 'Gagarin'], ['moon16', 'Moon and flag'], ['apollo16', 'Apollo helmet'], ['step16', 'One small step'], ['eagle16', 'Eagle']].map(([k, t]) =>
     `<figure>${img(S[k], 48 / S[k][0].length)}<figcaption>real size</figcaption></figure><figure>${img(S[k], 192 / S[k][0].length)}<figcaption>${t} · zoomed ×4</figcaption></figure>`).join('');
 }
 function renderMenus() {
