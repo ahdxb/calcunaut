@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut style samples</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; padding: 24px 16px 48px; }
+  h1 { font-family: 'Press Start 2P', monospace; font-size: 18px; margin: 0 0 6px; }
+  .intro { color: #aaa; margin: 0 0 28px; font-size: 15px; }
+  section { margin: 0 auto 40px; max-width: 1180px; }
+  h2 { font-family: 'Press Start 2P', monospace; font-size: 13px; margin: 0 0 4px; }
+  .sub { color: #aaa; font-size: 14px; margin: 0 0 12px; }
+  .ipad { display: flex; gap: 0; border-radius: 18px; overflow: hidden; border: 10px solid #2a2a2a; aspect-ratio: 1180 / 820; max-width: 1180px; }
+  .ipad canvas { height: 100%; width: 50%; image-rendering: pixelated; display: block; }
+  .panel { width: 50%; box-sizing: border-box; padding: 4% 5%; font-family: 'Press Start 2P', monospace; display: flex; flex-direction: column; gap: 3%; }
+  .hud { display: flex; justify-content: space-between; font-size: clamp(8px, 1.3vw, 14px); }
+  .q { font-size: clamp(16px, 3.6vw, 40px); text-align: center; padding: 3% 0; }
+  .ans { text-align: center; font-size: clamp(14px, 2.6vw, 30px); padding: 3%; }
+  .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3%; flex: 1; }
+  .kp div { display: flex; align-items: center; justify-content: center; font-size: clamp(12px, 2vw, 22px); }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 300px; }
+  .row canvas { width: 100%; image-rendering: pixelated; border-radius: 8px; display: block; }
+  .cap { color: #aaa; font-size: 13px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<section>
+  <h1>CALCUNAUT · STYLES</h1>
+  <p class="intro">Each style shows the in-game screen as it would look on an iPad in landscape, followed by the launch pad and the space phase side by side. Everything is animated.</p>
+</section>
+<div id="root"></div>
+<script>
+const THEMES = [
+  { id: 'A', name: 'A · 8-BIT NIGHT LAUNCH', sub: 'NES-style: bold, limited palette, high contrast.',
+    sky: ['#0c0c34','#14145a','#201c78','#2c2890'], stars: true, star: '#a8a8f8',
+    sun: '#fcfcd8', sunX: 18, sunY: 16, sunR: 7, crater: '#d8d8b0',
+    ground: '#00a800', groundTop: '#58d854', dirt: '#005800', mount: null, cloud: null, cloudShade: null, bird: '#5c94fc',
+    tower: '#bcbcbc', pad: '#7c7c7c', body: '#fcfcfc', acc: '#d82800', win: '#3cbcfc', frame: '#0058f8', eng: '#7c7c7c',
+    flame: ['#fcfcfc','#fca044','#d82800'], on: '#fca044', off: '#3c3c3c',
+    space: ['#000010','#000018'], nebula: null, planet: '#d82800', planetShade: '#881400', ring: '#fca044', field: '#3cbcfc', rock: '#7c7c7c', rockShade: '#503000',
+    pn: { bg: '#000', fg: '#fcfcfc', acc: '#fcd800', btn: '#0058f8', btnFg: '#fcfcfc', bd: '6px double #fcfcfc', ansBg: '#000' } },
+  { id: 'B', name: 'B · 16-BIT SUNSET', sub: 'SNES-style: warm dithered sky, silhouettes, richer palette.',
+    sky: ['#2b1b4f','#5b2a6e','#a8406a','#e86f52','#f7b05b'], stars: true, star: '#e8c8f8',
+    sun: '#ffd27a', sunX: 24, sunY: 92, sunR: 12, crater: null,
+    ground: '#3a2d4a', groundTop: '#6a4c6e', dirt: '#241a30', mount: '#4a2c5c', cloud: '#f8a878', cloudShade: '#e07858', bird: '#2b1b4f',
+    tower: '#8a7090', pad: '#5a4868', body: '#f4ecd8', acc: '#2aa198', win: '#7fe0d8', frame: '#1d5f73', eng: '#6a6070',
+    flame: ['#fff6c8','#ffd27a','#e8743b'], on: '#ffd27a', off: '#3a2d4a',
+    space: ['#120c26','#1a1036'], nebula: '#3a1f5c', planet: '#e86f52', planetShade: '#a8406a', ring: '#ffd27a', field: '#7fe0d8', rock: '#8a7090', rockShade: '#4a2c5c',
+    pn: { bg: '#1e1838', fg: '#f4ecd8', acc: '#ffb454', btn: '#e8743b', btnFg: '#1e1838', bd: '6px solid #c99a4a', ansBg: '#120c26' } },
+  { id: 'C', name: 'C · PASTEL DAYDREAM', sub: 'Soft, bright, friendly. Pastel candy colors with chunky outlines.',
+    sky: ['#7cc8f8','#98d8fc','#b8e6fc','#d4f0fc'], stars: false, star: null,
+    sun: '#fff3a0', sunX: 100, sunY: 18, sunR: 8, crater: null,
+    ground: '#7ed67e', groundTop: '#a8ec98', dirt: '#58b058', mount: '#a8d0f0', cloud: '#ffffff', cloudShade: '#e0f0fc', bird: '#5870a8',
+    tower: '#f8a8c8', pad: '#c8b0e0', body: '#ffffff', acc: '#ff7aa8', win: '#7ad8ff', frame: '#8878d8', eng: '#b0a8c8',
+    flame: ['#ffffff','#ffd84a','#ff9a6a'], on: '#ffd84a', off: '#d8d0e8',
+    space: ['#3a3a7a','#44448a'], nebula: '#5a4a9a', planet: '#ffb0d0', planetShade: '#e080a8', ring: '#8ee0c8', field: '#8ee0c8', rock: '#c8b0e0', rockShade: '#8878d8',
+    pn: { bg: '#fff4d6', fg: '#5a3a2a', acc: '#ff5a90', btn: '#8ee0c8', btnFg: '#2a4a3a', bd: '6px solid #5a3a2a', ansBg: '#fff' } },
+];
+
+const ROCKET = [
+  '.....AA.....','....AAAA....','....AWWA....','...AWWWWA...','...WWFFWW...','...WFCCFW...','...WFCCFW...','...WWFFWW...',
+  '...WWWWWW...','...WWWWWW...','...WWAAWW...','...WWWWWW...','..AWWWWWWA..','.AAWWWWWWAA.','.AA.WWWW.AA.','.A..EEEE..A.'];
+
+const W = 120, H = 166; // left half of an iPad in landscape (590x820), in pixel units
+
+function mk(ctx) {
+  const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  const disc = (cx, cy, R, c) => { for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x*x + y*y <= R*R) r(cx + x, cy + y, 1, 1, c); };
+  return { r, disc };
+}
+
+function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+function rocket(g, P, x, y, t, flying) {
+  const map = { A: P.acc, W: P.body, F: P.frame, C: P.win, E: P.eng };
+  ROCKET.forEach((row, j) => [...row].forEach((ch, i) => { if (map[ch]) g.r(x + i, y + j, 1, 1, map[ch]); }));
+  if (flying) {
+    const len = 6 + ((t / 80) | 0) % 3;
+    for (let j = 0; j < len; j++) {
+      const w = Math.max(1, 4 - (j >> 1));
+      const c = P.flame[Math.min(2, (j / 2.5) | 0)];
+      g.r(x + 6 - w / 2, y + 16 + j, w, 1, c);
+    }
+  }
+}
+
+function drawPad(ctx, P, t, hud) {
+  const g = mk(ctx), { r } = g;
+  const n = P.sky.length, bh = Math.ceil(130 / n);
+  P.sky.forEach((c, k) => r(0, k * bh, W, bh, c));
+  for (let k = 1; k < n; k++) { const y = k * bh; for (let x = 0; x < W; x++) { if (x % 2 === 0) r(x, y - 1, 1, 1, P.sky[k]); else r(x, y, 1, 1, P.sky[k - 1]); } }
+  if (P.stars) { const R = rand(7); for (let k = 0; k < 70; k++) { const x = (R() * W) | 0, y = (R() * (P.id === 'B' ? 50 : 110)) | 0; const tw = Math.sin(t / 300 + k) > 0.6; r(x, y, 1, 1, tw ? '#fff' : P.star); } }
+  g.disc(P.sunX, P.sunY, P.sunR, P.sun);
+  if (P.crater) { r(P.sunX + 2, P.sunY - 3, 2, 2, P.crater); r(P.sunX - 3, P.sunY + 1, 2, 2, P.crater); r(P.sunX + 1, P.sunY + 3, 1, 1, P.crater); }
+  if (P.mount) for (let x = 0; x < W; x++) { const h = Math.max(0, 22 - Math.abs((x % 50) - 25) * 0.9) + (x % 3 === 0 ? 1 : 0); r(x, 130 - h, 1, h, P.mount); }
+  if (P.cloud) [[70, 40], [10, 64], [90, 80]].forEach(([x, y], k) => {
+    const cx = ((x + t / (60 + k * 20)) % (W + 30)) - 15;
+    r(cx, y, 18, 4, P.cloud); r(cx + 4, y - 3, 9, 3, P.cloud); r(cx + 2, y + 4, 14, 1, P.cloudShade);
+  });
+  if (P.bird) [[0, 50], [8, 44], [20, 56]].forEach(([dx, y], k) => {
+    const x = ((t / 40 + dx) % (W + 20)) - 10; const flap = ((t / 150 + k) | 0) % 2;
+    r(x, y, 1, 1, P.bird); r(x + 1, y + 1, 1, 1, P.bird); r(x + 2, y, 1, 1, P.bird);
+    r(x - 1, y - 1 + flap, 1, 1, P.bird); r(x + 3, y - 1 + flap, 1, 1, P.bird);
+  });
+  r(0, 130, W, 36, P.ground); r(0, 130, W, 2, P.groundTop);
+  const R2 = rand(3); for (let k = 0; k < 30; k++) r((R2() * W) | 0, 134 + ((R2() * 28) | 0), 2, 1, P.dirt);
+  for (let y = 70; y < 126; y++) { r(74, y, 1, 1, P.tower); r(80, y, 1, 1, P.tower); r(74 + ((y >> 1) % 6), y, 1, 1, P.tower); }
+  r(72, 70, 11, 1, P.tower); r(66, 84, 9, 1, P.tower); r(66, 100, 9, 1, P.tower);
+  r(42, 124, 34, 3, P.pad); r(44, 127, 3, 3, P.pad); r(71, 127, 3, 3, P.pad);
+  const shake = hud.boost >= 4 ? (((t / 50) | 0) % 2) : 0;
+  rocket(g, P, 53 + shake, 108, t, false);
+  // smoke puffs on boosters
+  if (hud.boost >= 3) for (let k = 0; k < 3; k++) { const ph = (t / 120 + k * 2) % 6; r(46 + k * 10 - ph, 121 - ph / 2, 3, 2, '#d8d8d8'); }
+  // booster lights
+  for (let k = 0; k < 5; k++) { const lit = k < hud.boost; r(15 + k * 19, 146, 14, 9, '#000'); r(16 + k * 19, 147, 12, 7, lit ? P.on : P.off); if (lit && ((t / 250) | 0) % 2) r(17 + k * 19, 148, 3, 2, '#fff'); }
+}
+
+function drawSpace(ctx, P, t) {
+  const g = mk(ctx), { r } = g;
+  r(0, 0, W, H, P.space[0]);
+  for (let y = 0; y < H; y += 2) for (let x = (y / 2) % 2; x < W; x += 4) if ((x * 7 + y * 13) % 17 === 0) r(x, y, 1, 1, P.space[1]);
+  if (P.nebula) { const R = rand(11); for (let k = 0; k < 220; k++) { const a = R() * 6.28, d = R() * 26; const x = 30 + Math.cos(a) * d * 1.4, y = 40 + Math.sin(a) * d; if ((x + y) % 2 < 1) r(x, y, 1, 1, P.nebula); } }
+  const R = rand(5);
+  for (let k = 0; k < 90; k++) { const x = (R() * W) | 0, sp = 0.01 + R() * 0.03; const y = ((R() * H + t * sp) % H) | 0; const b = R() > 0.85; r(x, y, b ? 2 : 1, 1, Math.sin(t / 200 + k) > 0.7 ? '#fff' : (P.star || '#c8c8f8')); }
+  // planet
+  const py = ((30 + t * 0.008) % (H + 60)) - 30;
+  g.disc(92, py, 14, P.planet);
+  for (let y = -14; y <= 14; y++) for (let x = 0; x <= 14; x++) if (x*x + y*y <= 196 && x + y > 6) r(92 + x, py + y, 1, 1, P.planetShade);
+  for (let x = -24; x <= 24; x++) { const y = Math.round(x * 0.25); if (Math.abs(x) > 12) r(92 + x, py + y, 1, 1, P.ring); }
+  // rocket + force field
+  const rx = 54, ry = 96 + Math.round(Math.sin(t / 400) * 2);
+  rocket(g, P, rx, ry, t, true);
+  const fieldR = 15, strength = 0.6 + 0.4 * Math.sin(t / 500);
+  for (let a = 0; a < 360; a += 3) {
+    if (((a / 3) | 0) % 3 === 0 && strength < 0.8) continue;
+    const x = rx + 6 + Math.cos(a * Math.PI / 180) * fieldR, y = ry + 9 + Math.sin(a * Math.PI / 180) * fieldR * 1.2;
+    if (((a / 3 + (t / 100 | 0)) | 0) % 2) r(x, y, 1, 1, P.field);
+  }
+  // meteorites
+  [[0, 0], [70, 1], [140, 2]].forEach(([off, k]) => {
+    const p = ((t / 30 + off) % 220) - 30;
+    const x = 120 - p * 0.9 + k * 20, y = p * 0.8 - 10;
+    r(x, y, 5, 4, P.rock); r(x + 1, y - 1, 3, 1, P.rock); r(x + 3, y + 2, 2, 2, P.rockShade);
+    for (let j = 1; j < 5; j++) r(x + 4 + j, y - j, 1, 1, P.flame[2]);
+  });
+  // field meter
+  r(10, 154, 100, 7, '#000'); r(11, 155, Math.round(98 * strength), 5, P.field);
+}
+
+function panelHTML(P, q, ans, hud) {
+  const p = P.pn;
+  const keys = ['1','2','3','4','5','6','7','8','9','⌫','0','GO'];
+  return `<div class="panel" style="background:${p.bg};color:${p.fg};border-left:${p.bd}">
+    <div class="hud"><span style="color:${p.acc}">${hud}</span><span>GAGARIN</span></div>
+    <div class="q">${q}</div>
+    <div class="ans" style="background:${p.ansBg};border:3px solid ${p.fg};color:${p.acc}">${ans}<span class="blink">_</span></div>
+    <div class="kp">${keys.map(k => `<div style="background:${k === 'GO' ? p.acc : p.btn};color:${k === 'GO' ? p.bg : p.btnFg};box-shadow:inset -4px -4px 0 rgba(0,0,0,.3), inset 4px 4px 0 rgba(255,255,255,.25)">${k}</div>`).join('')}</div>
+  </div>`;
+}
+
+const root = document.getElementById('root');
+const scenes = [];
+THEMES.forEach((P) => {
+  const s = document.createElement('section');
+  s.innerHTML = `<h2>${P.name}</h2><p class="sub">${P.sub}</p>
+    <div class="ipad"><canvas width="${W}" height="${H}"></canvas>${panelHTML(P, '47 + 28 = ?', '75', 'T-08 · BOOST 3/5')}</div>
+    <div class="row" style="margin-top:16px">
+      <div><canvas width="${W}" height="${H}"></canvas><p class="cap">Launch pad: countdown and 5 boosters</p></div>
+      <div><canvas width="${W}" height="${H}"></canvas><p class="cap">Space: force field, planets, meteorites</p></div>
+    </div>`;
+  root.appendChild(s);
+  const cv = s.querySelectorAll('canvas');
+  scenes.push({ P, main: cv[0].getContext('2d'), pad: cv[1].getContext('2d'), space: cv[2].getContext('2d') });
+});
+
+let last = 0;
+function loop(t) {
+  if (t - last > 66) { // ~15 fps for a retro feel
+    last = t;
+    const boost = 1 + ((t / 900) | 0) % 5;
+    scenes.forEach(({ P, main, pad, space }) => {
+      drawPad(main, P, t, { boost: 3 });
+      drawPad(pad, P, t, { boost });
+      drawSpace(space, P, t);
+    });
+    document.querySelectorAll('.blink').forEach(b => b.style.visibility = ((t / 500) | 0) % 2 ? 'hidden' : 'visible');
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

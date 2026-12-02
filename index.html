@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Calcunaut</title>
+<meta name="description" content="A pixel-art rocket game for practising mental math.">
+<meta name="theme-color" content="#1e1838">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calcunaut">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <div id="trivia" class="trivia" hidden>
+      <div class="trivia-label">SPACE FACT</div>
+      <p id="trivia-text"></p>
+      <button id="trivia-next" class="tiny-btn" aria-label="Show another space fact">NEXT FACT &gt;</button>
+    </div>
+  </div>
+
+  <div id="side">
+    <!-- HOME -->
+    <section id="view-home" class="view">
+      <h2 class="h">WHO'S FLYING?</h2>
+      <div id="players" class="players"></div>
+      <h2 class="h">CHOOSE YOUR MISSION</h2>
+      <div id="missions" class="missions"></div>
+      <div class="home-actions">
+        <button id="btn-launch" class="btn btn-go big">LAUNCH!</button>
+      </div>
+      <div class="home-foot">
+        <button id="btn-progress" class="btn small">PROGRESS</button>
+        <button id="btn-sound" class="btn small">SOUND: ON</button>
+      </div>
+    </section>
+
+    <!-- GAME -->
+    <section id="view-game" class="view" hidden>
+      <div class="game-top">
+        <span id="g-player" class="chip"></span>
+        <span id="g-mission" class="chip ghost"></span>
+        <span class="spacer"></span>
+        <span class="score">SCORE <b id="g-score">0</b></span>
+        <button id="btn-pause" class="btn icon" aria-label="Pause">II</button>
+      </div>
+      <div id="g-status" class="status"></div>
+      <div class="qcard">
+        <div class="qline"><div id="g-question" class="question"></div></div>
+        <div id="g-answer" class="answer"><span id="g-answer-text"></span><span class="caret">_</span></div>
+        <div id="g-feedback" class="feedback"></div>
+      </div>
+      <div id="keypad" class="keypad">
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="del" class="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="go" class="go">GO</button>
+      </div>
+    </section>
+
+    <!-- PROGRESS -->
+    <section id="view-progress" class="view scroll" hidden>
+      <div class="game-top">
+        <button id="btn-back" class="btn small">&lt; BACK</button>
+        <span class="spacer"></span>
+        <span id="p-player" class="chip"></span>
+      </div>
+      <div id="p-body"></div>
+    </section>
+
+    <!-- OVERLAYS -->
+    <div id="overlay-pause" class="overlay" hidden>
+      <div class="dialog">
+        <h2 class="h center">PAUSED</h2>
+        <button id="btn-resume" class="btn btn-go big">RESUME</button>
+        <button id="btn-quit" class="btn">QUIT MISSION</button>
+      </div>
+    </div>
+    <div id="overlay-over" class="overlay" hidden>
+      <div class="dialog">
+        <h2 id="o-title" class="h center"></h2>
+        <p id="o-sub" class="center sub"></p>
+        <div id="o-stats" class="stats"></div>
+        <div id="o-record" class="record" hidden>NEW RECORD!</div>
+        <div class="trivia inline">
+          <div class="trivia-label">SPACE FACT</div>
+          <p id="o-trivia"></p>
+        </div>
+        <div class="row">
+          <button id="btn-again" class="btn btn-go">PLAY AGAIN</button>
+          <button id="btn-home" class="btn">HOME</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New player -->
+  <div id="modal-player" class="overlay full" hidden>
+    <div class="dialog">
+      <h2 class="h center">NEW ASTRONAUT</h2>
+      <label class="field">NAME
+        <input id="np-name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Luna">
+      </label>
+      <div id="np-err" class="err" hidden>Type a name first.</div>
+      <div id="np-colors" class="colors"></div>
+      <div class="row">
+        <button id="np-save" class="btn btn-go">SAVE</button>
+        <button id="np-cancel" class="btn">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

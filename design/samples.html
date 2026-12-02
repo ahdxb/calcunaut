@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut style samples v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; padding: 24px 16px 48px; }
+  h1 { font-family: 'Press Start 2P', monospace; font-size: 18px; margin: 0 0 6px; }
+  .intro { color: #aaa; margin: 0 0 28px; font-size: 15px; max-width: 900px; }
+  section { margin: 0 auto 48px; max-width: 1180px; }
+  header { max-width: 1180px; margin: 0 auto; }
+  h2 { font-family: 'Press Start 2P', monospace; font-size: 13px; margin: 0 0 4px; }
+  .sub { color: #aaa; font-size: 14px; margin: 0 0 12px; }
+  .ipad { display: flex; border-radius: 18px; overflow: hidden; border: 10px solid #2a2a2a; aspect-ratio: 1180 / 820; }
+  .ipad canvas { height: 100%; width: 50%; image-rendering: pixelated; display: block; }
+  .panel { width: 50%; box-sizing: border-box; padding: 3.5% 5%; font-family: 'Press Start 2P', monospace; display: flex; flex-direction: column; gap: 2.5%; }
+  .hud { display: flex; justify-content: space-between; align-items: center; font-size: clamp(8px, 1.2vw, 14px); }
+  .chip { padding: 6px 10px; }
+  .card { padding: 4% 4%; display: flex; flex-direction: column; gap: 10px; }
+  .q { font-size: clamp(14px, 3.2vw, 40px); text-align: center; padding: 2% 0 0; white-space: nowrap; }
+  .ans { text-align: center; font-size: clamp(16px, 3vw, 34px); padding: 3%; }
+  .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3%; flex: 1; }
+  .kp div { display: flex; align-items: center; justify-content: center; font-size: clamp(13px, 2.2vw, 26px); }
+  .streak { display: flex; gap: 6px; justify-content: center; }
+  .streak i { width: 14px; height: 14px; display: block; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+  .row > div { flex: 1 1 180px; }
+  .row canvas { width: 100%; image-rendering: pixelated; border-radius: 8px; display: block; }
+  .cap { color: #aaa; font-size: 13px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CALCUNAUT · STYLES V2</h1>
+  <p class="intro">The game half now renders at 240 × 334 pixels, about SNES resolution. The palette follows the iPad's clock: pastel during the day, sunset at dawn and dusk, stars at night. Each block shows the iPad screen during the countdown, then the atmosphere and space phases. Everything is animated.</p>
+</header>
+<div id="root"></div>
+<script type="module">
+import { PALETTES, timeOfDay } from '../js/render/palettes.js';
+import { Scene } from '../js/render/scene.js';
+
+const W = 240, H = 334;
+const now = timeOfDay();
+const LABELS = {
+  day: ['DAY · 8:30 – 18:00', 'Pastel sky, puffy clouds, birds, flowers in the grass.'],
+  dusk: ['DAWN & DUSK · 6:00 – 8:30 / 18:00 – 20:30', 'Striped retro sunset behind the mountains, warm light.'],
+  night: ['NIGHT · 20:30 – 6:00', 'Moon, twinkling stars, floodlights, lit windows, shooting stars.'],
+};
+
+function bevel(hi, sh) {
+  return `box-shadow: inset -4px -4px 0 ${sh}, inset 4px 4px 0 ${hi}`;
+}
+
+function panelHTML(p) {
+  const keys = ['1','2','3','4','5','6','7','8','9','⌫','0','GO'];
+  return `<div class="panel" style="background:${p.bg};color:${p.fg};border-left:6px solid ${p.frame}">
+    <div class="hud">
+      <span class="chip" style="background:${p.frame2};color:${p.fg};${bevel('rgba(255,255,255,.25)','rgba(0,0,0,.25)')}">GAGARIN</span>
+      <span style="color:${p.muted}">SCORE <span style="color:${p.acc}">1240</span></span>
+    </div>
+    <div class="card" style="border:4px solid ${p.frame};box-shadow: 0 0 0 4px ${p.frame2} inset">
+      <div class="q">47 + 28 = ?</div>
+      <div class="ans" style="background:${p.ansBg};border:4px solid ${p.frame};color:${p.acc}">75<span class="blink">_</span></div>
+      <div class="streak">${[1,1,1,0,0].map(on => `<i style="background:${on ? p.good : p.frame2}"></i>`).join('')}</div>
+    </div>
+    <div class="kp">${keys.map(k => {
+      const go = k === 'GO';
+      return `<div style="background:${go ? p.go : p.btn};color:${go ? p.goFg : p.btnFg};${bevel(go ? p.goHi : p.btnHi, go ? p.goSh : p.btnSh)}">${k}</div>`;
+    }).join('')}</div>
+  </div>`;
+}
+
+const root = document.getElementById('root');
+const all = [];
+for (const key of ['day', 'dusk', 'night']) {
+  const P = PALETTES[key];
+  const s = document.createElement('section');
+  const [title, sub] = LABELS[key];
+  s.innerHTML = `<h2>${title}${key === now ? ' ← NOW' : ''}</h2><p class="sub">${sub}</p>
+    <div class="ipad"><canvas width="${W}" height="${H}"></canvas>${panelHTML(P.panel)}</div>
+    <div class="row">
+      <div><canvas width="${W}" height="${H}"></canvas><p class="cap">Liftoff: all 5 boosters lit</p></div>
+      <div><canvas width="${W}" height="${H}"></canvas><p class="cap">Atmosphere: climbing past clouds and planes</p></div>
+      <div><canvas width="${W}" height="${H}"></canvas><p class="cap">Space: force field, planets, meteorites</p></div>
+    </div>`;
+  root.appendChild(s);
+  const [a, b, c, d] = [...s.querySelectorAll('canvas')].map((cv) => { const sc = new Scene(cv); sc.setPalette(P); return sc; });
+  all.push({ a, b, c, d });
+}
+
+let last = 0;
+function loop(t) {
+  if (t - last > 50) {
+    last = t;
+    const cd = 12 - ((t / 1000) % 12);
+    all.forEach(({ a, b, c, d }) => {
+      a.drawPad(t, { boosters: [true, true, true, false, false], countdown: cd });
+      const rise = ((t / 30) % 140);
+      b.drawPad(t, { boosters: [true, true, true, true, true], rise });
+      c.drawFlight(t, { alt: 0.08 + ((t / 14000) % 1) * 0.9, boosters: [true, true, true, true, true], speed: 0.7 });
+      d.drawSpace(t, { field: 0.55 + 0.45 * Math.sin(t / 1500), boosters: [true, true, true, true, true] });
+    });
+    document.querySelectorAll('.blink').forEach((el) => (el.style.visibility = ((t / 500) | 0) % 2 ? 'hidden' : 'visible'));
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

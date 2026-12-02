@@ -1,0 +1,79 @@
+// Players, game records and settings, kept in this browser's localStorage.
+
+const KEY = 'calcunaut.v1';
+const MAX_RECORDS = 300;
+
+function blank() {
+  return { players: [], records: {}, settings: { muted: false, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto' } };
+}
+
+let state = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return blank();
+    const s = JSON.parse(raw);
+    return { ...blank(), ...s, settings: { ...blank().settings, ...(s.settings || {}) } };
+  } catch {
+    return blank();
+  }
+}
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // Storage full or blocked (private mode): keep playing, just without saving.
+  }
+}
+
+export const AVATAR_COLORS = ['#ff6a6a', '#ffb03a', '#ffe04a', '#6ad86a', '#4ac8f0', '#6a7aff', '#c86aff', '#ff7ac8'];
+
+export function players() {
+  return state.players.slice();
+}
+
+export function getPlayer(id) {
+  return state.players.find((p) => p.id === id) || null;
+}
+
+export function addPlayer(name, color) {
+  const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.trim().slice(0, 14), color, created: Date.now() };
+  state.players.push(p);
+  state.records[p.id] = [];
+  persist();
+  return p;
+}
+
+export function removePlayer(id) {
+  state.players = state.players.filter((p) => p.id !== id);
+  delete state.records[id];
+  if (state.settings.lastPlayer === id) state.settings.lastPlayer = 'guest';
+  persist();
+}
+
+export function addRecord(playerId, rec) {
+  if (!getPlayer(playerId)) return;
+  const list = (state.records[playerId] ||= []);
+  list.push(rec);
+  if (list.length > MAX_RECORDS) list.splice(0, list.length - MAX_RECORDS);
+  persist();
+}
+
+export function records(playerId) {
+  return (state.records[playerId] || []).slice();
+}
+
+export function bestScore(playerId, levelId) {
+  return records(playerId).filter((r) => r.level === levelId).reduce((m, r) => Math.max(m, r.score), 0);
+}
+
+export function setting(key) {
+  return state.settings[key];
+}
+
+export function setSetting(key, value) {
+  state.settings[key] = value;
+  persist();
+}

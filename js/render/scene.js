@@ -1,0 +1,1012 @@
+// Renders every game phase onto a low-res canvas. The game owns the state; the scene only draws it.
+import { Buf, vgradient, bayer, fbm, rng, lerpHex, cropBuf, rotateBuf } from './pixel.js';
+import * as S from './sprites.js';
+import { SPACE } from './palettes.js';
+import { drawText, fancyText, textWidth } from './font.js';
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (t) => t * t * (3 - 2 * t);
+
+const PLANE = [
+  '..............rr.',
+  '.............rrr.',
+  '..wwwwwwwwwwwwwr.',
+  '.wcwcwcwcwcwwwwww',
+  'wwwwwwwwwwwwwwww.',
+  '.....ssssss......',
+  '......ssss.......',
+];
+
+function balloonSprite() {
+  const b = new Buf(13, 22);
+  const cols = ['#ff6a6a', '#ffd84a', '#6ac8ff'];
+  for (let y = -6; y <= 9; y++)
+    for (let x = -6; x <= 6; x++) {
+      const inside = y <= 0 ? x * x + y * y <= 36 : Math.abs(x) <= 6 - y * 0.62;
+      if (!inside) continue;
+      let c = cols[Math.floor((x + 7) / 3) % 3];
+      if (x >= 4 || (x === 3 && y > 2)) c = '#a83a5a';
+      if (x <= -4 && y < -1) c = '#ffffff';
+      b.set(6 + x, 6 + y, c);
+    }
+  b.set(4, 16, '#5a3a2a'); b.set(8, 16, '#5a3a2a');
+  b.set(4, 17, '#5a3a2a'); b.set(8, 17, '#5a3a2a');
+  b.rect(4, 18, 5, 3, '#a86a3a');
+  b.rect(4, 18, 5, 1, '#d89a5a');
+  return b;
+}
+
+function earthSprite(r) {
+  const s = r * 2 + 9, c = r + 4;
+  const b = new Buf(s, s);
+  const ocean = ['#9ad8ff', '#3a8ae0', '#1e5ab0', '#123a78'];
+  const land = ['#c8f0a0', '#6ac06a', '#3a8a4a', '#1e5a3a'];
+  const L = [-0.55, -0.6, 0.58];
+  for (let y = -r - 4; y <= r + 4; y++)
+    for (let x = -r - 4; x <= r + 4; x++) {
+      const d = Math.hypot(x, y);
+      if (d > r) {
+        if (d < r + 4 && 1 - (d - r) / 4 > bayer(x + c, y + c) + 0.1) b.set(c + x, c + y, d < r + 1.5 ? '#bfe8ff' : '#5aa8f0');
+        continue;
+      }
+      const nx = x / r, ny = y / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+      const lit = nx * L[0] + ny * L[1] + nz * L[2];
+      const v = (lit + 0.35) * 2.4 + (bayer(x + c, y + c) - 0.5) * 0.8;
+      const idx = Math.max(0, Math.min(3, 3 - Math.floor(v)));
+      const isLand = fbm(x * 0.035 + 3, y * 0.05, 61, 4) > 0.56;
+      const cloud = fbm(x * 0.06 + 9, y * 0.12, 62, 3) > 0.64;
+      let col = (isLand ? land : ocean)[idx];
+      if (cloud) col = idx >= 3 ? '#5a6a8a' : idx === 2 ? '#c8d4e8' : '#ffffff';
+      b.set(c + x, c + y, col);
+    }
+  return b;
+}
+
+const PLANET_DEFS = {
+  moon: [13, ['#f4f2e6', '#c8c4b0', '#8a8678', '#4a4842'], { craters: 7 }],
+  mars: [12, ['#ffc8a0', '#e8744a', '#a84a30', '#5a2420'], { mottled: true }],
+  jupiter: [26, ['#fff0d0', '#e8b880', '#b87850', '#6a4030'], { bands: true }],
+  saturn: [19, ['#fff4c8', '#e8cc88', '#b0905a', '#6a5034'], { bands: true, ring: { colors: ['#fff0c0', '#a08860'], tilt: 0.28 } }],
+  uranus: [15, ['#e0fffa', '#90e8e0', '#4ab0b8', '#1e6a7a'], {}],
+  neptune: [15, ['#c0d8ff', '#4a7af0', '#2a4ab0', '#162a6a'], { bands: true }],
+  pluto: [8, ['#fff0e0', '#d8b8a0', '#9a7a6a', '#5a4440'], { craters: 3 }],
+  star: [22, ['#ffffff', '#fff8c0', '#ffd870', '#ff9a40'], {}],
+};
+
+export class Scene {
+  constructor(canvas) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.W = canvas.width;
+    this.H = canvas.height;
+    this.particles = [];
+    this.banners = [];
+    this.flashA = 0;
+    this.flashColor = '#ffffff';
+    this.shakeAmt = 0;
+    this.shakeUntil = 0;
+    this.lastT = 0;
+    this.rotCache = new Map();
+  }
+
+  resize(w, h) {
+    if (w === this.W && h === this.H) return;
+    this.cv.width = this.W = w;
+    this.cv.height = this.H = h;
+    if (this.P) this.setPalette(this.P);
+  }
+
+  setPalette(P) {
+    this.P = P;
+    const { W, H } = this;
+    this.ctx.imageSmoothingEnabled = false;
+    this.groundY = Math.round(H * 0.8);
+    this.padTop = this.groundY - 3;
+    this.padCx = Math.round(W * 0.42);
+    this.flightY = Math.round(H * 0.4);
+    const rk = S.rocketSprite(P.rocket);
+    this.rocket = rk.full.canvas;
+    this.rocketBuf = rk.full;
+    this.coreRocket = rk.core.canvas;
+    this.parts = rk.parts.map((p) => p && cropBuf(p));
+    this.rotCache.clear();
+    this.clouds = [
+      S.cloudSprite(P.cloud, 5, 48, 16),
+      S.cloudSprite(P.cloud, 7, 34, 12),
+      S.cloudSprite(P.cloud, 11, 64, 20),
+      S.cloudSprite(P.cloud, 13, 26, 10),
+    ].map((b) => b.canvas);
+    this.puffs = [3, 4, 5, 6, 7, 9].map((r) => S.smokePuff(P.smoke, r).canvas);
+    this.darkPuffs = [4, 6, 8, 10].map((r) => S.smokePuff(['#8a8a96', '#5a5a66', '#3a3a44'], r).canvas);
+    const plane = new Buf(17, 7);
+    plane.map(PLANE, { w: '#f4f4fa', c: '#3a6ab0', r: '#e8454a', s: '#b8bcd0' });
+    this.plane = plane.canvas;
+    this.balloon = balloonSprite().canvas;
+    this.satellite = S.satelliteSprite().canvas;
+    this.buildPadLayers();
+    this.buildSpace();
+    this.flightKey = null;
+  }
+
+  // ================================================================ static layers
+
+  paintSun(b) {
+    const { W, H, P } = this;
+    const s = P.sun;
+    const cx = Math.round(W * s.x), cy = Math.round(H * s.y), r = s.r;
+    const haloW = s.kind === 'sunset' ? 12 : 7;
+    for (let y = -r - haloW; y <= r + haloW; y++)
+      for (let x = -r - haloW; x <= r + haloW; x++) {
+        const d = Math.hypot(x, y);
+        if (d <= r || d > r + haloW) continue;
+        if (1 - (d - r) / haloW > bayer(cx + x, cy + y) + 0.15) b.set(cx + x, cy + y, s.halo);
+      }
+    for (let y = -r; y <= r; y++)
+      for (let x = -r; x <= r; x++) {
+        if (x * x + y * y > r * r) continue;
+        let c = s.base;
+        if (s.kind === 'sunset') {
+          const k = y - 2;
+          if (k > 0) {
+            const band = Math.floor(k / 6);
+            if (k % 6 >= 6 - Math.min(4, band + 1)) continue;
+          }
+          if (y < -r * 0.3 && (x + 3) ** 2 + (y + 3) ** 2 < (r * 0.75) ** 2) c = s.core;
+        } else if (s.kind === 'moon') {
+          if (x > r * 0.25 + (bayer(cx + x, cy + y) - 0.5) * 4) c = s.shade;
+          if ((x + 4) ** 2 + (y + 4) ** 2 < 10) c = s.core;
+        } else if ((x + 2) ** 2 + (y + 2) ** 2 < (r - 3) ** 2) c = s.core;
+        b.set(cx + x, cy + y, c);
+      }
+    if (s.kind === 'moon')
+      for (const [dx, dy, cr] of [[-4, 3, 2], [3, -5, 1.5], [1, 5, 1.2], [-6, -2, 1]]) {
+        b.disc(cx + dx, cy + dy, cr, s.shade);
+        b.set(cx + dx - 1, cy + dy - 1, s.core);
+      }
+  }
+
+  /** padBack = sky, stars, sun. padFront = everything standing on the ground (transparent sky). */
+  buildPadLayers() {
+    const { W, H, P } = this;
+    const gy = this.groundY;
+    const back = new Buf(W, H);
+    vgradient(back, 0, 0, W, H, P.sky);
+    this.twinklers = [];
+    if (P.stars) {
+      const r = rng(42);
+      for (let i = 0; i < P.stars; i++) {
+        const x = (r() * W) | 0;
+        const y = (Math.pow(r(), 1.4) * gy * P.starSpan) | 0;
+        const bright = r() < 0.25;
+        back.set(x, y, bright ? P.starColors[0] : P.starColors[1]);
+        if (bright && r() < 0.3) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) back.set(x + dx, y + dy, P.starColors[1]);
+        if (i % 6 === 0) this.twinklers.push({ x, y, ph: r() * 6.28 });
+      }
+    }
+    this.paintSun(back);
+    this.padBack = back.canvas;
+
+    const b = new Buf(W, H);
+    // Far mountains with snow (or sunlit) caps and haze at their feet
+    const farBase = Math.round(H * 0.7);
+    const ridge = [];
+    for (let x = -2; x < W + 2; x++) ridge[x + 2] = farBase - Math.round(Math.max(0, fbm(x * 0.016, 1.3, 5, 4) - 0.25) * 115);
+    const rd = (x) => ridge[clamp(x + 2, 0, W + 3)];
+    const horizon = P.sky[P.sky.length - 1];
+    for (let x = 0; x < W; x++) {
+      const top = rd(x);
+      const slope = rd(x + 1) - rd(x - 1);
+      for (let y = top; y < gy; y++) {
+        const depth = y - top;
+        let c = P.far[0];
+        if (slope > 0 && depth < 16 + bayer(x, y) * 10) c = P.far[1];
+        if (top < farBase - 34 && depth < 3 + bayer(x, y) * 4 && slope <= 0) c = P.far[2];
+        if (y > farBase - 8 && bayer(x, y) < (y - (farBase - 8)) / 14) c = horizon;
+        b.set(x, y, c);
+      }
+    }
+    // Near hills
+    const nearBase = Math.round(H * 0.77);
+    const hill = [];
+    for (let x = 0; x < W; x++) hill[x] = nearBase - Math.round(8 + 6 * Math.sin(x * 0.028 + 0.8) + 12 * fbm(x * 0.035, 7.7, 11, 3));
+    for (let x = 0; x < W; x++)
+      for (let y = hill[x]; y < gy; y++) {
+        const depth = y - hill[x];
+        let c = P.near[1];
+        if (depth < 2 || (depth < 6 && bayer(x, y) > (depth - 2) / 4)) c = P.near[0];
+        if (y > gy - 6 && bayer(x, y) < (y - (gy - 6)) / 6) c = P.near[2];
+        b.set(x, y, c);
+      }
+    // Floodlight beams (night)
+    if (P.beam) {
+      for (const lx of [this.padCx - 46, this.padCx + 50]) {
+        const ly = gy;
+        const ax = this.padCx - lx, ay = this.padTop - 50 - ly;
+        const al = Math.hypot(ax, ay);
+        const edge = Math.cos(0.12);
+        for (let y = 0; y < gy; y++)
+          for (let x = 0; x < W; x++) {
+            const vx = x - lx, vy = y - ly, d = Math.hypot(vx, vy);
+            if (d < 2 || d > 170) continue;
+            const cos = (vx * ax + vy * ay) / (d * al);
+            if (cos < edge) continue;
+            const k = ((cos - edge) / (1 - edge)) * (1 - d / 170);
+            if (k * 1.6 > bayer(x, y) + 0.12) b.set(x, y, P.beam);
+          }
+      }
+    }
+    // Trees
+    const pine = S.pineSprite(P.tree), bush = S.bushSprite(P.tree);
+    const r = rng(9);
+    const trees = [];
+    for (let i = 0; i < 40; i++) {
+      const x = (r() * (W + 8)) | 0;
+      trees.push({ x, y: hill[clamp(x, 0, W - 1)] - 12 + r() * 12, bush: r() < 0.35 });
+    }
+    trees.sort((a, c) => a.y - c.y).forEach((t) => b.blit(t.bush ? bush : pine, t.x - 4, Math.round(t.bush ? t.y + 8 : t.y)));
+    // Ground
+    const G = P.grass;
+    for (let y = gy; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        let c;
+        if (y === gy) c = G[0];
+        else {
+          const n = fbm(x * 0.09, y * 0.2, 21, 3) + (bayer(x, y) - 0.5) * 0.14 + ((y - gy) / (H - gy)) * 0.22;
+          c = n < 0.46 ? G[0] : n < 0.56 ? G[1] : n < 0.66 ? G[2] : G[3];
+        }
+        b.set(x, y, c);
+      }
+    const rt = rng(17);
+    for (let i = 0; i < 90; i++) {
+      const x = (rt() * W) | 0, y = gy + 2 + ((rt() * (H - gy - 2)) | 0);
+      b.set(x, y, G[0]); b.set(x, y - 1, G[0]); b.set(x + 1, y, G[1]);
+      if (P.flowers && rt() < 0.35) b.set(x, y - 2, P.flowers[(rt() * 3) | 0]);
+    }
+    // Road and mission control
+    const C = P.concrete;
+    const roadY = gy + 9;
+    for (let x = 0; x < this.padCx - 26; x++) {
+      b.set(x, roadY, C[0]);
+      b.rect(x, roadY + 1, 1, 4, C[1]);
+      b.set(x, roadY + 5, C[2]);
+      if (x % 8 < 4) b.set(x, roadY + 3, C[0]);
+    }
+    b.blit(S.buildingSprite(P), 6, gy - 25);
+    b.rect(28, gy + 5, 6, 4, C[1]);
+    // Launch pad
+    const pw = 66, px = this.padCx - 33, pt = this.padTop;
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < pw; x++) {
+        let c = y === 0 ? C[0] : C[1];
+        if (x === 0) c = C[0];
+        if (x >= pw - 2 || y === 11) c = C[2];
+        b.set(px + x, pt + y, c);
+      }
+    b.rect(this.padCx - 9, pt + 3, 18, 8, C[3]);
+    b.rect(this.padCx - 9, pt + 3, 18, 1, C[2]);
+    for (let x = this.padCx - 7; x < this.padCx + 8; x += 3) b.set(x, pt + 6, C[2]);
+    // Launch tower
+    const T = P.tower;
+    const tx = this.padCx + 25, top = pt - 124;
+    for (let y = top; y < pt; y++) { b.set(tx, y, T[0]); b.set(tx + 9, y, T[1]); }
+    for (let cell = top; cell < pt; cell += 8) {
+      for (let x = tx; x <= tx + 9; x++) b.set(x, cell, T[1]);
+      for (let k = 0; k < 8 && cell + k < pt; k++) { b.set(tx + 1 + k, cell + k, T[2]); b.set(tx + 8 - k, cell + k, T[2]); }
+    }
+    for (const py of [top + 20, top + 60, top + 100]) {
+      b.rect(tx + 10, py, 6, 2, T[1]);
+      b.set(tx + 15, py - 1, T[2]); b.set(tx + 15, py - 2, T[2]);
+      b.rect(tx + 10, py - 3, 6, 1, T[2]);
+    }
+    b.rect(tx - 14, top, 24, 2, T[1]);
+    b.rect(tx - 14, top + 2, 2, 6, T[2]);
+    b.rect(tx + 4, top - 14, 1, 14, T[2]);
+    this.beacon = { x: tx + 4, y: top - 15 };
+    b.rect(tx - 2, pt - 2, 14, 2, C[2]);
+    if (P.beam)
+      for (const lx of [this.padCx - 46, this.padCx + 50]) {
+        b.rect(lx - 2, gy - 3, 5, 3, C[2]);
+        b.rect(lx - 1, gy - 4, 3, 1, '#fff6c8');
+      }
+    this.padFront = b.canvas;
+
+    // Gantry arms on their own layer so they can swing away at liftoff
+    const arms = new Buf(W, H);
+    const arm = (y, toX) => {
+      for (let x = toX; x < tx; x++) {
+        arms.set(x, y, T[0]);
+        arms.set(x, y + 1, T[1]);
+        arms.set(x, y + 2, (x + y) % 3 === 0 ? T[2] : T[1]);
+        arms.set(x, y + 3, T[2]);
+      }
+    };
+    arm(pt - 62, this.padCx + 6);
+    arm(pt - 34, this.padCx + 12);
+    this.arms = arms.canvas;
+    this.towerX = tx;
+  }
+
+  buildSpace() {
+    const { W, H } = this;
+    const b = new Buf(W, H);
+    vgradient(b, 0, 0, W, H, SPACE.bg);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const m = (fbm(x * 0.016, y * 0.02, 77, 5) - 0.47) * 7 + (bayer(x, y) - 0.5) * 0.8;
+        if (m > 0) b.set(x, y, SPACE.nebula[Math.min(3, Math.floor(m))]);
+        else {
+          const m2 = (fbm(x * 0.022 + 40, y * 0.018, 91, 4) - 0.56) * 8 + (bayer(x + 1, y) - 0.5) * 0.8;
+          if (m2 > 0) b.set(x, y, SPACE.nebula2[Math.min(2, Math.floor(m2))]);
+        }
+      }
+    this.spaceLayer = b.canvas;
+    this.starLayers = [0, 1, 2].map((i) => {
+      const s = new Buf(W, H);
+      const r = rng(100 + i);
+      const n = Math.round([110, 50, 16][i] * (W * H) / (240 * 334));
+      for (let k = 0; k < n; k++) {
+        const x = (r() * W) | 0, y = (r() * H) | 0;
+        s.set(x, y, SPACE.stars[i]);
+        if (i === 2 && r() < 0.5) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) s.set(x + dx, y + dy, SPACE.stars[1]);
+      }
+      return s.canvas;
+    });
+    this.planetCache = {};
+    this.rocks = [3, 5, 7].map((r, i) => S.rockSprite(r, SPACE.rock, 30 + i).canvas);
+    this.fields = [0, 1, 2, 3].map((k) => S.fieldSprite(25, 49, SPACE.field, k));
+  }
+
+  planet(key) {
+    if (!this.planetCache[key]) {
+      if (key === 'earth') this.planetCache[key] = earthSprite(Math.round(this.W * 0.75)).canvas;
+      else if (key === 'iss') this.planetCache[key] = this.satellite;
+      else {
+        const [r, cols, opts] = PLANET_DEFS[key] || PLANET_DEFS.moon;
+        this.planetCache[key] = S.planetSprite(r, cols, opts).canvas;
+      }
+    }
+    return this.planetCache[key];
+  }
+
+  rotated(key, buf, angle) {
+    const q = Math.round(angle / 0.12);
+    const k = key + ':' + q;
+    let cv = this.rotCache.get(k);
+    if (!cv) {
+      cv = rotateBuf(buf, q * 0.12).canvas;
+      this.rotCache.set(k, cv);
+    }
+    return cv;
+  }
+
+  // ================================================================ effects
+
+  shake(amount, ms, t) {
+    this.shakeAmt = amount;
+    this.shakeUntil = t + ms;
+  }
+
+  flash(color = '#ffffff', a = 0.8) {
+    this.flashColor = color;
+    this.flashA = a;
+  }
+
+  /** Show a big banner. style: 'good' | 'bad' | 'info' */
+  banner(text, t, style = 'good', ms = 1800) {
+    this.banners = [{ text, t0: t, ms, style }];
+  }
+
+  explode(x, y, big = 1) {
+    const F = SPACE.fire;
+    this.particles.push({ kind: 'ring', x, y, life: 0.35, max: 0.35, r: 4 * big });
+    for (let i = 0; i < 46 * big; i++) {
+      const a = Math.random() * Math.PI * 2, sp = (20 + Math.random() * 70) * big;
+      this.particles.push({ kind: 'fire', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 10, life: 0.5 + Math.random() * 0.7, max: 1.2, s: 1 + ((Math.random() * 3) | 0) });
+    }
+    for (let i = 0; i < 14 * big; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 10 + Math.random() * 30;
+      this.particles.push({ kind: 'smoke', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 12, life: 1.2 + Math.random() * 1.2, max: 2.4, s: (Math.random() * 3) | 0 });
+    }
+    for (let i = 0; i < 16 * big; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 80;
+      this.particles.push({ kind: 'debris', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: 1 + Math.random(), max: 2, c: Math.random() < 0.5 ? this.P.rocket.base : this.P.rocket.acc, g: 1 });
+    }
+    void F;
+  }
+
+  sparks(x, y, color = SPACE.field[0], n = 14) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 60;
+      this.particles.push({ kind: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.4, max: 0.7, c: color });
+    }
+  }
+
+  puff(x, y, n = 4, dark = false) {
+    for (let i = 0; i < n; i++)
+      this.particles.push({ kind: dark ? 'smoke' : 'puff', x: x + (Math.random() - 0.5) * 6, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 16, vy: (Math.random() - 0.5) * 10, life: 0.8 + Math.random() * 0.6, max: 1.4, s: (Math.random() * 3) | 0 });
+  }
+
+  updateAndDrawParticles(dt) {
+    const c = this.ctx, F = SPACE.fire;
+    this.particles = this.particles.filter((p) => (p.life -= dt) > 0);
+    for (const p of this.particles) {
+      if (p.vx !== undefined) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const drag = p.kind === 'smoke' || p.kind === 'puff' ? 0.9 : 0.97;
+        p.vx *= Math.pow(drag, dt * 60);
+        p.vy *= Math.pow(drag, dt * 60);
+        if (p.g) p.vy += 120 * dt;
+        if (p.kind === 'smoke') p.vy -= 8 * dt;
+      }
+      const f = 1 - p.life / p.max;
+      if (p.kind === 'ring') {
+        const r = p.r + f * 40;
+        c.fillStyle = f < 0.5 ? '#ffffff' : F[1];
+        for (let a = 0; a < 64; a++) {
+          if ((a + ((f * 10) | 0)) % 3 === 0) continue;
+          const an = (a / 64) * Math.PI * 2;
+          c.fillRect(Math.round(p.x + Math.cos(an) * r), Math.round(p.y + Math.sin(an) * r), 1, 1);
+        }
+      } else if (p.kind === 'fire') {
+        c.fillStyle = f < 0.15 ? F[0] : f < 0.35 ? F[1] : f < 0.6 ? F[2] : f < 0.8 ? F[3] : '#5a4a54';
+        c.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+      } else if (p.kind === 'smoke') {
+        const cv = this.darkPuffs[Math.min(3, p.s + Math.floor(f * 2))];
+        c.globalAlpha = Math.min(1, p.life / 0.6);
+        c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
+        c.globalAlpha = 1;
+      } else if (p.kind === 'puff') {
+        const cv = this.puffs[Math.min(5, p.s + Math.floor(f * 3))];
+        c.globalAlpha = Math.min(1, p.life / 0.5);
+        c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
+        c.globalAlpha = 1;
+      } else if (p.kind === 'spark') {
+        c.fillStyle = p.c;
+        c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+        c.fillRect(Math.round(p.x - p.vx * 0.02), Math.round(p.y - p.vy * 0.02), 1, 1);
+      } else if (p.kind === 'debris') {
+        c.fillStyle = p.c;
+        c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+        c.fillStyle = this.P.rocket.o;
+        c.fillRect(Math.round(p.x) + 1, Math.round(p.y) + 1, 1, 1);
+      }
+    }
+  }
+
+  // ================================================================ sprites in motion
+
+  drawFlame(x, y, w, len, t, seed) {
+    const F = SPACE.fire, c = this.ctx;
+    len += ((t / 70 + seed * 3) | 0) % 3;
+    for (let j = 0; j < len; j++) {
+      const f = j / len;
+      let fw = Math.max(1, Math.round(w * (1 - f * 0.7) + (f < 0.3 ? 1 : 0)));
+      if (f > 0.6 && ((j + ((t / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - 1);
+      c.fillStyle = f < 0.12 ? F[0] : f < 0.35 ? F[1] : f < 0.7 ? F[2] : F[3];
+      c.fillRect(Math.round(x - fw / 2), Math.round(y + j), fw, 1);
+    }
+    if (len > 10) {
+      c.fillStyle = F[2];
+      const k = ((t / 50) | 0) + seed;
+      c.fillRect(Math.round(x - 2 + (k % 5)), Math.round(y + len + (k % 3)), 1, 1);
+    }
+  }
+
+  /** Draw the rocket (full or core only) with flames from lit nozzles. */
+  drawRocket(x, y, lit, t, flameLen, coreOnly = false) {
+    x = Math.round(x); y = Math.round(y);
+    S.NOZZLES.forEach((n, i) => {
+      if (!lit[i] || (coreOnly && i !== 2)) return;
+      const len = i === 2 ? flameLen * 1.4 : flameLen;
+      this.drawFlame(x + n.x, y + n.y, n.w - (i === 2 ? 2 : 1), Math.round(len), t, i);
+    });
+    this.ctx.drawImage(coreOnly ? this.coreRocket : this.rocket, x, y);
+  }
+
+  drawClouds(list) {
+    for (const cl of list) this.ctx.drawImage(this.clouds[cl.s], Math.round(cl.x), Math.round(cl.y));
+  }
+
+  drawBirds(t, n = 5, baseY = this.H * 0.3) {
+    if (!this.P.bird) return;
+    const c = this.ctx;
+    c.fillStyle = this.P.bird;
+    const lead = ((t / 45) % (this.W + 60)) - 30;
+    for (let i = 0; i < n; i++) {
+      const bx = Math.round(lead - Math.abs(i - 2) * 7);
+      const by = Math.round(baseY + Math.abs(i - 2) * 4);
+      const fr = S.BIRD_FRAMES[(((t / 160) | 0) + i) % 2];
+      fr.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'x') c.fillRect(bx + x, by + y, 1, 1); }));
+    }
+  }
+
+  drawTwinkles(t, dy = 0) {
+    const c = this.ctx;
+    for (const s of this.twinklers) {
+      if (Math.sin(t / 380 + s.ph) <= 0.75) continue;
+      c.fillStyle = '#ffffff';
+      c.fillRect(s.x, s.y + dy, 1, 1);
+      c.fillStyle = this.P.starColors[1];
+      c.fillRect(s.x - 1, s.y + dy, 1, 1); c.fillRect(s.x + 1, s.y + dy, 1, 1);
+      c.fillRect(s.x, s.y - 1 + dy, 1, 1); c.fillRect(s.x, s.y + 1 + dy, 1, 1);
+    }
+  }
+
+  drawNightExtras(t, dy = 0) {
+    const c = this.ctx;
+    if (((t / 600) | 0) % 2) {
+      c.fillStyle = '#ff4a4a';
+      c.fillRect(this.beacon.x - 1, this.beacon.y + dy, 3, 2);
+      c.fillStyle = '#ffd0d0';
+      c.fillRect(this.beacon.x, this.beacon.y + dy, 1, 1);
+    }
+    const p = (t % 7000) / 900;
+    if (p < 1) {
+      const sx = this.W * 0.9 - p * 90, sy = 18 + p * 40;
+      for (let k = 0; k < 10; k++) {
+        c.fillStyle = k === 0 ? '#ffffff' : k < 4 ? '#c8d0ff' : '#5a64a8';
+        c.fillRect(Math.round(sx + k * 2), Math.round(sy - k * 0.9), 1, 1);
+      }
+    }
+  }
+
+  padClouds(t) {
+    const { W, H } = this;
+    const list = [
+      { s: 2, x: ((t / 90 + 30) % (W + 70)) - 66, y: H * 0.14 },
+      { s: 0, x: ((t / 120 + 170) % (W + 60)) - 50, y: H * 0.27 },
+      { s: 1, x: ((t / 75 + 90) % (W + 40)) - 36, y: H * 0.4 },
+      { s: 3, x: ((t / 140 + 200) % (W + 30)) - 28, y: H * 0.5 },
+    ];
+    return this.P.key === 'night' ? list.slice(0, 2) : list;
+  }
+
+  // ================================================================ HUD
+
+  drawLamps(lit, t, alarm = false) {
+    const c = this.ctx, Hd = this.P.hud;
+    const lw = Math.min(34, Math.floor((this.W - 30) / 5) - 10);
+    const gap = 10;
+    const x0 = Math.round((this.W - (5 * lw + 4 * gap)) / 2), y = this.H - 24;
+    lit.forEach((on, i) => {
+      const x = x0 + i * (lw + gap);
+      c.fillStyle = Hd.frame;
+      c.fillRect(x - 2, y - 2, lw + 4, 16);
+      c.fillRect(x - 1, y - 3, lw + 2, 18);
+      const red = alarm && ((t / 200) | 0) % 2;
+      c.fillStyle = red ? '#ff4a4a' : on ? Hd.on : Hd.off;
+      c.fillRect(x, y, lw, 12);
+      c.fillStyle = on || red ? '#ffffff' : 'rgba(255,255,255,0.18)';
+      c.fillRect(x + 2, y + 2, on && ((t / 300) | 0) % 2 ? 8 : 5, 2);
+      if (!on) {
+        c.fillStyle = 'rgba(0,0,0,0.18)';
+        c.fillRect(x, y + 9, lw, 3);
+      }
+    });
+  }
+
+  drawCountdown(t, value, max) {
+    const c = this.ctx, W = this.W;
+    const sec = Math.max(0, Math.ceil(value));
+    const urgent = value <= 3;
+    if (sec !== this.lastSec) { this.lastSec = sec; this.secT = t; }
+    const pop = t - (this.secT || 0) < 140;
+    const pw = 128, ph = 62;
+    const px = Math.round(W / 2 - pw / 2), py = 6;
+    // Plate
+    c.fillStyle = 'rgba(8,6,24,0.62)';
+    c.fillRect(px + 1, py, pw - 2, ph);
+    c.fillRect(px, py + 1, pw, ph - 2);
+    const blink = urgent && ((t / 220) | 0) % 2;
+    c.fillStyle = blink ? '#ff4a4a' : 'rgba(255,255,255,0.35)';
+    c.fillRect(px + 1, py, pw - 2, 1);
+    c.fillRect(px, py + 1, 1, ph - 2);
+    c.fillStyle = blink ? '#a01a2a' : 'rgba(0,0,0,0.45)';
+    c.fillRect(px + 1, py + ph - 1, pw - 2, 1);
+    c.fillRect(px + pw - 1, py + 1, 1, ph - 2);
+    c.fillStyle = '#c8c8d8';
+    for (const [rx, ry] of [[3, 3], [pw - 5, 3], [3, ph - 5], [pw - 5, ph - 5]]) c.fillRect(px + rx, py + ry, 2, 2);
+    drawText(c, 'LAUNCH IN', W / 2, py + 5, { color: urgent ? '#ff9a8a' : '#c8d0ff', align: 'center' });
+    // Digits
+    const grad = urgent ? ['#ffffff', '#ffc0b0', '#ff6a5a', '#d02a3a'] : ['#ffffff', '#fff6b0', '#ffd040', '#ff9020'];
+    const extrude = urgent ? '#6a0a1a' : '#8a3a1a';
+    const scale = pop ? 5 : 4;
+    const digits = fancyText(String(sec).padStart(2, '0'), { scale, grad, extrude, depth: scale === 5 ? 3 : 2, outline: '#14081e' });
+    const tm = fancyText('T-', { scale: 2, grad: ['#ffffff', '#c8d0ff', '#8a94d8'], extrude: '#2a2a5a', depth: 1, outline: '#14081e' });
+    const jx = urgent ? (((t / 40) | 0) % 3) - 1 : 0;
+    const dy = py + 15 - (pop ? 3 : 0);
+    const total = tm.width + 2 + digits.width;
+    const x0 = Math.round(W / 2 - total / 2) + jx;
+    c.drawImage(tm, x0, py + 25);
+    c.drawImage(digits, x0 + tm.width + 2, dy);
+    // LED bar
+    const segs = 16, sw = 6, gap = 1;
+    const bw = segs * (sw + gap) - gap;
+    const bx = Math.round(W / 2 - bw / 2), by = py + ph - 9;
+    const frac = clamp(value / max);
+    const litN = Math.ceil(segs * frac);
+    for (let i = 0; i < segs; i++) {
+      const on = i < litN;
+      const col = frac > 0.5 ? '#6ae06a' : frac > 0.25 ? '#ffd84a' : '#ff5a4a';
+      c.fillStyle = on ? col : '#2a2840';
+      c.fillRect(bx + i * (sw + gap), by, sw, 4);
+      if (on) { c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(bx + i * (sw + gap), by, sw, 1); }
+    }
+  }
+
+  drawAltGauge(alt, t) {
+    const c = this.ctx, H = this.H, W = this.W;
+    const gx = W - 12, gy0 = 30, gh = H - 70;
+    c.fillStyle = 'rgba(8,6,24,0.55)';
+    c.fillRect(gx - 2, gy0 - 2, 9, gh + 4);
+    // Danger zone
+    const dz = Math.round(gh * 0.15);
+    for (let y = 0; y < dz; y++) {
+      c.fillStyle = ((y + ((t / 120) | 0)) >> 1) % 2 ? '#ff4a4a' : '#7a1a2a';
+      c.fillRect(gx, gy0 + gh - dz + y, 5, 1);
+    }
+    c.fillStyle = '#3a3a6a';
+    c.fillRect(gx, gy0, 5, gh - dz);
+    const my = Math.round(gy0 + gh - gh * clamp(alt));
+    const low = alt < 0.15;
+    if (!low) {
+      c.fillStyle = '#6ad8f0';
+      c.fillRect(gx + 1, my, 3, gy0 + gh - dz - my);
+    }
+    // Ticks every 10 km
+    c.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let k = 0; k <= 10; k++) c.fillRect(gx - 2, Math.round(gy0 + gh - (gh * k) / 10), 2, 1);
+    // Marker
+    c.fillStyle = low && ((t / 200) | 0) % 2 ? '#ff4a4a' : '#ffffff';
+    c.fillRect(gx - 4, my - 1, 11, 3);
+    drawText(c, 'KM', gx + 3, gy0 - 12, { color: '#ffffff', shadow: '#000000', align: 'center' });
+  }
+
+  drawShieldBar(field, t) {
+    const c = this.ctx, W = this.W, H = this.H;
+    const bw = W - 60, bx = 30, by = H - 20;
+    c.fillStyle = 'rgba(8,6,24,0.7)';
+    c.fillRect(bx - 3, by - 3, bw + 6, 12);
+    const low = field < 0.3;
+    const segs = 20;
+    const sw = (bw - (segs - 1)) / segs;
+    for (let i = 0; i < segs; i++) {
+      const on = i < Math.ceil(segs * clamp(field));
+      const f = i / segs;
+      let col = f < 0.3 ? '#ff5a4a' : f < 0.55 ? '#ffd84a' : SPACE.field[1];
+      if (low && on && ((t / 180) | 0) % 2) col = '#ffffff';
+      c.fillStyle = on ? col : '#22203a';
+      c.fillRect(Math.round(bx + i * (sw + 1)), by, Math.round(sw), 6);
+    }
+    drawText(c, 'SHIELD', bx, by - 12, { color: low ? '#ff8a8a' : SPACE.field[0], shadow: '#000000' });
+  }
+
+  drawLogo(t) {
+    const c = this.ctx;
+    let scale = 4;
+    while (scale > 2 && textWidth('CALCUNAUT', scale) > this.W - 20) scale--;
+    const logo = fancyText('CALCUNAUT', { scale, grad: ['#ffffff', '#fff6b0', '#ffd040', '#ff9020', '#e8454a'], extrude: '#5a1a3a', depth: 3, outline: '#14081e' });
+    const bob = Math.round(Math.sin(t / 700) * 2);
+    c.drawImage(logo, Math.round(this.W / 2 - logo.width / 2), 14 + bob);
+    const sub = 'MENTAL MATH MISSION';
+    drawText(c, sub, this.W / 2, 14 + logo.height + 8 + bob, { color: '#ffffff', outline: '#14081e', align: 'center' });
+  }
+
+  drawBanners(t) {
+    const c = this.ctx;
+    this.banners = this.banners.filter((b) => t - b.t0 < b.ms);
+    for (const b of this.banners) {
+      const age = t - b.t0;
+      if (age < 0) continue;
+      const grad = b.style === 'bad'
+        ? ['#ffffff', '#ffc0b0', '#ff5a4a', '#b02030']
+        : b.style === 'info'
+          ? ['#ffffff', '#c8f8ff', '#6ad8f0', '#3a8ad0']
+          : ['#ffffff', '#fff6b0', '#ffd040', '#ff9020'];
+      const extrude = b.style === 'bad' ? '#5a0a1a' : b.style === 'info' ? '#1a2a6a' : '#8a3a1a';
+      const lines = b.text.split('\n');
+      let scale = 4;
+      while (scale > 2 && Math.max(...lines.map((l) => textWidth(l, scale))) > this.W - 16) scale--;
+      if (age < 120) scale += 1;
+      const y0 = Math.round(this.H * 0.12);
+      if (age > b.ms - 250 && ((age / 60) | 0) % 2) continue;
+      lines.forEach((ln, i) => {
+        const cv = fancyText(ln, { scale, grad, extrude, depth: 2 });
+        c.drawImage(cv, Math.round(this.W / 2 - cv.width / 2), y0 + i * (7 * scale + 8));
+      });
+    }
+  }
+
+  // ================================================================ phases
+
+  render(t, v) {
+    const dt = Math.min(0.05, Math.max(0, (t - this.lastT) / 1000));
+    this.lastT = t;
+    const c = this.ctx;
+    c.save();
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, this.W, this.H);
+    if (t < this.shakeUntil) {
+      const a = this.shakeAmt;
+      c.translate(Math.round((Math.random() - 0.5) * 2 * a), Math.round((Math.random() - 0.5) * 2 * a));
+    }
+    switch (v.phase) {
+      case 'home':
+      case 'pad':
+      case 'liftoff':
+      case 'abort':
+        this.drawPadPhase(t, v);
+        break;
+      case 'flight':
+      case 'crash':
+        this.drawFlightPhase(t, v);
+        break;
+      case 'separation':
+      case 'space':
+      case 'destroyed':
+        this.drawSpacePhase(t, v);
+        break;
+    }
+    this.updateAndDrawParticles(dt);
+    c.restore();
+    // HUD (not shaken)
+    if (v.phase === 'home') {
+      this.drawLogo(t);
+    } else if (v.phase === 'pad') {
+      this.drawLamps(v.boosters, t);
+      this.drawCountdown(t, v.countdown, v.countdownMax);
+    } else if (v.phase === 'abort') {
+      this.drawLamps(v.boosters, t, true);
+    } else if (v.phase === 'flight') {
+      this.drawAltGauge(v.alt, t);
+    } else if (v.phase === 'space') {
+      this.drawShieldBar(v.field, t);
+    }
+    this.drawBanners(t);
+    if (this.flashA > 0.01) {
+      c.globalAlpha = this.flashA;
+      c.fillStyle = this.flashColor;
+      c.fillRect(0, 0, this.W, this.H);
+      c.globalAlpha = 1;
+      this.flashA *= Math.pow(0.02, dt);
+    }
+  }
+
+  drawPadPhase(t, v) {
+    const { ctx: c, H } = this;
+    c.drawImage(this.padBack, 0, 0);
+    this.drawTwinkles(t);
+    this.drawClouds(this.padClouds(t));
+    this.drawBirds(t, 5, H * 0.32);
+    if (this.P.key === 'night') this.drawNightExtras(t);
+    c.drawImage(this.padFront, 0, 0);
+    const lifting = v.phase === 'liftoff';
+    const lt = v.liftT || 0;
+    // Gantry arms swing away at liftoff
+    if (!lifting) c.drawImage(this.arms, 0, 0);
+    else if (lt < 0.6) c.drawImage(this.arms, Math.round(lt * 30), 0);
+    const lit = v.boosters || [false, false, false, false, false];
+    const count = lit.filter(Boolean).length;
+    let rise = 0;
+    if (lifting) rise = (this.padTop - 73 - this.flightY) * ease(clamp((lt - 0.4) / (v.liftDur - 0.4)) ** 1.6);
+    const shake = !lifting && count >= 4 ? (((t / 45) | 0) % 2) : 0;
+    const rx = this.padCx - 19 + shake;
+    const ry = this.padTop - 73 - rise;
+    // Smoke
+    const smoke = lifting ? 5 + Math.min(10, lt * 6) : v.phase === 'abort' ? 6 : count;
+    if (smoke > 0) this.drawPadSmoke(t, smoke);
+    if (v.phase === 'abort' && Math.random() < 0.15) this.puff(this.padCx + (Math.random() - 0.5) * 30, this.padTop - 4, 1, true);
+    const flame = lifting ? 8 + Math.min(14, lt * 10) : 3 + count;
+    this.drawRocket(rx, ry, lifting ? [true, true, true, true, true] : lit, t, flame);
+  }
+
+  drawPadSmoke(t, level) {
+    const c = this.ctx;
+    const n = Math.round(4 + level * 3);
+    for (let i = 0; i < n; i++) {
+      const ph = ((t / 1400) + i / n) % 1;
+      const side = i % 2 ? 1 : -1;
+      const x = this.padCx + side * (8 + ph * (16 + level * 9));
+      const y = this.padTop + 4 - ph * (6 + (i % 3) * 3 + level);
+      const puff = this.puffs[Math.min(5, Math.floor(ph * 3 + level * 0.4))];
+      c.drawImage(puff, Math.round(x - puff.width / 2), Math.round(y - puff.height / 2));
+    }
+  }
+
+  skyForAltitude(alt) {
+    const key = Math.round(clamp(alt) * 40);
+    if (key === this.flightKey) return this.flightSky;
+    this.flightKey = key;
+    const k = clamp((key / 40 - 0.1) / 0.9) ** 1.2;
+    const { W, H, P } = this;
+    const stops = P.sky.map((col, i) => lerpHex(col, SPACE.bg[Math.min(SPACE.bg.length - 1, Math.floor((i / P.sky.length) * SPACE.bg.length))], k));
+    const b = new Buf(W, H);
+    vgradient(b, 0, 0, W, H, stops);
+    if (k > 0.35) {
+      const r = rng(55);
+      const n = Math.round((k - 0.35) * 160 * (W * H) / (240 * 334));
+      for (let i = 0; i < n; i++) b.set((r() * W) | 0, (r() * H) | 0, r() < 0.3 ? '#ffffff' : '#8a90c8');
+    }
+    this.flightSky = b.canvas;
+    return this.flightSky;
+  }
+
+  /** v: { alt 0..1 (sky), ground 0..1 (how far the ground has dropped), climb -1..1, boosters, speed, crashT? } */
+  drawFlightPhase(t, v) {
+    const { ctx: c, W, H, P } = this;
+    const alt = clamp(v.alt);
+    const drop = Math.round(clamp(v.ground ?? alt * 4) * H * 1.05);
+    c.drawImage(this.skyForAltitude(alt), 0, 0);
+    if (drop < H) {
+      if (alt < 0.1) {
+        c.drawImage(this.padBack, 0, drop);
+        this.drawTwinkles(t, drop);
+      }
+      c.drawImage(this.padFront, 0, drop);
+    }
+    // Clouds streaming past (fewer up high)
+    const cloudCount = Math.round(7 * (1 - clamp((alt - 0.45) / 0.35)));
+    const sp = 0.03 + (v.speed ?? 0.5) * 0.05;
+    for (let i = 0; i < cloudCount; i++) {
+      const y = ((i * 97 + t * sp * (1 + (i % 3) * 0.4)) % (H + 80)) - 40;
+      const x = ((i * 71 + 13) % (W + 20)) - 30;
+      c.drawImage(this.clouds[i % 4], x, Math.round(y));
+    }
+    if (alt < 0.25) this.drawBirds(t, 5, ((t * 0.04) % (H + 40)) - 20);
+    if (alt > 0.08 && alt < 0.2) {
+      const pp = (t / 7000) % 1;
+      c.drawImage(this.plane, Math.round(W - pp * (W + 40)), Math.round(H * 0.25 + pp * 60));
+    }
+    if (alt > 0.2 && alt < 0.45 && P.key !== 'night') c.drawImage(this.balloon, 22, Math.round(((t * 0.03) % (H + 40)) - 30));
+    if (alt > 0.85) {
+      // Aurora ribbons near the edge of space
+      for (let x = 0; x < W; x++) {
+        const y = Math.round(H * 0.2 + Math.sin(x * 0.05 + t / 900) * 10 + Math.sin(x * 0.13) * 4);
+        c.fillStyle = (x + ((t / 100) | 0)) % 3 ? 'rgba(90,255,170,0.35)' : 'rgba(150,120,255,0.35)';
+        c.fillRect(x, y, 1, 10 + ((x * 7) % 6));
+      }
+    }
+    // Speed lines
+    c.fillStyle = alt > 0.5 ? 'rgba(200,210,255,0.45)' : 'rgba(255,255,255,0.5)';
+    const lsp = 0.15 + (v.speed ?? 0.5) * 0.5;
+    for (let i = 0; i < 14; i++) {
+      const x = (i * 37 + 11) % W;
+      const y = ((i * 53 + t * lsp) % (H + 20)) - 10;
+      c.fillRect(x, Math.round(y), 1, 6 + (i % 3) * 3);
+    }
+    const sway = Math.round(Math.sin(t / 500) * 2);
+    let rx = W / 2 - 19 + sway;
+    let ry = this.flightY - (v.climb || 0) * H * 0.1;
+    if (v.phase === 'crash') {
+      const ct = v.crashT || 0;
+      const fallY = ry + ct * ct * 140;
+      const ang = Math.min(1.4, ct * 1.1);
+      const groundHit = this.groundY + drop - 30;
+      if (fallY < groundHit) {
+        const cv = this.rotated('full', this.rocketBuf, ang);
+        if (Math.random() < 0.3) this.puff(rx + 19, fallY + 60, 1, true);
+        c.drawImage(cv, Math.round(rx + 19 - cv.width / 2), Math.round(fallY + 37 - cv.height / 2));
+      } else if (!this.crashed) {
+        this.crashed = true;
+        this.explode(rx + 19, groundHit + 20, 1.5);
+        this.flash('#fff0c0', 0.9);
+        this.shake(4, 900, t);
+      }
+      return;
+    }
+    this.crashed = false;
+    this.drawRocket(rx, ry, v.boosters, t, 12 + Math.round((v.speed ?? 0.5) * 10));
+  }
+
+  /** v: { sepT 0..1 (separation), field 0..1, boosters, meteors, planets, speed } */
+  drawSpacePhase(t, v) {
+    const { ctx: c, W, H } = this;
+    const sep = v.phase === 'separation';
+    const sepT = sep ? clamp(v.sepT) : 1;
+    if (sep && sepT < 1) {
+      c.drawImage(this.skyForAltitude(1), 0, 0);
+      c.globalAlpha = ease(sepT);
+    }
+    c.drawImage(this.spaceLayer, 0, 0);
+    c.globalAlpha = 1;
+    const spd = 0.5 + (v.speed ?? 0.5);
+    this.starLayers.forEach((L, i) => {
+      const off = Math.round((t * [0.004, 0.01, 0.022][i] * spd) % H);
+      c.drawImage(L, 0, off - H);
+      c.drawImage(L, 0, off);
+    });
+    for (const p of v.planets || []) {
+      const cv = this.planet(p.key);
+      c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
+    }
+    const sway = Math.round(Math.sin(t / 600) * 2);
+    const rx = W / 2 - 19 + sway, ry = this.flightY;
+    if (sep) {
+      // Side boosters fall away, tumbling outward
+      if (sepT > 0.02 && !this.sepPuffed) {
+        this.sepPuffed = true;
+        this.puff(rx + 8, ry + 34, 4);
+        this.puff(rx + 30, ry + 34, 4);
+      }
+      [0, 1, 3, 4].forEach((i) => {
+        const part = this.parts[i];
+        const dir = i < 2 ? -1 : 1;
+        const outer = i === 0 || i === 4;
+        const k = sepT;
+        const dx = dir * (k * 10 + k * k * (outer ? 46 : 30));
+        const dy = k * k * (outer ? 150 : 120);
+        const ang = dir * k * k * (outer ? 2.6 : 1.9);
+        const cv = this.rotated('p' + i, part.buf, ang);
+        const pcx = rx + part.ox + part.buf.w / 2 + dx, pcy = ry + part.oy + part.buf.h / 2 + dy;
+        if (k < 0.25) this.drawFlame(pcx, pcy + part.buf.h / 2, 3, Math.round(6 * (1 - k * 4)), t, i);
+        c.drawImage(cv, Math.round(pcx - cv.width / 2), Math.round(pcy - cv.height / 2));
+      });
+      this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true);
+      return;
+    }
+    this.sepPuffed = false;
+    if (v.phase === 'destroyed') {
+      if (!this.boom) {
+        this.boom = true;
+        this.explode(rx + 19, ry + 36, 1.6);
+        this.flash('#ffffff', 0.9);
+        this.shake(4, 700, t);
+      }
+    } else {
+      this.boom = false;
+      this.drawRocket(rx, ry, [false, false, true, false, false], t, 18 + (v.speed ?? 0.5) * 8, true);
+      this.drawField(rx + 19, ry + 34, v.field, t, v.fieldFlash || 0);
+    }
+    for (const m of v.meteors || []) this.drawMeteor(m);
+  }
+
+  /** Where the space rocket's centre is, for the game's collision checks. */
+  get shipCenter() {
+    return { x: this.W / 2, y: this.flightY + 34, rx: 25, ry: 49 };
+  }
+
+  drawMeteor(m) {
+    const c = this.ctx, cv = this.rocks[m.s];
+    const F = SPACE.fire;
+    const sp = Math.hypot(m.vx || -1, m.vy || 1);
+    const ux = -(m.vx || -1) / sp, uy = -(m.vy || 1) / sp;
+    const len = 6 + m.s * 4;
+    for (let j = 1; j <= len; j++) {
+      c.fillStyle = j < 3 ? F[1] : j < len * 0.6 ? F[2] : F[3];
+      const w = Math.max(1, Math.round((cv.width / 2) * (1 - j / len)));
+      c.fillRect(Math.round(m.x + ux * j * 1.3 - w / 2), Math.round(m.y + uy * j * 1.3 - w / 2), w, w);
+    }
+    c.drawImage(cv, Math.round(m.x - cv.width / 2), Math.round(m.y - cv.height / 2));
+  }
+
+  drawField(cx, cy, strength, t, flashK) {
+    const c = this.ctx, F = SPACE.field;
+    if (strength <= 0.01) return;
+    const level = strength > 0.66 ? 0 : strength > 0.45 ? 1 : strength > 0.3 ? 2 : 3;
+    if (level === 3 && Math.random() < 0.3) return; // flicker when weak
+    const spr = this.fields[level];
+    const pulse = 0.85 + 0.15 * Math.sin(t / 260);
+    c.globalAlpha = clamp((0.45 + 0.55 * strength) * pulse);
+    c.drawImage(spr.canvas, Math.round(cx - spr.cx), Math.round(cy - spr.cy));
+    c.globalAlpha = 1;
+    // Glints racing round the rim
+    for (const off of [0, Math.PI]) {
+      const a0 = t / 700 + off;
+      for (let k = 0; k < 14; k++) {
+        const a = a0 - k * 0.035;
+        c.fillStyle = k < 3 ? F[0] : F[1];
+        c.globalAlpha = (1 - k / 14) * clamp(strength + 0.2);
+        c.fillRect(Math.round(cx + Math.cos(a) * 25), Math.round(cy + Math.sin(a) * 49), 1 + (k < 2 ? 1 : 0), 1 + (k < 2 ? 1 : 0));
+      }
+    }
+    c.globalAlpha = 1;
+    if (flashK > 0) {
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = clamp(flashK);
+      c.drawImage(spr.canvas, Math.round(cx - spr.cx), Math.round(cy - spr.cy));
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+    }
+  }
+}
