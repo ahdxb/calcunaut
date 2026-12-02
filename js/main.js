@@ -147,6 +147,7 @@ function renderPlayers() {
   $('btn-board').hidden = !board.enabled();
   $('btn-feedback').hidden = !feedback.enabled();
   showHomeRocket(chosenRocket());
+  hangarNew = hangarHasNew();
 }
 
 function renderMissions() {
