@@ -6,14 +6,15 @@ import { rocketSprite, NOZZLES, ROCKET_W as W, ROCKET_H as H } from './sprites.j
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
+ * Unlocks are spread out (every other milestone) so new designs stay a long-term goal.
  * Order here is the order the home screen cycles through.
  */
 export const ROCKETS = [
   { id: 'classic', name: 'Classic', unlock: null },
-  { id: 'bubble', name: 'Bubble Buddy', unlock: 0 },
-  { id: 'tin', name: 'Tin Toy', unlock: 1 },
-  { id: 'heavy', name: 'Heavy Lifter', unlock: 2 },
-  { id: 'nova', name: 'Nova', unlock: 3 },
+  { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
+  { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
+  { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
+  { id: 'nova', name: 'Nova', unlock: 6 }, // Uranus
 ];
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
