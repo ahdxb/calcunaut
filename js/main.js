@@ -33,7 +33,7 @@ if (selectedPlayer !== 'guest' && !store.getPlayer(selectedPlayer)) selectedPlay
 
 const LEVEL_DESC = {
   laika: 'Bonds to 10 · Doubles · + and − up to 10 · Crossing 10 · Steps of 1, 2, 10',
-  gagarin: 'Additions up to 100 · Subtractions up to 20',
+  gagarin: 'Facts to 20 both ways · Halves · Tens · Sums to 100 · 4 + 4 + 4',
   armstrong: 'Multiplications up to 10 · Subtractions up to 100',
   musk: 'Additions up to 1000 · Multiplications up to 20',
   quill: 'Divisions up to 100 · GCD and LCM up to 100',

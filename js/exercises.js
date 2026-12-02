@@ -11,6 +11,8 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * Each type: label, sym (short tag), t = expected seconds to answer (drives timers), gen() -> { text, answer }.
  * Text uses the real × and ÷ signs. A '?' in the text marks the missing number (7 + ? = 10);
  * without one, the missing number is the result and the screen adds "= ?".
+ * gen() may also return its own t when some questions of a type are harder than others;
+ * the type's t is then their average, used for the countdown.
  */
 export const TYPES = {
   // Laika: mid-year Grade 1 (French CP, around February). Facts to know by heart get t = 4,
@@ -72,13 +74,90 @@ export const TYPES = {
     label: 'Additions up to 20', sym: '+20', t: 5,
     gen() { const s = R(11, 20); const a = R(Math.max(2, s - 12), Math.min(12, s - 2)); return { text: `${a} + ${s - a}`, answer: s }; },
   },
-  add100: {
-    label: 'Additions up to 100', sym: '+100', t: 7,
-    gen() { const s = R(25, 100); const a = R(11, s - 6); return { text: `${a} + ${s - a}`, answer: s }; },
-  },
+  // Gagarin: end of Grade 1 (end of French CP). Facts to 20 are expected by heart in both directions.
   sub20: {
     label: 'Subtractions up to 20', sym: '−20', t: 5,
-    gen() { const a = R(6, 20); const b = R(1, a - 1); return { text: `${a} − ${b}`, answer: a - b }; },
+    gen() {
+      if (Math.random() < 0.75) { // crossing the ten: 13 − 5
+        const a = R(11, 18), b = R(a - 9, 9);
+        return { text: `${a} − ${b}`, answer: a - b };
+      }
+      const a = R(13, 19), b = R(1, a - 10); // staying above ten: 17 − 3
+      return { text: `${a} − ${b}`, answer: a - b };
+    },
+  },
+  miss20: {
+    label: 'Missing numbers up to 20', sym: '?20', t: 5,
+    gen() {
+      for (;;) {
+        const a = R(2, 9), b = R(2, 9), s = a + b;
+        if (s < 11) continue;
+        return pick([
+          { text: `${a} + ? = ${s}`, answer: b },
+          { text: `? + ${b} = ${s}`, answer: a },
+          { text: `${s} = ${a} + ?`, answer: b },
+        ]);
+      }
+    },
+  },
+  halves: {
+    label: 'Halves up to 20', sym: '/2', t: 4,
+    gen() { const n = 2 * R(2, 10); return { text: `HALF OF ${n}`, answer: n / 2 }; },
+  },
+  tens: {
+    label: 'Adding and taking away tens', sym: '±10s', t: 5,
+    gen() {
+      const r = Math.random();
+      if (r < 0.4) { // 45 + 20
+        const n = R(11, 79), T = 10 * R(2, Math.floor((99 - n) / 10));
+        return { text: `${n} + ${T}`, answer: n + T };
+      }
+      if (r < 0.7) { // 78 − 40
+        const n = R(31, 99), T = 10 * R(2, Math.floor(n / 10) - 1); // leaves at least 10
+        return { text: `${n} − ${T}`, answer: n - T };
+      }
+      if (Math.random() < 0.5) { // 40 + 30
+        const a = R(1, 8), b = R(1, 9 - a);
+        return { text: `${10 * a} + ${10 * b}`, answer: 10 * (a + b) };
+      }
+      const a = R(2, 9), b = R(1, a - 1); // 90 − 50
+      return { text: `${10 * a} − ${10 * b}`, answer: 10 * (a - b) };
+    },
+  },
+  next10: {
+    label: 'Up to the next ten', sym: '>10', t: 5,
+    gen() {
+      let n;
+      do { n = R(11, 99); } while (n % 10 === 0);
+      const up = 10 * Math.ceil(n / 10);
+      return { text: `${n} + ? = ${up}`, answer: up - n };
+    },
+  },
+  add100: {
+    label: 'Additions up to 100', sym: '+100', t: 7.5,
+    gen() {
+      const r = Math.random();
+      if (r < 0.45) { // no carry: 34 + 23
+        const ta = R(1, 7), tb = R(1, 8 - ta), ua = R(0, 8), ub = R(1, 9 - ua); // not 45 + 30: that's a tens question
+        const [a, b] = swap(10 * ta + ua, 10 * tb + ub);
+        return { text: `${a} + ${b}`, answer: a + b, t: 7 };
+      }
+      if (r < 0.75) { // two digits + one digit, crossing a ten: 47 + 5
+        const ua = R(2, 9), a = 10 * R(1, 8) + ua, b = R(10 - ua, 9);
+        return { text: `${a} + ${b}`, answer: a + b, t: 7 };
+      }
+      const ta = R(1, 7), tb = R(1, 8 - ta), ua = R(1, 9), ub = R(10 - ua, 9); // with a carry: 27 + 15
+      const [a, b] = swap(10 * ta + ua, 10 * tb + ub);
+      return { text: `${a} + ${b}`, answer: a + b, t: 9 };
+    },
+  },
+  repeat: {
+    label: 'Repeated additions', sym: 'n+n+n', t: 7,
+    gen() {
+      const n = pick([2, 3, 4, 5, 6, 10]);
+      const k = n === 10 ? 3 : R(3, 4);
+      return { text: Array(k).fill(n).join(' + '), answer: n * k };
+    },
   },
   mul10: {
     label: 'Multiplications up to 10', sym: '×10', t: 5,
@@ -145,7 +224,15 @@ export const LEVELS = [
     // to 10 by heart: counting on fingers (about 6 s a fact, 9 s otherwise) stalls.
     slack: 2.0, flightSlack: 1.5,
   },
-  { id: 'gagarin', name: 'Yuri Gagarin', diff: 'Easy', types: ['add100', 'sub20'], icon: 'helmet', slack: 1.7 },
+  {
+    id: 'gagarin', name: 'Yuri Gagarin', diff: 'Easy', icon: 'helmet',
+    types: ['sub20', 'miss20', 'halves', 'tens', 'next10', 'add100', 'repeat'],
+    weights: { sub20: 3, miss20: 2, halves: 1, tens: 2, next10: 2, add100: 3, repeat: 1 },
+    // Average t is 5.4 s with Laika's questions mixed in, so a 45 s countdown. Laika's easier
+    // questions make a third of the mix, so the flight is stricter than Laika's to stall a child
+    // who still counts facts to 20 on fingers.
+    slack: 1.7, flightSlack: 1.3,
+  },
   { id: 'armstrong', name: 'Neil Armstrong', diff: 'Hard', types: ['mul10', 'sub100'], icon: 'moon', slack: 1.5 },
   { id: 'musk', name: 'James Kirk', diff: 'Very hard', types: ['add1000', 'mul20'], icon: 'mars', slack: 1.3 }, // id kept from its old name: saved scores and the world board use it
   { id: 'quill', name: 'Peter Quill', diff: 'Nightmare', types: ['div100', 'gcd', 'lcm'], icon: 'tape', slack: 1.15 },
@@ -202,9 +289,10 @@ export class QuestionPicker {
       if (this.recent.includes(q.text)) continue;
       this.recent.push(q.text);
       if (this.recent.length > 8) this.recent.shift();
-      return { ...q, type, t: TYPES[type].t };
+      return { ...q, type, t: q.t ?? TYPES[type].t };
     }
     const type = this.weights[0].type;
-    return { ...TYPES[type].gen(), type, t: TYPES[type].t };
+    const q = TYPES[type].gen();
+    return { ...q, type, t: q.t ?? TYPES[type].t };
   }
 }
