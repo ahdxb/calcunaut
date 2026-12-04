@@ -299,7 +299,9 @@ function canvasPoint(e) {
 }
 
 // Tap the hangar on the home screen to open it: its doors slide apart, then the panel turns into the hangar.
+// Tapping it again while it is open shuts the doors and goes back, the same as the BACK button.
 canvas.addEventListener('pointerdown', (e) => {
+  if (view === 'hangar' && scene.padBack && scene.hangarHit(...canvasPoint(e))) { sfx.key(); goHome(); return; }
   if (view !== 'home' || !scene.padBack || scene.hangarTarget || !scene.hangarHit(...canvasPoint(e))) return;
   scene.hangarTarget = 1;
   sfx.key();
@@ -323,7 +325,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = canvasPoint(e);
-  canvas.classList.toggle('tappable', view === 'home' && !!scene.padBack && (scene.rocketHit(...p) || scene.hangarHit(...p)));
+  canvas.classList.toggle('tappable', !!scene.padBack && (view === 'home' ? scene.rocketHit(...p) || scene.hangarHit(...p) : view === 'hangar' && scene.hangarHit(...p)));
 });
 
 /**
