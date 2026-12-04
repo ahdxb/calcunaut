@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · outside the box</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #111; }
+  body { padding: 24px 16px 60px; color: #eee; font-family: system-ui, sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font: 16px ui-monospace, monospace; margin: 0 0 10px; color: #ffb454; }
+  .intro { color: #bbb; font-size: 15px; margin: 0 0 24px; max-width: 900px; line-height: 1.5; }
+  .intro b { color: #eee; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 34px 28px; }
+  figure { margin: 0; background: #1a1a1a; border: 1px solid #333; padding: 14px; }
+  figure h2 { font: 13px ui-monospace, monospace; color: #ffb454; margin: 0 0 4px; }
+  figure p { font-size: 14px; color: #bbb; margin: 0 0 12px; line-height: 1.45; min-height: 62px; }
+  figure p b { color: #eee; }
+  canvas { display: block; image-rendering: pixelated; }
+  .pair { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  .lbl { font: 11px ui-monospace, monospace; color: #888; margin-top: 4px; }
+  .bay { box-shadow: 0 0 0 3px #5e5a56; }
+  .bar { margin: 0 0 18px; }
+  button { font: 13px system-ui, sans-serif; background: #2a2a2a; color: #ddd; border: 1px solid #444; padding: 5px 12px; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>OUTSIDE THE BOX</h1>
+<p class="intro">The last two rounds drew <b>detailed little scenes</b> into a 34×17 hole, and at that size detail turns to mush. So here is a different approach: only things that survive at 34×17. <b>Big bold shapes</b> (glowing eyes, a night sky, a tunnel in perspective) and <b>art the game already has and that already reads well</b> (the player's own helmet, the mission icons). All are animated (about two frames a second, Pause to freeze). Each is shown with the opening alone at 8× and the whole hangar at 4×. Like the other design pages, this is a snapshot and does not follow later changes to the game.</p>
+<div class="bar"><button id="pause">Pause</button></div>
+<div class="grid" id="grid"></div>
+</div>
+<script type="module">
+import { iconURL, avatarPixels } from '../js/icons.js';
+
+const W = 34, H = 17;
+
+function makeBuf() {
+  const px = new Array(W * H).fill(null);
+  const b = {
+    px,
+    set(x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = c; },
+    rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.set(x + i, y + j, c); },
+    disc(cx, cy, r, c) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.5) b.set(cx + i, cy + j, c); },
+    blit(pix, w, h, ox, oy) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = pix[j * w + i]; if (c) b.set(ox + i, oy + j, c); } },
+  };
+  return b;
+}
+
+const floor = (b) => {
+  b.rect(0, H - 2, W, 1, '#8a86a8');
+  b.rect(0, H - 1, W, 1, '#5e5a7c');
+  for (let x = 1; x < W; x += 4) b.rect(x, H - 1, 2, 1, '#f2c230');
+};
+
+// ---- the game's own art, read back as pixels
+const load = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = src; });
+async function iconPixels(name) {
+  const img = await load(iconURL(name, 1)); // scale 1: one image pixel per art pixel
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  const px = [];
+  for (let i = 0; i < c.width * c.height; i++) px.push(d[i * 4 + 3] > 40 ? `rgb(${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]})` : null);
+  return { w: c.width, h: c.height, px };
+}
+const MISSIONS = await Promise.all(['laika', 'gagarin', 'apollo', 'tunic', 'walkman', 'hal'].map(iconPixels));
+const HELMETS = ['#4aa8f0', '#f06a8a', '#8adc5a'].map((col) => avatarPixels(col));
+
+const IDEAS = [
+  {
+    name: 'A · YOUR HELMET IN THE SPOTLIGHT',
+    text: 'No scene at all: <b>the player\'s own helmet</b> hovers in a spotlight, bobbing over its shadow, with sparkles. It is the art the game already shows for that player (here three players in turn), and it makes the hangar <i>yours</i>, which fits a place where you pick rocket, paint and patches.',
+    draw(b, f) {
+      const k = f % 4, helmet = HELMETS[Math.floor(f / 4) % 3];
+      b.rect(0, 0, W, H, '#2a2644');
+      for (let y = 0; y < H - 2; y++) {
+        const hw = Math.round(2 + y * 1.05), hw2 = Math.round(1 + y * 0.55);
+        for (let x = 17 - hw; x <= 16 + hw; x++) b.set(x, y, '#4a4678');
+        for (let x = 17 - hw2; x <= 16 + hw2; x++) b.set(x, y, '#5c588a');
+      }
+      b.rect(14, 0, 6, 1, '#c8c4d8'); b.rect(16, 1, 2, 1, '#fff0c0');
+      floor(b);
+      const up = [0, 1, 1, 0][k];
+      b.rect(17 - (up ? 3 : 5), H - 2, up ? 6 : 10, 1, '#4a4668');
+      b.blit(helmet, 14, 14, 10, 1 - up + 0);
+      [[6, 4], [27, 3], [27, 10], [7, 11]].forEach(([x, y], i) => {
+        if ((i + k) % 4) return;
+        b.set(x, y, '#ffffff'); b.set(x - 1, y, '#bfe0ff'); b.set(x + 1, y, '#bfe0ff'); b.set(x, y - 1, '#bfe0ff'); b.set(x, y + 1, '#bfe0ff');
+      });
+    },
+  },
+  {
+    name: 'B · EYES IN THE DARK',
+    text: 'The hangar lights are off and <b>something lives in there</b>: a dim blob with two big glowing eyes that look left and right, blink, and now and then show a toothy grin. Two bright eyes on black are readable at any size, and it is funny.',
+    draw(b, f) {
+      const k = f % 4;
+      b.rect(0, 0, W, H, '#0e0c18');
+      b.rect(0, H - 2, W, 2, '#17142a');
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (((x - 16.5) / 10.5) ** 2 + ((y - 9) / 7.6) ** 2 <= 1) b.set(x, y, '#1c1932');
+      b.rect(8, 2, 3, 3, '#1c1932'); b.rect(23, 2, 3, 3, '#1c1932');
+      const look = [0, -1, 1, 0][k], blink = k === 3;
+      for (const ex of [11, 20]) {
+        b.rect(ex - 1, 5, 6, 7, '#3a3210');
+        if (blink) { b.rect(ex, 8, 4, 1, '#ffe14a'); continue; }
+        b.rect(ex, 6, 4, 5, '#ffe14a'); b.set(ex, 6, '#3a3210'); b.set(ex + 3, 6, '#3a3210'); b.set(ex, 10, '#3a3210'); b.set(ex + 3, 10, '#3a3210');
+        b.rect(ex + 1 + look, 7, 2, 3, '#0e0c18');
+      }
+      if (k === 2) {
+        b.rect(12, 14, 10, 1, '#f4f4f8');
+        for (let i = 1; i < 10; i += 2) b.set(12 + i, 14, '#0e0c18');
+        b.set(11, 13, '#f4f4f8'); b.set(22, 13, '#f4f4f8');
+      }
+    },
+  },
+  {
+    name: 'C · A DOOR ONTO THE NIGHT SKY',
+    text: 'The doors open straight onto <b>space</b>: twinkling stars, a ringed planet (the game\'s Saturn) and a shooting star streaking past. It makes the hangar a gateway, which is what the missions are about, and the opening is mostly big flat colour.',
+    draw(b, f) {
+      const k = f % 4;
+      for (let y = 0; y < H - 2; y++) b.rect(0, y, W, 1, y < 5 ? '#0c0e2c' : y < 10 ? '#14164a' : '#1e2060');
+      [[3, 2], [9, 5], [14, 1], [20, 3], [31, 2], [5, 10], [13, 8], [29, 12], [19, 11], [32, 7]].forEach(([x, y], i) => b.set(x, y, (i + k) % 4 ? '#f4f4ff' : '#6a6ea8'));
+      b.disc(6, 5, 2, '#c8c8d8'); b.set(5, 5, '#9a9ab4'); b.set(7, 6, '#9a9ab4');
+      b.disc(24, 7, 5, '#e8a850'); b.rect(20, 6, 9, 1, '#c88030'); b.rect(20, 9, 9, 1, '#c88030'); b.rect(21, 4, 4, 1, '#f4c878');
+      for (let i = -10; i <= 10; i++) b.set(24 + i, 8 + Math.round(i / 4), '#f4e0a8');
+      const hx = 2 + k * 8, hy = 1 + k * 3;
+      for (let t = 1; t <= 7; t++) b.set(hx - t, hy - Math.round(t * 0.375), t < 3 ? '#ffd060' : t < 5 ? '#ff8a3a' : '#a04030');
+      b.rect(hx, hy, 2, 2, '#ffffff');
+      floor(b);
+    },
+  },
+  {
+    name: 'D · A LONG TUNNEL IN PERSPECTIVE',
+    text: 'Depth instead of objects: <b>a tunnel running far back</b>, with lamps that chase towards a bright door at the end and floor dashes that scroll. It says "this is a big building with a lot inside", and it is just five nested rectangles, so it stays crisp.',
+    draw(b, f) {
+      const k = f % 4;
+      const R = [[0, 0, 34, 17], [5, 2, 24, 13], [9, 4, 16, 9], [12, 5, 10, 6], [14, 6, 6, 4]];
+      const C = [['#2a2646', '#3c3860', '#6a668e'], ['#26223e', '#34305a', '#5a567e'], ['#221e38', '#2c2850', '#4c486e'], ['#1e1a32', '#262248', '#3e3a5e']];
+      for (let j = 0; j < 4; j++) {
+        const [x, y, w, h] = R[j], [ix, iy, iw, ih] = R[j + 1], [cc, sc, fc] = C[j];
+        b.rect(x, y, w, iy - y, cc);
+        b.rect(x, iy + ih, w, y + h - (iy + ih), fc);
+        b.rect(x, iy, ix - x, ih, sc);
+        b.rect(ix + iw, iy, x + w - (ix + iw), ih, sc);
+        if ((j + k) % 4 === 0) { const wl = [8, 6, 4, 2][j]; b.rect(17 - wl / 2, iy - 1, wl, 1, '#ffe27a'); }
+        if ((j + k) % 2 === 0) { const dw = [4, 3, 2, 2][j]; b.rect(17 - dw / 2, iy + ih + (j < 3 ? 1 : 0), dw, 1, '#f2c230'); }
+      }
+      b.rect(14, 6, 6, 4, '#ffd870'); b.rect(15, 7, 4, 2, '#fff8e0');
+    },
+  },
+  {
+    name: 'E · THE MISSION SHOWCASE',
+    text: 'A lit stage with <b>the six mission icons</b> (Laika, Gagarin, Armstrong, Kirk, Quill, HAL) coming up one after another in front of a dark panel, with chasing bulbs down both sides. The icons are the game\'s own and were drawn to be read at this size.',
+    draw(b, f) {
+      const ic = MISSIONS[f % MISSIONS.length];
+      b.rect(0, 0, W, H, '#2a2644');
+      floor(b);
+      for (let y = 1; y < H - 1; y += 2) {
+        const col = ((y >> 1) + f) % 2 === 0 ? '#ffe27a' : '#6a5a30';
+        b.set(2, y, col); b.set(31, y, col);
+      }
+      const ox = Math.round((W - ic.w) / 2), oy = Math.max(0, Math.floor((H - 1 - ic.h) / 2));
+      b.rect(ox - 2, oy - 1, ic.w + 4, ic.h + 2, '#16142a');
+      b.blit(ic.px, ic.w, ic.h, ox, oy);
+    },
+  },
+];
+
+function paint(cv, buf, s) {
+  const c = cv.getContext('2d');
+  c.clearRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const col = buf.px[y * W + x];
+    if (col) { c.fillStyle = col; c.fillRect(x * s, y * s, s, s); }
+  }
+}
+
+function paintMock(cv, buf, s) {
+  const BW = 60, BH = 34;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#cfe3f5'; c.fillRect(0, 0, cv.width, cv.height);
+  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x * s, y * s, w * s, h * s); };
+  const top = [];
+  for (let x = 0; x < BW; x++) top[x] = Math.round(BH - 30 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - BW / 2) / (BW / 2)) ** 2)));
+  for (let x = 0; x < BW; x++) for (let y = top[x]; y < BH; y++) {
+    const rim = y === top[x] || x === 0 || x === BW - 1 || y < top[x - 1] || y < top[x + 1];
+    R(x, y, 1, 1, rim ? '#c0d0e8' : y - top[x] < 3 ? '#ffffff' : (x > BW * 0.55 && (x + y) % 2) ? '#d8e4f4' : '#eef4fc');
+  }
+  R(10, 12, 40, 22, '#c8c2b8'); R(10, 12, 40, 1, '#ffffff'); R(48, 12, 2, 22, '#9a948a');
+  R(28, 13, 4, 1, '#5e5a56'); R(29, 14, 2, 1, '#fff0c0');
+  R(12, 16, 36, 18, '#5e5a56');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const col = buf.px[y * W + x];
+    if (col) R(13 + x, 17 + y, 1, 1, col);
+  }
+  for (let j = 0; j < 6; j++) for (let i = -17 - j * 2; i < 17 + j * 2; i++) if (j < 3 || (i + j) % 2 === 0) R(30 + i, 34 + j, 1, 1, j < 2 ? '#fff0c0' : '#ffffff');
+}
+
+
+const grid = document.getElementById('grid');
+const views = IDEAS.map((idea) => {
+  const fig = document.createElement('figure');
+  fig.innerHTML = `<h2>${idea.name}</h2><p>${idea.text}</p><div class="pair"></div>`;
+  const big = document.createElement('canvas');
+  big.width = W * 8; big.height = H * 8; big.className = 'bay';
+  const mock = document.createElement('canvas');
+  mock.width = 60 * 4; mock.height = 40 * 4;
+  const a = document.createElement('div'); a.appendChild(big); a.insertAdjacentHTML('beforeend', '<div class="lbl">the opening, 8×</div>');
+  const m = document.createElement('div'); m.appendChild(mock); m.insertAdjacentHTML('beforeend', '<div class="lbl">hangar at 4×</div>');
+  fig.querySelector('.pair').append(a, m);
+  grid.appendChild(fig);
+  return { idea, big, mock };
+});
+
+let frame = 0, paused = false;
+function tick() {
+  for (const { idea, big, mock } of views) {
+    const buf = makeBuf();
+    idea.draw(buf, frame);
+    paint(big, buf, 8);
+    paintMock(mock, buf, 4);
+  }
+}
+tick();
+setInterval(() => { if (!paused) { frame++; tick(); } }, 450);
+document.getElementById('pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Play' : 'Pause'; };
+</script>
+</body>
+</html>

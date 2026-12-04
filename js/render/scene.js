@@ -132,6 +132,7 @@ export class Scene {
     this.pcam = null; // the pad camera while it is zoomed in (particles are drawn through it)
     this.hangarOpen = 0; // how far the hangar's doors are open (0..1) on the home screen
     this.hangarTarget = 0;
+    this.skyVariant = -1; // the sky behind the hangar doors (see drawHangar)
   }
 
   resize(w, h) {
@@ -587,12 +588,26 @@ export class Scene {
     return !!k && x >= k.x - 2 && x < k.x + S.BUNKER.w + 2 && y >= k.y - 6 && y < k.y + S.BUNKER.h + 4;
   }
 
-  /** The hangar with its doors part open (drawn over the wide shot, whose doors are shut). */
-  drawHangar() {
+  /**
+   * The hangar with its doors part open (drawn over the wide shot, whose doors are shut). Behind the doors is a night
+   * sky, a different one each time the hangar opens, redrawn four times a second as it creeps along.
+   */
+  drawHangar(t) {
     const k = this.bunker;
-    const gap = Math.round(15 * ease(this.hangarOpen));
-    if (!gap) return;
+    const gap = Math.round(S.BUNKER.gap * ease(this.hangarOpen));
+    if (!gap) { this.skyFresh = true; return; }
+    if (this.skyFresh !== false) { // the doors have just started to open: pick another sky
+      let v = (Math.random() * S.HANGAR_SKIES) | 0;
+      if (v === this.skyVariant) v = (v + 1) % S.HANGAR_SKIES;
+      this.skyVariant = v; this.skyT0 = t; this.skyFresh = false; this.skyKey = null;
+    }
+    const key = Math.floor((t - this.skyT0) / 250);
+    if (key !== this.skyKey) {
+      this.skyKey = key;
+      this.skyCanvas = S.hangarSky(this.skyVariant, (t - this.skyT0) / 1000).canvas;
+    }
     if (!k.frames.has(gap)) k.frames.set(gap, S.bunkerSprite(this.P, this.season.snow, gap).canvas);
+    this.ctx.drawImage(this.skyCanvas, k.x + S.BUNKER_OPEN.x, k.y + S.BUNKER_OPEN.y);
     this.ctx.drawImage(k.frames.get(gap), k.x, k.y);
   }
 
@@ -1372,7 +1387,7 @@ export class Scene {
     if (v.phase === 'home') { // the hangar doors slide open when it is tapped, and shut again on the way back
       const d = this.hangarTarget - this.hangarOpen;
       this.hangarOpen += Math.sign(d) * Math.min(Math.abs(d), this.dt / 0.45);
-      if (z === 1) this.drawHangar();
+      if (z === 1) this.drawHangar(t);
     } else this.hangarOpen = this.hangarTarget = 0;
     this.drawTowerLights(t, 0, cam);
     if (onPad && ((t / 400) | 0) % 2) { // warning lights on the pad

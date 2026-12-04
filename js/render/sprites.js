@@ -293,12 +293,14 @@ export function buildingSprite(P, seed = 3) {
 }
 
 /** The hangar: a bunker in a mound at the edge of the launch site. h is its height above the light it spills when open. */
-export const BUNKER = { w: 60, h: 34 };
+export const BUNKER = { w: 60, h: 34, gap: 17 }; // gap: how far each door slides when fully open
+/** The opening the doors slide apart over, in the bunker sprite's pixels. hangarSky() fills exactly this. */
+export const BUNKER_OPEN = { x: 13, y: 17, w: 34, h: 17 };
 
 /**
  * The hangar bunker: a mound of snow (or grass) with a concrete front and blast doors.
- * gap = how far each door has slid aside (0 = shut, 15 = wide open); open doors show a lit inside with a
- * rocket's nose, and light spills onto the ground in the 6 rows below the sprite's base.
+ * gap = how far each door has slid aside (0 = shut, BUNKER.gap = wide open). The opening behind the doors is left
+ * transparent for the scene to fill with hangarSky(); light spills onto the ground in the 6 rows below the base.
  */
 export function bunkerSprite(P, snowy, gap = 0) {
   const { w: W, h: H } = BUNKER;
@@ -315,24 +317,17 @@ export function bunkerSprite(P, snowy, gap = 0) {
       b.set(x, y, rim ? M[3] : y - top[x] < 3 ? M[0] : shade ? M[2] : M[1]);
     }
   // Concrete front with a lamp over the doors
-  const px = 10, pw = 40, py = 15;
+  const px = 10, pw = 40, py = 12;
   b.rect(px, py, pw, H - py, C[1]);
   b.rect(px, py, pw, 1, snowy ? P.snow[0] : C[0]);
   b.rect(px + pw - 2, py, 2, H - py, C[2]);
-  b.rect(W / 2 - 2, py + 2, 4, 1, C[3]);
-  b.rect(W / 2 - 1, py + 3, 2, 1, P.windowLit || C[0]);
-  // Blast doors in front of a lit inside
-  const dw = 30, dh = 13, dx = px + (pw - dw) / 2, dy = H - dh;
+  b.rect(W / 2 - 2, py + 1, 4, 1, C[3]);
+  b.rect(W / 2 - 1, py + 2, 2, 1, P.windowLit || C[0]);
+  // Blast doors over the opening
+  const { w: dw, h: dh, x: dx, y: dy } = BUNKER_OPEN;
   b.rect(dx - 1, dy - 1, dw + 2, dh + 1, C[3]);
-  b.rect(dx, dy, dw, dh, lit);
-  if (gap > 0) {
-    const cx = dx + dw / 2;
-    for (let j = 0; j < dh; j++) {
-      const half = Math.min(4, 1 + (j >> 1));
-      b.rect(cx - half, dy + j, half * 2, 1, j < 4 ? '#c03848' : '#c8c4d4');
-      b.set(cx + half - 1, dy + j, j < 4 ? '#8a2434' : '#9894a8');
-    }
-  }
+  // The opening itself is left clear: the scene draws the sky from hangarSky() into it first, then this sprite over it.
+  b.rect(dx, dy, dw, dh, '#00000000');
   for (const side of [0, 1])
     for (let i = 0; i < dw / 2; i++) {
       const x = side ? dx + dw / 2 + gap + i : dx - gap + i;
@@ -347,6 +342,162 @@ export function bunkerSprite(P, snowy, gap = 0) {
   if (gap > 2)
     for (let j = 0; j < 6; j++)
       for (let i = -gap - j * 2; i < gap + j * 2; i++) if (j < 3 || (i + j) % 2 === 0) b.set(dx + dw / 2 + i, H + j, j < 2 ? lit : M[0]);
+  return b;
+}
+
+// ---------- The view from the hangar doors ----------
+
+const skyCache = new Map();
+const cachedSprite = (key, make) => {
+  if (!skyCache.has(key)) skyCache.set(key, make());
+  return skyCache.get(key);
+};
+const RING_SATURN = { colors: ['#fff0c0', '#a08860'], tilt: 0.3 };
+const EARTH = ['#bfe6ff', '#4a90e8', '#2a5ab0', '#14306a'];
+const MOON = ['#f4f2e6', '#c8c4b0', '#8a8678', '#4a4842'];
+
+/** A sky-and-floor backdrop: a dithered gradient down to the two floor rows. */
+function skyBackdrop(b, bg) {
+  for (let y = 0; y < b.h - 2; y++)
+    for (let x = 0; x < b.w; x++) {
+      const t = (y / (b.h - 3)) * (bg.length - 1), i = Math.min(bg.length - 2, Math.floor(t));
+      b.set(x, y, bg[i + (t - i > bayer(x, y) ? 1 : 0)]);
+    }
+}
+
+/** Stars in three layers: the far ones stand still, nearer ones creep sideways, all of them twinkle now and then. */
+function skyStars(b, variant, age) {
+  const r = rng(40 + variant);
+  [[10, 0], [6, 0.15], [4, 0.3]].forEach(([n, speed], layer) => {
+    for (let k = 0; k < n; k++) {
+      const x0 = r() * b.w, y = (r() * (b.h - 3)) | 0, phase = (r() * 6) | 0;
+      const dim = (Math.floor(age * 0.8) + phase) % 6 === 0;
+      b.set((x0 + age * speed) % b.w, y, dim ? '#6a6ea8' : layer === 2 ? '#ffffff' : '#c8ccf0');
+    }
+  });
+}
+
+/** A shooting star now and then, a different moment in each sky. */
+function skyStreak(b, variant, age) {
+  const p = ((age + variant * 5) % 19) / 1.6;
+  if (p >= 1) return;
+  const hx = -3 + p * (b.w + 6), hy = 1 + (variant % 3) + p * 9;
+  for (let t = 1; t <= 7; t++) b.set(hx - t, hy - Math.round(t * 0.4), t < 3 ? '#ffd060' : t < 5 ? '#ff8a3a' : '#a04030');
+  b.rect(Math.round(hx), Math.round(hy), 2, 2, '#ffffff');
+}
+
+/** The hangar floor, the same in every sky. */
+function skyFloor(b) {
+  b.rect(0, b.h - 2, b.w, 1, '#8a86a8');
+  b.rect(0, b.h - 1, b.w, 1, '#5e5a7c');
+  for (let x = 1; x < b.w; x += 4) b.rect(x, b.h - 1, 2, 1, '#f2c230');
+}
+
+/** Where a drifting sprite w wide is at `age` seconds, wrapping round once it has left one side. */
+const skyDrift = (b, x0, speed, w, age) => ((((x0 + w + age * speed) % (b.w + w)) + b.w + w) % (b.w + w)) - w;
+
+const SKIES = [
+  // Saturn and a small moon
+  (b, age) => {
+    skyBackdrop(b, ['#0c0e2c', '#14164a', '#1e2060']);
+    skyStars(b, 0, age);
+    const moon = cachedSprite('moon2', () => planetSprite(2, MOON, { craters: 3 }));
+    b.blit(moon, skyDrift(b, 3, 0.12, moon.w, age), 2);
+    const sat = cachedSprite('saturn4', () => planetSprite(4, ['#fff4c8', '#e8cc88', '#b0905a', '#6a5034'], { bands: true, ring: RING_SATURN }));
+    b.blit(sat, skyDrift(b, 14, 0.3, sat.w, age), 8 - sat.cy);
+  },
+  // Mars with its two tiny moons circling
+  (b, age) => {
+    skyBackdrop(b, ['#1a0c28', '#2a1230', '#3a1c34']);
+    skyStars(b, 1, age);
+    const mars = cachedSprite('mars6', () => planetSprite(6, ['#ffc8a0', '#e8744a', '#a84a30', '#5a2420'], { mottled: true }));
+    const mx = skyDrift(b, 12, 0.2, mars.w, age) + mars.cx;
+    const moons = [[11, 3, 0.16, 0, '#d8d0c8'], [15, 5, 0.09, 2, '#a89c94']].map(([rx, ry, sp, ph, col]) => {
+      const a = age * sp + ph;
+      return { x: mx + Math.cos(a) * rx, y: 7 + Math.sin(a) * ry, back: Math.sin(a) < 0, col };
+    });
+    for (const m of moons) if (m.back) b.rect(m.x, m.y, 2, 2, m.col);
+    b.blit(mars, mx - mars.cx, 8 - mars.cy);
+    for (const m of moons) if (!m.back) b.rect(m.x, m.y, 2, 2, m.col);
+  },
+  // Earth from orbit: its limb along the bottom, clouds and land turning past, a space station crossing
+  (b, age) => {
+    skyBackdrop(b, ['#080a22', '#0c1038', '#101a50']);
+    skyStars(b, 2, age);
+    const cx = 17, cy = 36, R = 27;
+    for (let y = 8; y < b.h - 2; y++)
+      for (let x = 0; x < b.w; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), depth = R - d;
+        if (depth < -1.3) continue;
+        if (depth < 0) { b.set(x, y, '#2a4a9a'); continue; }
+        if (depth < 1) { b.set(x, y, '#bfe6ff'); continue; }
+        if (depth < 2) { b.set(x, y, '#6ab4ff'); continue; }
+        const land = fbm(x * 0.09 + age * 0.03, y * 0.16, 61, 3) > 0.56;
+        const cloud = fbm(x * 0.07 + age * 0.05 + 9, y * 0.2, 62, 3) > 0.63;
+        const dark = (x - cx) / 17 > bayer(x, y);
+        b.set(x, y, cloud ? (dark ? '#c8d4e8' : '#ffffff') : land ? (dark ? '#2a7a3a' : '#4aa84a') : dark ? '#1e50b0' : '#2a6ad8');
+      }
+    const sx = skyDrift(b, 4, 0.7, 5, age);
+    b.map(['bb.bb', 'bbWbb', 'bb.bb'], { b: '#58b0ff', W: '#ffffff' }, sx, 4);
+  },
+  // A nebula: slow clouds of purple and pink round a bright star
+  (b, age) => {
+    skyBackdrop(b, ['#0a0820', '#120a30', '#1a0c3a']);
+    for (let y = 0; y < b.h - 2; y++)
+      for (let x = 0; x < b.w; x++) {
+        const n = (fbm(x * 0.1 + age * 0.02, y * 0.17, 71, 3) - 0.42) * 7 + (bayer(x, y) - 0.5) * 0.9;
+        if (n > 0) b.set(x, y, ['#3a1a5a', '#6a2a8a', '#a84aa8', '#ff8ad0'][Math.min(3, Math.floor(n))]);
+      }
+    skyStars(b, 3, age);
+    const sx = skyDrift(b, 22, 0.1, 5, age) + 2, big = Math.floor(age * 0.6) % 4 === 0;
+    b.set(sx, 7, '#ffffff');
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.set(sx + dx, 7 + dy, big ? '#ffffff' : '#bfd0ff');
+    if (big) for (const dx of [-2, 2]) b.set(sx + dx, 7, '#6a7ee8');
+  },
+  // A sun with a small planet crossing its face
+  (b, age) => {
+    skyBackdrop(b, ['#0c0c26', '#1a1030', '#2a1430']);
+    skyStars(b, 4, age);
+    const cx = 24, cy = 8, r = 6, pulse = 0.55 + 0.35 * Math.sin(age * 0.8);
+    for (let y = cy - r - 3; y <= cy + r + 3; y++)
+      for (let x = cx - r - 3; x <= cx + r + 3; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d <= r) b.set(x, y, d < r * 0.5 ? '#fffbe0' : d < r * 0.8 ? '#ffe070' : '#ffb030');
+        else if (d <= r + 3 && (r + 3 - d) / 3 * pulse > bayer(x, y)) b.set(x, y, d < r + 1.5 ? '#ff9a30' : '#8a3a20');
+      }
+    const px = 18 + ((age * 0.12) % 14);
+    b.rect(px, 8, 2, 2, '#3a1a08');
+  },
+  // The moon's surface with a flag, and the Earth hanging in the sky
+  (b, age) => {
+    skyBackdrop(b, ['#06061a', '#0a0c26', '#10143a']);
+    skyStars(b, 5, age);
+    const earth = cachedSprite('earth3', () => planetSprite(3, EARTH, { mottled: true }));
+    b.blit(earth, skyDrift(b, 9, 0.12, earth.w, age), 3);
+    for (let x = 0; x < b.w; x++) {
+      const gy = 11 + Math.floor(fbm(x * 0.12, 3, 77, 2) * 3);
+      b.set(x, gy, '#d8d4c8');
+      for (let y = gy + 1; y < b.h - 2; y++) b.set(x, y, bayer(x, y) < 0.3 ? '#8a867c' : '#a8a49a');
+    }
+    for (const [x, y, w] of [[5, 13, 5], [18, 14, 4], [29, 13, 3]]) { b.rect(x, y, w, 1, '#6a665e'); b.rect(x, y - 1, w, 1, '#c8c4b8'); }
+    b.rect(25, 6, 1, 8, '#e8e8f0');
+    const wave = Math.floor(age * 0.7) % 2;
+    b.rect(26, 6, 4, 2, '#e04040'); b.rect(26, 8, 4, 1, '#f4f4f8');
+    b.set(29, 6 + wave, '#e04040'); b.set(29, 8 - wave, '#f4f4f8');
+  },
+];
+
+export const HANGAR_SKIES = SKIES.length;
+
+/**
+ * The view from the open hangar doors: one of HANGAR_SKIES night skies, BUNKER_OPEN big. `age` is how many seconds
+ * the hangar has been open; everything creeps along with it, so redraw a few times a second.
+ */
+export function hangarSky(variant, age) {
+  const b = new Buf(BUNKER_OPEN.w, BUNKER_OPEN.h);
+  SKIES[variant % SKIES.length](b, age);
+  skyStreak(b, variant, age);
+  skyFloor(b);
   return b;
 }
 
