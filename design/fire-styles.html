@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · Engine fire styles</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #eee; font-family: system-ui, sans-serif; padding: 16px; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  p { color: #aaa; font-size: 13px; margin: 0 0 12px; max-width: 800px; line-height: 1.5; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; position: sticky; top: 0; background: #111; padding: 8px 0; z-index: 2; }
+  button { font: 600 12px system-ui; background: #2a2a34; color: #eee; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  button.on { background: #ffd84a; color: #1a1a24; }
+  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .card { max-width: 480px; text-align: center; font-size: 12px; color: #bbb; }
+  .card canvas { width: 100%; image-rendering: pixelated; border: 4px solid #2a2a2a; border-radius: 8px; background: #000; display: block; box-sizing: border-box; }
+  .card canvas.loupe { margin-top: 6px; background: #1c2a48; }
+  .single .card { display: flex; gap: 10px; max-width: none; align-items: flex-start; flex-wrap: wrap; }
+  .single .card canvas { width: 300px; height: auto; }
+  .single .card canvas.loupe { width: 360px; height: 480px; margin: 0; }
+  .single .card b { width: 100%; order: -1; }
+  .card b { display: block; color: #fff; margin: 6px 0 2px; }
+</style>
+</head>
+<body>
+<h1>Engine fire styles</h1>
+<p>Each design burns, lights and lifts off in its own way, to match how it drops its boosters. Pick a moment to compare them side by side (all of this is the real game scene).</p>
+<p id="nofile" style="display:none;color:#ff8a8a;font-weight:600">The rockets need a web server (browsers block the game code when a page is opened straight from disk). Run <code>python3 -m http.server 8123</code> in the project folder and open <code>http://localhost:8123/design/fire-styles.html</code>.</p>
+<script>if (location.protocol === 'file:') document.getElementById('nofile').style.display = 'block';</script>
+<div class="bar" id="bar"></div>
+<div class="row" id="row"></div>
+<script type="module">
+import { Scene } from '../js/render/scene.js';
+import { PALETTES } from '../js/render/palettes.js';
+import { ROCKETS } from '../js/render/rockets.js';
+import { TUNING } from '../js/game.js';
+
+const W = 240, H = 334;
+const ALL = [true, true, true, true, true];
+const PHASES = {
+  igniting: 'Lighting up',
+  pad: 'All lit',
+  liftoff: 'Liftoff',
+  flight: 'Climb',
+  separation: 'Separation',
+  space: 'Space',
+};
+let phase = new URLSearchParams(location.search).get('phase') || 'igniting';
+const only = new URLSearchParams(location.search).get('rocket');
+const list = ROCKETS.filter((r) => !only || r.id === only);
+if (only) document.getElementById('row').classList.add('single');
+document.getElementById('row').style.gridTemplateColumns = `repeat(${Math.min(6, list.length)}, 1fr)`;
+
+const cards = list.map((r) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  card.append(cv);
+  const lp = document.createElement('canvas');
+  lp.width = 96; lp.height = 128;
+  lp.className = 'loupe';
+  card.append(lp);
+  card.insertAdjacentHTML('beforeend', `<b>${r.name}</b>`);
+  document.getElementById('row').append(card);
+  const scene = new Scene(cv);
+  scene.W = W; scene.H = H;
+  scene.setPalette(PALETTES.day);
+  scene.setRocket(r.id, false, {});
+  (window.scenes ||= []).push(scene);
+  return { scene, r, lp, t0: 0, lit: 0, nextIgnite: 0, lastPhase: null };
+});
+
+const bar = document.getElementById('bar');
+for (const [id, label] of Object.entries(PHASES)) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.dataset.id = id;
+  b.onclick = () => { phase = id; refresh(); };
+  bar.append(b);
+}
+function refresh() { bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.id === phase)); }
+refresh();
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+function frame(t) {
+  for (const c of cards) {
+    const { scene } = c;
+    if (c.lastPhase !== phase) { c.lastPhase = phase; c.t0 = t; c.lit = 0; c.nextIgnite = 0; scene.particles = []; scene.sepDone = {}; }
+    const el = (t - c.t0) / 1000;
+    let v;
+    if (phase === 'igniting') {
+      // light the engines one by one, over and over, as the countdown would
+      const cycle = el % 7;
+      if (cycle < 0.05) c.lit = 0;
+      const order = TUNING.lightOrder;
+      while (c.lit < 5 && cycle > 0.6 + c.lit * 0.7) { scene.igniteFx(order[c.lit]); c.lit++; }
+      const boosters = [false, false, false, false, false];
+      for (let i = 0; i < c.lit; i++) boosters[order[i]] = true;
+      v = { phase: 'pad', padT: 99, boosters, countdown: 10, countdownMax: 12 };
+    } else if (phase === 'pad') v = { phase: 'pad', padT: 99, boosters: ALL, countdown: 5, countdownMax: 12 };
+    else if (phase === 'liftoff') v = { phase: 'liftoff', liftT: el % (TUNING.liftoffSecs + 1) > TUNING.liftoffSecs ? TUNING.liftoffSecs : el % (TUNING.liftoffSecs + 1), liftDur: TUNING.liftoffSecs };
+    else if (phase === 'flight') v = { phase: 'flight', alt: 0.5, altKm: 50, climb: 0, speed: 0.8, boosters: ALL };
+    else if (phase === 'separation') v = { phase: 'separation', sepT: clamp((el % 4) / TUNING.separationSecs), speed: 0.5, planets: [], meteors: [], field: 1 };
+    else v = { phase: 'space', sepT: 1, towerT: 99, field: 1, speed: 0.8, planets: [], meteors: [] };
+    scene.render(t, v);
+    const lc = c.lp.getContext('2d');
+    lc.imageSmoothingEnabled = false;
+    lc.clearRect(0, 0, 96, 128);
+    if (['flight', 'space', 'separation'].includes(phase)) lc.drawImage(scene.cv, W / 2 - 48, scene.flightY - 28, 96, 128, 0, 0, 96, 128);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

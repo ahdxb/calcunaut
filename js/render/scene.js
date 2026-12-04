@@ -3,7 +3,7 @@ import { Buf, vgradient, bayer, fbm, rng, lerpHex, cropBuf, rotateBuf } from './
 import * as S from './sprites.js';
 import { SPACE } from './palettes.js';
 import { drawText, fancyText, textWidth } from './font.js';
-import { buildRocket, silhouette, rocketCloseup } from './rockets.js';
+import { buildRocket, silhouette, rocketCloseup, FIRES } from './rockets.js';
 import { TrailFx } from './trails.js';
 import * as V from './visitors.js';
 import { PadLevels, DEPTHS } from './padzoom.js';
@@ -119,6 +119,8 @@ export class Scene {
     this.lastT = 0;
     this.rotCache = new Map();
     this.rocketId = 'classic';
+    this.fire = FIRES.classic; // how this design's engines burn (FIRES in rockets.js)
+    this.spitAcc = [0, 0, 0, 0, 0];
     this.rocketLocked = false;
     this.paint = 'factory';
     this.trail = new TrailFx();
@@ -504,14 +506,15 @@ export class Scene {
       const f = 1 - p.life / p.max;
       if (p.kind === 'ring') {
         const r = (p.r + f * 40) * z;
-        c.fillStyle = f < 0.5 ? '#ffffff' : F[1];
+        c.fillStyle = f < 0.5 ? '#ffffff' : p.c || F[1];
         for (let a = 0; a < 64; a++) {
           if ((a + ((f * 10) | 0)) % 3 === 0) continue;
           const an = (a / 64) * Math.PI * 2;
           c.fillRect(Math.round(X(p.x) + Math.cos(an) * r), Math.round(Y(p.y) + Math.sin(an) * r), k, k);
         }
       } else if (p.kind === 'fire') {
-        c.fillStyle = f < 0.15 ? F[0] : f < 0.35 ? F[1] : f < 0.6 ? F[2] : f < 0.8 ? F[3] : '#5a4a54';
+        const R = p.ramp || F;
+        c.fillStyle = f < 0.15 ? R[0] : f < 0.35 ? R[1] : f < 0.6 ? R[2] : f < 0.8 ? R[3] : '#5a4a54';
         c.fillRect(Math.round(X(p.x)), Math.round(Y(p.y)), p.s * k, p.s * k);
       } else if (p.kind === 'smoke') {
         const i = Math.min(3, p.s + Math.floor(f * 2));
@@ -576,6 +579,7 @@ export class Scene {
     this.nozzles = rk.nozzles;
     this.coreNozzle = rk.coreNozzle;
     this.sepStyle = rk.sep;
+    this.fire = rk.fire;
     this.glow = rk.glow;
     this.tower = rk.tower && cropBuf(rk.tower);
     this.coreBare = rk.bare && rk.bare.canvas;
@@ -634,16 +638,32 @@ export class Scene {
     return x >= rx - 8 && x <= rx + 46 && y >= ry - 26 && y <= ry + 80;
   }
 
-  /** A flame len rows long below (x, y). z = zoom: up close it gets a hot inner core and, for the main engine (core), shock diamonds. */
+  /**
+   * A flame len rows long below (x, y), burning the way this design's engines do (this.fire). seed is the nozzle (2 = the
+   * centre engine). z = zoom: up close it gets a hot inner core and, for the main engine (core), shock diamonds.
+   */
   drawFlame(x, y, w, len, t, seed, c = this.ctx, z = 1, core = false) {
-    const F = SPACE.fire;
+    const fs = this.fire, mode = fs.mode;
+    const F = (fs.core.includes(seed) && fs.coreRamp) || fs.ramp || SPACE.fire;
+    w *= fs.fat;
+    len *= fs.len;
+    if (mode === 'sputter') { // putt-putt: the length jumps about, and now and then the engine almost dies
+      const h = hash((t / 85) | 0, seed + 11);
+      len *= h < 0.12 ? 0.3 : 0.75 + h * 0.4;
+    } else if (mode === 'beam') len *= 1 + 0.12 * Math.sin(t / 110 + seed * 2);
     len += ((t / 70 + seed * 3) | 0) % 3;
     const n = Math.round(len * z), d = Math.max(1, Math.round(z));
     for (let j = 0; j < n; j++) {
       const f = j / n;
       let fw = Math.max(1, Math.round((w * (1 - f * 0.7) + (f < 0.3 ? 1 : 0)) * z));
-      if (f > 0.6 && ((j + ((t / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - d);
+      if (mode === 'bubbly') fw = Math.max(1, Math.round(w * (0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, 0.12 + f * 0.95))) * (1 - f * 0.45) * z));
+      else if (mode === 'beam') fw = Math.max(1, Math.round(w * (1 - f * 0.4) * z));
+      else if (mode === 'roar') {
+        if ((j * 7 + seed * 3 + ((t / 55) | 0)) % 3 === 0) fw += d; // ragged edges
+        if (f > 0.65 && ((j + ((t / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - d);
+      } else if (f > 0.6 && ((j + ((t / 60) | 0) + seed) & 1)) fw = Math.max(1, fw - d);
       c.fillStyle = f < 0.12 ? F[0] : f < 0.35 ? F[1] : f < 0.7 ? F[2] : F[3];
+      if (mode === 'beam' && (j + ((t / 45) | 0)) % 5 === 0) c.fillStyle = F[0]; // pulses racing down the beam
       c.fillRect(Math.round(x - fw / 2), Math.round(y + j), fw, 1);
       if (z >= 1.8 && f < 0.5) {
         const iw = Math.round(fw * 0.4 * (1 - f));
@@ -667,20 +687,86 @@ export class Scene {
     }
   }
 
+  /**
+   * What nozzle i's flame throws off while it burns, in the design's own way (fire.spit): bubbles, sparks and soot, white
+   * smoke, neon sparks or embers. (wx, wy) is where the flame ends, in world pixels; call once a frame per lit nozzle.
+   */
+  spit(wx, wy, i, dt) {
+    const kind = this.fire.spit;
+    if (!kind || this.rocketLocked) return;
+    const core = i === 2, F = this.fire.ramp || SPACE.fire, P = this.particles;
+    const rate = { bubbles: core ? 8 : 5, sparks: core ? 16 : 8, smoke: core ? 5 : 9, neon: core ? 16 : 10, embers: core ? 14 : 8 }[kind];
+    this.spitAcc[i] += Math.min(dt, 0.1) * rate;
+    for (; this.spitAcc[i] >= 1; this.spitAcc[i]--) {
+      const x = wx + (Math.random() - 0.5) * (core ? 5 : 3);
+      if (kind === 'bubbles') {
+        P.push({ kind: 'bubble', x, y: wy, vx: (Math.random() - 0.5) * 16, vy: 22 + Math.random() * 18, life: 0.9 + Math.random() * 0.8, max: 1.7, r: Math.random() < (core ? 0.45 : 0.2) ? 2 : 1, c: F[1 + ((Math.random() * 3) | 0) % 3], up: 1 });
+      } else if (kind === 'sparks') {
+        P.push({ kind: 'spark', x, y: wy - 2, vx: (Math.random() - 0.5) * 50, vy: 25 + Math.random() * 45, life: 0.4 + Math.random() * 0.4, max: 0.8, c: Math.random() < 0.5 ? F[1] : F[2] });
+      } else if (kind === 'smoke') {
+        P.push({ kind: 'puff', x, y: wy + 2, vx: (Math.random() - 0.5) * 20, vy: 26 + Math.random() * 22, life: 0.9 + Math.random() * 0.5, max: 1.4, s: 1 + ((Math.random() * 2) | 0) });
+      } else if (kind === 'neon') {
+        P.push({ kind: 'spark', x: wx + (Math.random() - 0.5) * 2, y: wy, vx: (Math.random() - 0.5) * 14, vy: 55 + Math.random() * 40, life: 0.35 + Math.random() * 0.3, max: 0.65, c: Math.random() < 0.55 ? F[1] : F[3] });
+      } else if (kind === 'embers') {
+        P.push({ kind: 'fire', x, y: wy, vx: (Math.random() - 0.5) * 22, vy: 40 + Math.random() * 40, life: 0.5 + Math.random() * 0.4, max: 0.9, s: 1, ramp: F });
+      }
+    }
+  }
+
+  /** Engine i lighting on the pad, in the design's own way (fire.ignite). */
+  igniteFx(i) {
+    const n = this.nozzles[i], x = this.padCx - 19 + n.x, y = this.padTop - 2;
+    const F = this.fire.ramp || SPACE.fire, P = this.particles;
+    switch (this.fire.ignite) {
+      case 'bubbles':
+        this.puff(x, y, 2);
+        for (let j = 0; j < 9; j++) P.push({ kind: 'bubble', x: x + (Math.random() - 0.5) * 6, y, vx: (Math.random() - 0.5) * 26, vy: -(8 + Math.random() * 26), life: 1 + Math.random() * 0.8, max: 1.8, r: j % 3 === 0 ? 2 : 1, c: F[1 + (j % 3)], up: 1 });
+        break;
+      case 'sparks':
+        this.sparks(x, y, F[1], 9);
+        this.puff(x, y, 1);
+        break;
+      case 'smoke':
+        this.puff(x, y, 7);
+        this.sparks(x, y, F[2], 6);
+        this.shake(1, 220, performance.now());
+        break;
+      case 'charge':
+        P.push({ kind: 'ring', x, y, life: 0.3, max: 0.3, r: 2, c: F[2] });
+        this.sparks(x, y, F[1], 7);
+        this.sparks(x, y, F[3], 7);
+        break;
+      case 'billow': // a low roll of smoke spreading out along the pad
+        for (let j = 0; j < 8; j++) {
+          const dir = j % 2 ? 1 : -1;
+          P.push({ kind: j < 3 ? 'smoke' : 'puff', x: x + (Math.random() - 0.5) * 6, y: y + 2, vx: dir * (22 + Math.random() * 30), vy: -Math.random() * 5, life: 1.1 + Math.random() * 0.7, max: 1.8, s: 1 + ((Math.random() * 2) | 0) });
+        }
+        this.sparks(x, y, F[1], 5);
+        this.shake(1, 200, performance.now());
+        break;
+      default:
+        this.puff(x, y, 3);
+    }
+  }
+
   /** Draw the rocket (full or core only) with flames from lit nozzles, and its exhaust trail once it is flying. */
   drawRocket(x, y, lit, t, flameLen, coreOnly = false, trail = false) {
     x = Math.round(x); y = Math.round(y);
-    const ends = [];
-    // Flying alone, the core's flame comes from its own base (higher up on a rocket that drops a whole stage)
+    const ends = [], core = this.fire.core;
+    // Flying alone, the core's flame comes from its own base (higher up on a rocket that drops a whole stage), and
+    // from the other engines that stay with it (this.fire.core)
     const nozzles = coreOnly ? this.nozzles.map((n, i) => (i === 2 ? this.coreNozzle : n)) : this.nozzles;
+    const on = (i) => (coreOnly ? lit[2] && core.includes(i) : lit[i]);
+    const lenOf = (i) => (core.includes(i) ? flameLen * 1.4 : flameLen);
     if (trail && !this.rocketLocked) nozzles.forEach((n, i) => {
-      if (lit[i] && (!coreOnly || i === 2)) ends.push({ i, x: x + n.x, y: y + n.y + Math.round((i === 2 ? flameLen * 1.4 : flameLen) * 0.7) });
+      if (on(i)) ends.push({ i, x: x + n.x, y: y + n.y + Math.round(lenOf(i) * 0.7) });
     });
     this.trail.step(this.ctx, this.dt, ends);
     nozzles.forEach((n, i) => {
-      if (!lit[i] || (coreOnly && i !== 2)) return;
-      const len = i === 2 ? flameLen * 1.4 : flameLen;
+      if (!on(i)) return;
+      const len = lenOf(i);
       this.drawFlame(x + n.x, y + n.y, n.w - (i === 2 ? 2 : 1), Math.round(len), t, i);
+      this.spit(x + n.x, y + n.y + len * this.fire.len * 0.8, i, this.dt);
     });
     this.ctx.drawImage(coreOnly ? (this.towerGone && this.coreBare) || this.coreRocket : this.rocket, x, y);
   }
@@ -1462,14 +1548,16 @@ export class Scene {
   drawCloseRocket(rk, lit, t, flameLen, lifting, dx, cam) {
     const c = this.ctx, z = cam.z;
     const ends = [];
+    const lenOf = (i) => (this.fire.core.includes(i) ? flameLen * 1.4 : flameLen);
     if (lifting && !this.rocketLocked) this.nozzles.forEach((n, i) => {
-      if (lit[i]) ends.push({ i, x: cam.sx(rk.x + n.x) + dx, y: cam.sy(rk.y + n.y + Math.round((i === 2 ? flameLen * 1.4 : flameLen) * 0.7)) });
+      if (lit[i]) ends.push({ i, x: cam.sx(rk.x + n.x) + dx, y: cam.sy(rk.y + n.y + Math.round(lenOf(i) * 0.7)) });
     });
     this.trail.step(c, this.dt, ends);
     this.nozzles.forEach((n, i) => {
       if (!lit[i]) return;
-      const len = i === 2 ? flameLen * 1.4 : flameLen;
+      const len = lenOf(i);
       this.drawFlame(cam.sx(rk.x + n.x) + dx, cam.sy(rk.y + n.y), n.w - (i === 2 ? 2 : 1), Math.round(len), t, i, c, z, i === 2);
+      this.spit(rk.x + n.x, rk.y + n.y + len * this.fire.len * 0.8, i, this.dt);
     });
     const cu = this.closeup(z);
     c.drawImage(cu.cv, cam.sx(rk.x - cu.ox) + dx, cam.sy(rk.y - cu.oy));
@@ -1495,12 +1583,12 @@ export class Scene {
     for (let k = 15; k * 0.04 <= lt; k++) {
       const lk = k * 0.04, a = lt - lk;
       if (a > 2.6) continue;
-      let r = (2 + a * 3.4) * (0.8 + hash(k, 2) * 0.4) * fade;
+      let r = (2 + a * 3.4) * (0.8 + hash(k, 2) * 0.4) * fade * this.fire.plume;
       if (a > 2.1) r *= (2.6 - a) / 0.5;
       if (r < 0.6) continue;
       const r0 = this.padRocketAt(lk, dur);
       const cv = this.puffAt(r * cam.z);
-      const x = r0.x + 19 + (hash(k, 1) - 0.5) * (2 + a * 12), y = r0.y + 74 + (8 + Math.min(14, lk * 10)) * 0.9 + a * 4;
+      const x = r0.x + 19 + (hash(k, 1) - 0.5) * (2 + a * 12) * Math.max(1, this.fire.plume), y = r0.y + 74 + (8 + Math.min(14, lk * 10)) * 0.9 + a * 4;
       c.drawImage(cv, Math.round(cam.fx(x) - cv.width / 2), Math.round(cam.fy(y) - cv.height / 2));
     }
   }
@@ -1729,7 +1817,8 @@ export class Scene {
       const p = this.parts[i];
       return [rx + p.ox + p.buf.w / 2, ry + p.oy + p.buf.h / 2, p.buf.w, p.buf.h];
     };
-    const order = [0, 4, 1, 3]; // back parts first
+    const has = (i) => this.parts[i] && this.parts[i].buf.w > 1; // a design may leave some of the four slots empty
+    const order = [0, 4, 1, 3].filter(has); // back parts first
     const side = (i) => (i < 2 ? -1 : 1);
     const isOuter = (i) => i === 0 || i === 4;
 
@@ -1770,13 +1859,14 @@ export class Scene {
       // Pods squash, shoot out on coiled springs with a little overshoot, then tumble away
       const a = Math.min(1, k / 0.22);
       const backOut = 1 + 2.70158 * Math.pow(a - 1, 3) + 1.70158 * Math.pow(a - 1, 2);
-      for (const i of [1, 3]) {
+      const nearest = [1, 3].filter(has).length ? [1, 3].filter(has) : [0, 4].filter(has); // the pods next to the core
+      for (const i of nearest) {
         if (k >= 0.3) break;
-        const [hx] = home(i), dir = side(i);
+        const [hx, hy, , h] = home(i), dir = side(i);
         const dx = k < 0.22 ? dir * backOut * 8 : dir * (8 + ((k - 0.22) / 0.78) * 30);
         const coreEdge = rx + 19 + dir * 6, podEdge = hx - dir * 3 + dx;
-        this.drawSpring(coreEdge, podEdge, ry + 42);
-        this.drawSpring(coreEdge, podEdge, ry + 56);
+        this.drawSpring(coreEdge, podEdge, Math.round(hy - h * 0.18));
+        this.drawSpring(coreEdge, podEdge, Math.round(hy + h * 0.18));
       }
       for (const i of order) {
         const [hx, hy] = home(i), dir = side(i), outer = isOuter(i);
@@ -1846,7 +1936,7 @@ export class Scene {
 
     // spread (the Classic): side boosters tumble outward
     if (k > 0.02) this.sepOnce('puff', () => { this.puff(rx + 8, ry + 34, 4); this.puff(rx + 30, ry + 34, 4); });
-    for (const i of [0, 1, 3, 4]) {
+    for (const i of [0, 1, 3, 4].filter(has)) {
       const [hx, hy, , h] = home(i), dir = side(i), outer = isOuter(i);
       const dx = dir * (k * 10 + k * k * (outer ? 46 : 30));
       const dy = k * k * (outer ? 150 : 120);

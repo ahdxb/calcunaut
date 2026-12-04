@@ -371,7 +371,10 @@ function showcase(cv, { rocket, paint, trail, badge } = {}) {
       const rx = Math.round(W / 2 - 19), ry = 6 + bob;
       const len = (i) => (i === 2 ? 15 : 10);
       fx.step(c, dt, img.nozzles.map((n, i) => ({ i, x: rx + n.x, y: ry + n.y + Math.round(len(i) * 0.7) })));
+      const mine = scene.fire; // burn like the showcased design, not the one on the pad
+      scene.fire = img.fire;
       img.nozzles.forEach((n, i) => scene.drawFlame(rx + n.x, ry + n.y, n.w - (i === 2 ? 2 : 1), len(i), t, i, c));
+      scene.fire = mine;
       c.drawImage(img.full.canvas, rx, ry);
     }
     if (pic && pic.complete && pic.naturalWidth) {

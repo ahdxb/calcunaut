@@ -299,6 +299,36 @@ function star(b, cx, cy, r, col) {
  */
 export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones'];
 
+/**
+ * How each design fires its engines, to go with the way it lets go of them (SEP_STYLES). Used for every flame (pad, climb,
+ * space, separation) and for lighting up and lifting off:
+ *   ramp: flame colours hot..cool (the Classic uses SPACE.fire); coreRamp: the centre engine's own colours, if different
+ *   core: the engines (nozzle numbers) that stay on the rocket after the side parts go, and that burn in coreRamp
+ *   len, fat: flame length and width, as multiples of the Classic's
+ *   mode: the flame's shape and flicker (see Scene.drawFlame)
+ *   spit: what the flames throw off while they burn (see Scene.spit): bubbles, sparks, smoke, embers
+ *   ignite: what an engine does as it lights on the pad (see Scene.igniteFx)
+ *   plume: how big the liftoff smoke column is, as a multiple of the Classic's
+ *   snd: which engine sounds to use (sfx.ignite and sfx.liftoff in audio.js)
+ */
+export const FIRES = {
+  classic: { core: [2], ramp: null, coreRamp: null, len: 1, fat: 1, mode: 'plain', spit: null, ignite: 'puff', plume: 1, snd: 'classic' },
+  // Short, round and minty, shedding bubbles; lights with a blub
+  bubble: { core: [2], ramp: ['#ffffff', '#d8fff8', '#7af0d8', '#2ea8a0'], coreRamp: null, len: 0.78, fat: 1.35, mode: 'bubbly', spit: 'bubbles', ignite: 'bubbles', plume: 0.7, snd: 'bubble' },
+  // A clockwork sputter: the flame stutters and spits sparks and sooty puffs
+  tin: { core: [2], ramp: ['#fff6c0', '#ffe060', '#ff9a28', '#c8501c'], coreRamp: null, len: 0.9, fat: 1, mode: 'sputter', spit: 'sparks', ignite: 'sparks', plume: 0.9, snd: 'tin' },
+  // Fat orange booster flames in a column of white smoke; the centre engine burns pale blue
+  heavy: { core: [1, 2, 3], ramp: ['#fff4d0', '#ffd070', '#ff7a28', '#d03a18'], coreRamp: ['#ffffff', '#e4f6ff', '#8cc8ff', '#4a78e0'], len: 1.2, fat: 1.25, mode: 'roar', spit: 'smoke', ignite: 'smoke', plume: 1.6, snd: 'heavy' },
+  // A thin neon beam that pulses, no smoke; charges up with a ring of light
+  nova: { core: [2], ramp: ['#ffffff', '#b8ffff', '#6afcff', '#ff5ae0'], coreRamp: null, len: 1.25, fat: 0.7, mode: 'beam', spit: 'neon', ignite: 'charge', plume: 0.35, snd: 'nova' },
+  // Five sooty F-1s: long, with embers, lighting in a billow of smoke along the ground
+  apollo: { core: [2], ramp: ['#ffffff', '#ffe8a0', '#ff9a30', '#c03c1a'], coreRamp: null, len: 1.2, fat: 1, mode: 'plain', spit: 'embers', ignite: 'billow', plume: 1.3, snd: 'apollo' },
+};
+
+/**
+ * Bubble Buddy: a round balloon of a hull with a smile of four little bubble thrusters hanging under it (parts 0 and 4 the
+ * big outer bubbles, 1 and 3 the small inner ones, lower), and its own engine in the middle.
+ */
 function bubble(T, paint) {
   const o = T('#1e2440');
   const Mn = (paint || ['#1a6a78', '#2ea8a0', '#5ee0c8', '#b0fff0']).map(T);
@@ -309,9 +339,10 @@ function bubble(T, paint) {
   for (let y = 3; y < 7; y++) c.set(18, y, M[1]);
   disc(c, 18.5, 2, 1.7, P[2]);
   c.set(18, 1, P[3]);
-  lathe(c, 19, 6, 10, (r) => 16 * Math.sqrt(Math.max(0, 1 - ((9.5 - r) / 10) ** 2)), () => Mn);
-  lathe(c, 19, 16, 41, () => 16, (r) => (r >= 30 && r < 33 ? P : Mn));
-  lathe(c, 19, 57, 9, (r) => 16 - r * 0.75, () => Y);
+  // The round hull, with a pink band low down, and the tail with its engine
+  lathe(c, 19, 5, 46, (r) => 32 * Math.sqrt(Math.max(0, 1 - ((r - 22) / 23) ** 2)), (r) => (r >= 41 && r < 44 ? P : Mn));
+  lathe(c, 19, 51, 7, (r) => 13 - r * 0.7, () => Y);
+  lathe(c, 19, 58, 8, (r) => 8 + r * 0.2, () => M);
   lathe(c, 19, 66, 4, (r) => 6 + r, () => M);
   // Bubble window with a little astronaut
   disc(c, 19, 26, 5.9, Y[1]);
@@ -325,56 +356,63 @@ function bubble(T, paint) {
   c.set(16, 23, T('#ffffff'));
   c.set(17, 22, T('#ffffff'));
   ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'].forEach((row, y) =>
-    [...row].forEach((ch, x) => { if (ch === '#') c.set(16 + x, 36 + y, y < 2 ? Y[3] : Y[2]); }));
-  const side = (cx, y0, back, d) => {
-    const b = nb(), yy = back ? dk(Y) : Y, pp = back ? dk(P) : P, h = 66 - (y0 + 4);
-    lathe(b, cx, y0, 4, (r) => 6 * Math.sqrt(Math.max(0, 1 - ((3.5 - r) / 4) ** 2)), () => yy);
-    lathe(b, cx, y0 + 4, h, () => 6, (r) => ((r >= 3 && r < 5) || r >= h - 3 ? pp : yy));
-    lathe(b, cx, 66, 3, (r) => 4 + r, () => (back ? dk(M) : M));
-    if (d) poly(b, [[cx + 3 * d, 52], [cx + 5 * d, 56], [cx + 5 * d, 68], [cx + 3 * d, 66]], pp[2]);
+    [...row].forEach((ch, x) => { if (ch === '#') c.set(16 + x, 33 + y, y < 2 ? Y[3] : Y[2]); }));
+  // One bubble thruster: a ball (radius r) round (cx, cy), a strut to the tail and its own little bell
+  const orb = (cx, cy, r, d, ramp) => {
+    const b = nb(), top = cy - r;
+    lathe(b, cx, top, Math.ceil(r * 2), (k) => 2 * Math.sqrt(Math.max(0, r * r - (k + 0.5 - r) ** 2)), () => ramp);
+    lathe(b, cx, Math.round(cy + r - 0.5), 3, (k) => 3 + k * 0.7, () => M);
+    const tail = d < 0 ? Math.round(cx + r) : Math.round(cx - r) - 1;
+    if (r > 4.5) for (let i = 0; i < 6; i++) { b.set(tail + d * i, Math.round(cy) - 1, M[1]); b.set(tail + d * i, Math.round(cy), M[0]); }
+    b.set(Math.round(cx - r * 0.45), Math.round(cy - r * 0.45), T('#ffffff'));
+    b.set(Math.round(cx - r * 0.45), Math.round(cy - r * 0.45) + 1, ramp[3]);
     if (CU) {
-      const sh = shifter(yy, pp, back ? dk(M) : M);
-      frost(b, T, sh, 0, y0 + 10, W, 63, 3 + cx, [yy], 0.59);
-      rivets(b, sh, 0, W, [y0 + 8, 64.5]);
-      shine(b, sh, cx - 1.6, y0 + 2, 63, [yy], 0.3);
-      ribs(b, sh, cx, 66, 69);
+      const sh = shifter(ramp, M);
+      shine(b, sh, cx - r * 0.5, top + 1, cy + r - 1, [ramp], 0.3);
+      frost(b, T, sh, 0, cy, W, cy + r, 3 + cx, [ramp], 0.6);
+      ribs(b, sh, cx, Math.round(cy + r), Math.round(cy + r) + 3);
     }
     return b;
   };
   // A cartoon shine: a bright streak down the lit side
-  const shine = (b, sh, x, y0, y1, only, hw = 0.4) =>
-    fine() && touch(b, x - hw, y0, x + hw, y1, (gx, gy, X, Yp, v) => (sh.in(v, ...only) ? lerpHex(sh(v, 3), T('#ffffff'), 0.6) : null));
+  function shine(b, sh, x, y0, y1, only, hw = 0.4) {
+    return fine() && touch(b, x - hw, y0, x + hw, y1, (gx, gy, X, Yp, v) => (sh.in(v, ...only) ? lerpHex(sh(v, 3), T('#ffffff'), 0.6) : null));
+  }
   if (CU) {
     const sh = shifter(Mn, Y, P, M);
     // The pilot in the bubble window, and bolts round its frame
     pilot(c, 19, 26, 4.3, T('#7ac8ec'), T('#ffffff'), 0.5);
     bolts(c, 19, 26, 5.5, 10, 0.3, Y[3]);
-    shine(c, sh, 14.4, 9, 44, [Mn]);
-    shine(c, sh, 14.4, 50, 56, [Mn]);
+    shine(c, sh, 10.4, 12, 40, [Mn]);
     // Polka dots on the pink band
-    if (fine()) touch(c, 0, 46, W, 49, (gx, gy, X, Yp, v) => {
+    if (fine()) touch(c, 0, 45, W, 49, (gx, gy, X, Yp, v) => {
       const dx = ((((gx - 12.6) % 2.6) + 2.6) % 2.6) - 1.3;
-      return sh.in(v, P) && Math.hypot(dx, gy - 47.5) < 0.6 ? P[3] : null;
+      return sh.in(v, P) && Math.hypot(dx, gy - 46.5) < 0.6 ? P[3] : null;
     });
-    seams(c, sh, 0, W, [16.5, 53], [Mn]);
-    frost(c, T, sh, 0, 49.5, W, 57, 7, [Mn]);
+    seams(c, sh, 0, W, [10, 51], [Mn, Y]);
+    frost(c, T, sh, 0, 8, W, 38, 7, [Mn], 0.6);
     rivets(c, sh, 0, W, [58.6, 64.4]);
     ribs(c, sh, 19, 66, 70);
   }
   return {
-    parts: [side(5, 36, true, -1), side(9, 30, false, 0), c, side(29, 30, false, 0), side(33, 36, true, 1)],
-    nozzles: [{ x: 5, y: 69, w: 4 }, { x: 9, y: 69, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 29, y: 69, w: 4 }, { x: 33, y: 69, w: 4 }],
+    parts: [orb(5.5, 52, 5, -1, P), orb(12, 62, 4, -1, Y), c, orb(26, 62, 4, 1, Y), orb(32.5, 52, 5, 1, P)],
+    nozzles: [{ x: 6, y: 60, w: 4 }, { x: 12, y: 69, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 26, y: 69, w: 4 }, { x: 32, y: 60, w: 4 }],
     sep: 'pop',
     glow: ['#ffffff', Mn[3], Y[3]],
     o,
   };
 }
 
+/**
+ * Tin Toy: a stubby retro rocket with a wind-up key in its side and two big swept fins (parts 0 and 4) with an engine
+ * at each tip; three small engines of its own at the base.
+ */
 function tin(T, paint) {
   const o = T('#2a1420');
   const R = (paint || ['#6a1830', '#a82838', '#e03c3c', '#ff7a6a']).map(T);
   const C = ['#8a6a68', '#c8a888', '#f4dcb4', '#fff2d8'].map(T);
   const M = ['#4a5478', '#8a98bc', '#ccd6ec', '#ffffff'].map(T);
+  const Yl = ['#a86a10', '#e0a020', '#ffd040', '#fff0a0'].map(T);
   const glass = T('#6adcff'), glint = T('#ffffff');
   const c = nb();
   lathe(c, 19, 0, 66,
@@ -386,30 +424,32 @@ function tin(T, paint) {
   disc(c, 19, 33, 2.7, M[1]);
   disc(c, 19, 33, 1.8, glass);
   c.set(18, 32, glint);
-  const fin = [[14, 50], [8, 63], [8, 70], [11, 70], [14, 64]];
-  poly(c, fin, R[2]);
-  poly(c, fin.map(([x, y]) => [38 - x, y]), R[1]);
   for (let y = 48; y < 66; y++) { c.set(18, y, R[3]); c.set(19, y, R[1]); }
-  lathe(c, 19, 66, 4, (r) => 6 + r, () => M);
-  const pod = (cx, y0, back, d) => {
-    const b = nb(), rr = back ? dk(R) : R, mm = back ? dk(M) : M, h = 66 - y0;
-    lathe(b, cx, y0, h,
-      (r) => (r < 6 ? 6 * Math.sqrt(Math.max(0, 1 - ((6 - r) / 6.5) ** 2)) : r > h - 6 ? 6 - (r - (h - 6)) * 0.4 : 6),
-      (r) => (r < 6 || (r >= 12 && r < 14) ? rr : mm));
-    lathe(b, cx, 66, 3, (r) => 4 + r, () => mm);
-    if (d) poly(b, [[cx + 2 * d, 50], [cx + 6 * d, 58], [cx + 6 * d, 68], [cx + 2 * d, 64]], rr[2]);
+  // Three little engines at the base
+  lathe(c, 14, 66, 4, (r) => 3 + r * 0.4, () => M);
+  lathe(c, 24, 66, 4, (r) => 3 + r * 0.4, () => M);
+  lathe(c, 19, 66, 4, (r) => 5 + r * 0.6, () => M);
+  // The wind-up key in the left side: two solid loops on a stem (thick enough to keep some colour inside the outline)
+  for (const y0 of [33, 40]) for (let y = 0; y < 4; y++) for (let x = 1; x < 6; x++) if (!((y === 0 || y === 3) && (x === 1 || x === 5))) c.set(x, y0 + y, y === 1 ? M[3] : M[2]);
+  for (let x = 5; x < 12; x++) { c.set(x, 37, M[2]); c.set(x, 38, M[1]); c.set(x, 39, M[0]); }
+  // A fin: a swept blade with a cream stripe, and a small engine hanging from its tip
+  const fin = (d) => {
+    const b = nb(), m = (x) => (d < 0 ? x : W - x);
+    poly(b, [[m(12), 42], [m(0.5), 60], [m(0.5), 66], [m(12), 67]], d < 0 ? R[2] : R[1]);
+    poly(b, [[m(12), 42], [m(0.5), 60], [m(2.5), 60], [m(12), 46]], R[3]);
+    poly(b, [[m(9), 55], [m(3), 62], [m(3), 64], [m(9), 61]], C[2]);
+    lathe(b, m(3.5), 64, 5, () => 4, () => M);
+    lathe(b, m(3.5), 69, 2, (r) => 4 + r, () => M);
     if (CU) {
-      const sh = shifter(rr, mm);
-      frost(b, T, sh, 0, y0 + 15, W, 63, 5 + cx, [mm], 0.59);
-      rivets(b, sh, 0, W, [y0 + 13, y0 + 15, 62.5]);
-      seams(b, sh, 0, W, [y0 + 24], [mm]);
-      ribs(b, sh, cx, 66, 69);
+      const sh = shifter(R, C, M);
+      rivets(b, sh, 0, W, [66.5]);
+      touch(b, 0, 40, W, 68, (gx, gy, X, Yp, v) => (sh.in(v, R) && Math.abs(gx - (d < 0 ? 5 : 33) - (gy - 60) * 0.5 * -d) < 0.3 / S ? sh(v, -1) : null));
+      ribs(b, sh, m(3.5), 69, 72);
     }
     return b;
   };
   if (CU) {
     const sh = shifter(R, C, M);
-    const Yl = ['#a86a10', '#e0a020', '#ffd040', '#fff0a0'].map(T);
     // The pilot at the top window; bolts round both
     pilot(c, 19, 22, 2.5, lerpHex(M[1], glass, 0.4), glint);
     bolts(c, 19, 22, 2.95, 8, 0.27, M[3]);
@@ -425,16 +465,20 @@ function tin(T, paint) {
     rivets(c, sh, 0, W, [11.5, 13.6, 44.4, 49.6, 58.4, 62.5]);
     seams(c, sh, 0, W, [28], [C]);
     frost(c, T, sh, 0, 50, W, 58.5, 9, [C]);
-    ribs(c, sh, 19, 66, 70);
+    for (const cx of [14, 19, 24]) ribs(c, sh, cx, 66, 70);
   }
   return {
-    parts: [pod(6, 34, true, -1), pod(10, 26, false, 0), c, pod(28, 26, false, 0), pod(32, 34, true, 1)],
-    nozzles: [NOZZLES[0], NOZZLES[1], { x: 19, y: 70, w: 7 }, NOZZLES[3], NOZZLES[4]],
+    parts: [fin(-1), nb(), c, nb(), fin(1)],
+    nozzles: [{ x: 3.5, y: 71, w: 3 }, { x: 14, y: 70, w: 3 }, { x: 19, y: 70, w: 5 }, { x: 24, y: 70, w: 3 }, { x: 34.5, y: 71, w: 3 }],
     sep: 'spring',
     o,
   };
 }
 
+/**
+ * Heavy Lifter: a tall orange core with two fat white boosters (parts 0 and 4), strapped on with struts, and a cluster of
+ * three main engines (1, 2 and 3) that burn on after the boosters have gone.
+ */
 function heavy(T, paint) {
   const o = T('#14141e');
   const Wt = ['#8c92a8', '#c8ccd8', '#eef0f4', '#ffffff'].map(T);
@@ -453,19 +497,24 @@ function heavy(T, paint) {
   lathe(c, 19, 36, 3, () => 12, () => K);
   lathe(c, 19, 39, 25, () => 12, (r) => (r % 8 === 7 ? [O[0], O[0], O[1], O[2]] : O)); // fuel tank
   lathe(c, 19, 64, 4, () => 12, () => K);
-  lathe(c, 19, 68, 5, (r) => 6 + r, () => E);
-  const srb = (cx, y0, back) => {
-    const b = nb(), ww = back ? dk(Wt) : Wt, kk = back ? dk(K) : K, h = 63 - (y0 + 8);
-    lathe(b, cx, y0, 8, (r) => 2 + r * 0.6, (r) => (r < 2 ? kk : ww));
-    lathe(b, cx, y0 + 8, h, () => 6, (r) => (r >= h - 12 && r < h - 10 ? kk : ww));
-    lathe(b, cx, 63, 3, () => 8, () => kk);
-    lathe(b, cx, 66, 3, (r) => 4 + r, () => E);
-    if (CU) { // segment joints, and a ribbed skirt
-      const sh = shifter(ww, kk, E), joints = [37, 44, 58].filter((r) => r > y0 + 9);
-      seams(b, sh, 0, W, joints, [ww]);
-      rivets(b, sh, 0, W, joints.map((r) => r + 0.7));
+  lathe(c, 15, 68, 5, (r) => 3 + r * 0.4, () => E);
+  lathe(c, 23, 68, 5, (r) => 3 + r * 0.4, () => E);
+  lathe(c, 19, 68, 5, (r) => 4 + r * 0.6, () => E);
+  // A booster: a black-tipped nose, a long white body, a dark skirt and a bell, with two struts to the tank
+  const srb = (cx, d) => {
+    const b = nb();
+    lathe(b, cx, 12, 10, (r) => 9 * Math.sqrt(Math.max(0, 1 - ((9.5 - r) / 10.5) ** 2)), (r) => (r < 2 ? K : Wt));
+    lathe(b, cx, 22, 41, () => 9, (r) => (r >= 25 && r < 27 ? K : r >= 36 && r < 38 ? [Rd[0], Rd[1], Rd[2], Rd[3]] : Wt));
+    lathe(b, cx, 63, 3, () => 11, () => K);
+    lathe(b, cx, 66, 3, (r) => 5 + r, () => E);
+    for (const y of [30, 55]) for (const x of d > 0 ? [11, 12] : [25, 26]) { b.set(x, y, K[3]); b.set(x, y + 1, K[1]); b.set(x, y + 2, K[0]); }
+    if (CU) {
+      const sh = shifter(Wt, K, E, Rd);
+      seams(b, sh, 0, W, [36, 44, 51], [Wt]);
+      rivets(b, sh, 0, W, [26.7, 37.7, 44.7]);
       stringers(b, sh, 0, 63, W, 66, 0.8);
       ribs(b, sh, cx, 66, 69);
+      frost(b, T, sh, 0, 40, W, 62, 5 + cx, [Wt], 0.66);
     }
     return b;
   };
@@ -492,11 +541,21 @@ function heavy(T, paint) {
       for (const by of [44, 50, 56]) touch(c, 22.9, by, 24.9, by + 0.5, () => K[2]);
     }
     vtext(c, 'CALCUNAUT', 18.4, 51.5, O[0]);
-    ribs(c, sh, 19, 68, 73);
+    for (const cx of [15, 19, 23]) ribs(c, sh, cx, 68, 73);
   }
-  return { parts: [srb(6, 32, true), srb(10, 24, false), c, srb(28, 24, false), srb(32, 32, true)], nozzles: NOZZLES, sep: 'chute', tower: 8, o };
+  return {
+    parts: [srb(6, 1), nb(), c, nb(), srb(32, -1)],
+    nozzles: [{ x: 6, y: 70, w: 5 }, { x: 15, y: 73, w: 3 }, { x: 19, y: 73, w: 5 }, { x: 23, y: 73, w: 3 }, { x: 32, y: 70, w: 5 }],
+    sep: 'chute',
+    tower: 8,
+    o,
+  };
 }
 
+/**
+ * Nova: a slim needle with four blade wings in an X (0 and 4 the lower pair, 1 and 3 the upper pair), each a drone with a
+ * glowing edge and its own thruster at the tip. The needle keeps its main engine.
+ */
 function nova(T, paint) {
   const o = T('#0a0a18');
   const Hu = ['#1a1e40', '#2e3460', '#545e90', '#9aa4d8'].map(T);
@@ -516,21 +575,28 @@ function nova(T, paint) {
   c.set(18, 13, hi);
   c.set(17, 15, hi);
   for (let y = 26; y < 57; y++) if ((y - 26) % 8 < 6) { c.set(18, y, cy); c.set(19, y, cyD); }
-  const side = (cx, y0, back, d) => {
-    const b = nb(), hh = back ? dk(Hu) : Hu, dd = back ? dk(D) : D, h = 66 - (y0 + 10), ne = back ? cyB : cy;
-    lathe(b, cx, y0, 10, (r) => 2 + 4 * (r / 9), () => hh);
-    lathe(b, cx, y0 + 10, h, () => 6, (r) => (r >= h - 3 ? dd : hh));
-    for (let y = y0 + 12; y < 63; y++) if ((y - y0) % 6 < 4) b.set(cx - 1, y, ne);
-    lathe(b, cx, 66, 3, (r) => 4 + r, () => dd);
-    if (d) {
-      poly(b, [[cx + 3 * d, 48], [cx + 6 * d, 58], [cx + 6 * d, 72], [cx + 4 * d, 70], [cx + 3 * d, 64]], dd[3]);
-      for (let y = 60; y < 71; y++) b.set(d < 0 ? 0 : W - 1, y, ne);
-    }
+  // A line from (x0, y0) to (x1, y1) in one colour
+  const seg = (b, x0, y0, x1, y1, col) => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * S * 2);
+    for (let i = 0; i <= n; i++) b.px(Math.floor((x0 + ((x1 - x0) * i) / n) * S), Math.floor((y0 + ((y1 - y0) * i) / n) * S), col);
+  };
+  // A blade wing. up: the upper pair, sweeping up and out; else the lower pair, sweeping down and out. d = -1 left, 1 right.
+  const blade = (up, d) => {
+    const b = nb(), m = (x) => (d < 0 ? x : W - x), hh = d < 0 ? Hu : [Hu[0], Hu[0], Hu[1], Hu[2]], ne = d < 0 ? cy : cyB;
+    const tip = up ? 27 : 66, ty = up ? [36, 40] : [64, 69];
+    const root = up ? [[12, 37], [12, 48]] : [[12, 50], [12, 63]];
+    // The blade, a slim wedge from the needle out to its tip
+    poly(b, [[m(root[0][0]), root[0][1]], [m(1), up ? 27 : 64], [m(1), up ? 32 : 70], [m(root[1][0]), root[1][1]]], hh[2]);
+    poly(b, [[m(root[0][0]), root[0][1]], [m(1), up ? 27 : 64], [m(2.8), up ? 29 : 64], [m(root[0][0]), root[0][1] + 3]], hh[3]);
+    // The glowing edge along the outer face, and a thruster at the tip
+    seg(b, m(11), up ? 37.5 : 63.5, m(1.5), up ? 31.5 : 69.5, ne);
+    seg(b, m(11), up ? 38.5 : 62.5, m(2.5), up ? 32.5 : 68.5, d < 0 ? cyD : cyB);
+    lathe(b, m(2.5), up ? 32 : 66, 4, () => 3, () => D);
+    void tip; void ty;
     if (CU) {
-      const sh = shifter(hh, dd);
-      seams(b, sh, 0, W, [y0 + 10, 44, 52, 60].filter((r) => r >= y0 + 10), [hh]);
-      glowAround(b, sh, [hh], [ne], lerpHex(hh[2], ne, 0.45));
-      ribs(b, sh, cx, 66, 69);
+      const sh = shifter(hh, D);
+      glowAround(b, sh, [hh], [ne, cyD], lerpHex(hh[2], ne, 0.45));
+      ribs(b, sh, m(2.5), up ? 35 : 69, up ? 38 : 72);
     }
     return b;
   };
@@ -552,8 +618,8 @@ function nova(T, paint) {
     ribs(c, sh, 19, 68, 73);
   }
   return {
-    parts: [side(6, 34, true, -1), side(10, 28, false, 0), c, side(28, 28, false, 0), side(32, 34, true, 1)],
-    nozzles: NOZZLES,
+    parts: [blade(false, -1), blade(true, -1), c, blade(true, 1), blade(false, 1)],
+    nozzles: [{ x: 2.5, y: 71, w: 3 }, { x: 2.5, y: 38, w: 3 }, { x: 19, y: 73, w: 8 }, { x: 35.5, y: 38, w: 3 }, { x: 35.5, y: 71, w: 3 }],
     sep: 'drones',
     glow: [hi, cy, mg],
     o,
@@ -651,16 +717,16 @@ const TINTS = {
 
 /**
  * Build a rocket design for a palette, in a paint job (an id from PAINTS). Returns { full, core, parts, nozzles,
- * coreNozzle, sep, tower, bare, glow } where parts[i] is the side booster for nozzle i (parts[2] is undefined),
+ * coreNozzle, sep, tower, bare, glow, fire } where parts[i] is the side booster for nozzle i (parts[2] is undefined),
  * all on the 38x74 grid. coreNozzle is where the core's flame comes from once it flies alone; sep is one of
- * SEP_STYLES; tower and bare (the core without it) are null for designs with no escape tower.
+ * SEP_STYLES; fire is the design's entry in FIRES; tower and bare (the core without it) are null for designs with no escape tower.
  */
 export function buildRocket(id, P, paintId = 'factory') {
   const T = TINTS[P.key] || TINTS.day;
   const ramp = paintById(paintId).ramp;
   if (!BUILDERS[id]) {
     const R = ramp ? { ...P.rocket, accSh: T(ramp[1]), acc: T(ramp[2]), accHi: T(ramp[3]) } : P.rocket;
-    return { ...rocketSprite(R), nozzles: NOZZLES, coreNozzle: NOZZLES[2], sep: 'spread', tower: null, bare: null, glow: null };
+    return { ...rocketSprite(R), nozzles: NOZZLES, coreNozzle: NOZZLES[2], sep: 'spread', tower: null, bare: null, glow: null, fire: FIRES.classic };
   }
   const d = BUILDERS[id](T, ramp);
   // Split off the escape tower before outlining, so both pieces get a clean edge where they meet
@@ -683,7 +749,7 @@ export function buildRocket(id, P, paintId = 'factory') {
   const parts = d.parts.slice();
   const core = parts[2];
   parts[2] = undefined;
-  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread', tower, bare, glow: d.glow || null };
+  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread', tower, bare, glow: d.glow || null, fire: FIRES[id] || FIRES.classic };
 }
 
 /**

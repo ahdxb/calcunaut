@@ -39,6 +39,7 @@ Feedback uses the same `js/config.js` connection, so the button is hidden while 
 - Game balance (thrust, decay, force field, milestones): `TUNING` and `MILESTONES` in `js/game.js`
 - Space facts: `js/trivia.js`
 - Rocket designs and the milestone that unlocks each one: `ROCKETS` in `js/render/rockets.js`
+- How each rocket design fires its engines (flame colours and shape, what the flames throw off, how an engine lights on the pad, the liftoff smoke, the sounds): `FIRES` in `js/render/rockets.js`, with the effects in `drawFlame`, `spit` and `igniteFx` in `js/render/scene.js` and `sfx.ignite` / `sfx.liftoff` in `js/audio.js`. Compare them side by side in `design/fire-styles.html`
 - Paint jobs and the rank that unlocks each one: `PAINTS` in `js/render/rockets.js`
 - Launch pad camera (how close it starts, how fast it zooms in): `MAX_ZOOM` and `ZOOM_IN_SECS` in `js/render/scene.js`; it pulls back over `liftoffSecs` in `TUNING`. Each rocket design is redrawn up close from its own shapes in `js/render/rockets.js`, with its close-up detail (frost, seams, rivets, the pilot in the window, each design's own touches) at the end of its builder; the Classic has its own detailed close-up in `js/render/closeup.js`
 - Little scenes on the home-screen ground (which ones, how soon the first comes, the gap between them): `KINDS`, `FIRST` and `GAP` in `js/render/ground.js`

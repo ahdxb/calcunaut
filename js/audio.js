@@ -84,10 +84,37 @@ export const sfx = {
   wrong() { tone(160, 0, 0.25, { type: 'sawtooth', vol: 0.18, slide: -60 }); },
   tick() { tone(1200, 0, 0.05, { vol: 0.12 }); },
   tickUrgent() { tone(1500, 0, 0.08, { vol: 0.2 }); tone(1500, 0.12, 0.05, { vol: 0.12 }); },
-  ignite() { noise(0, 0.35, { vol: 0.35, freq: 2000, sweepTo: 300 }); tone(220, 0, 0.2, { vol: 0.12, slide: 200 }); },
+  // An engine lighting on the pad, in each design's own voice (FIRES.snd in rockets.js)
+  ignite(kind = 'classic') {
+    if (kind === 'bubble') { // blub
+      tone(300, 0, 0.12, { type: 'triangle', vol: 0.26, slide: 700 });
+      tone(460, 0.09, 0.1, { type: 'triangle', vol: 0.2, slide: 600 });
+      noise(0, 0.15, { vol: 0.1, freq: 3000 });
+    } else if (kind === 'tin') { // put-put
+      [0, 0.1].forEach((s, i) => { noise(s, 0.05, { vol: 0.3, freq: 1800 }); tone(i ? 190 : 140, s, 0.07, { vol: 0.14, slide: -60 }); });
+    } else if (kind === 'heavy') { // a low roar
+      noise(0, 0.6, { vol: 0.5, freq: 500, sweepTo: 120 });
+      tone(70, 0, 0.5, { type: 'sawtooth', vol: 0.16, slide: -20 });
+    } else if (kind === 'nova') { // charging up
+      tone(240, 0, 0.35, { type: 'sine', vol: 0.18, slide: 1100 });
+      noise(0.05, 0.25, { vol: 0.12, freq: 3000, sweepTo: 6000 });
+    } else if (kind === 'apollo') { // deep rumble and crackle
+      noise(0, 0.5, { vol: 0.45, freq: 900, sweepTo: 150 });
+      tone(55, 0, 0.5, { type: 'sawtooth', vol: 0.18, slide: -10 });
+      noise(0.12, 0.2, { vol: 0.2, freq: 2500, sweepTo: 300 });
+    } else {
+      noise(0, 0.35, { vol: 0.35, freq: 2000, sweepTo: 300 });
+      tone(220, 0, 0.2, { vol: 0.12, slide: 200 });
+    }
+  },
   boosterOff() { tone(400, 0, 0.3, { type: 'triangle', vol: 0.2, slide: -300 }); noise(0, 0.2, { vol: 0.15, freq: 600 }); },
-  liftoff() {
-    noise(0, 3, { vol: 0.5, freq: 300, sweepTo: 1200 });
+  liftoff(kind = 'classic') {
+    if (kind === 'heavy') noise(0, 3.2, { vol: 0.6, freq: 200, sweepTo: 900 });
+    else if (kind === 'apollo') noise(0, 3.2, { vol: 0.6, freq: 160, sweepTo: 800 });
+    else if (kind === 'nova') { noise(0, 3, { vol: 0.25, freq: 1500, sweepTo: 4500 }); tone(200, 0, 2.6, { type: 'sine', vol: 0.12, slide: 1400 }); }
+    else if (kind === 'bubble') { noise(0, 3, { vol: 0.3, freq: 500, sweepTo: 1500 }); [0.2, 0.5, 0.9, 1.3, 1.8].forEach((s, i) => tone(400 + i * 90, s, 0.1, { type: 'triangle', vol: 0.12, slide: 500 })); }
+    else if (kind === 'tin') { noise(0, 3, { vol: 0.35, freq: 400, sweepTo: 1000 }); for (let i = 0; i < 12; i++) tone(150 + (i % 2) * 40, i * 0.22, 0.05, { vol: 0.12, slide: -40 }); }
+    else noise(0, 3, { vol: 0.5, freq: 300, sweepTo: 1200 });
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4 + i * 0.12, 0.25, { vol: 0.16 }));
   },
   separation() { duck(0.3, 0.8); noise(0, 0.25, { vol: 0.4, freq: 3000, sweepTo: 200 }); tone(300, 0.05, 0.4, { type: 'triangle', vol: 0.2, slide: -200 }); },

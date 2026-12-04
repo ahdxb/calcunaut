@@ -183,8 +183,8 @@ export class Game {
       if (idx === undefined) return;
       this.boosters[idx] = true;
       this.litStack.push(idx);
-      sfx.ignite();
-      sc.puff(sc.padCx - 19 + sc.nozzles[idx].x, sc.padTop - 2, 3);
+      sfx.ignite(sc.fire.snd);
+      sc.igniteFx(idx);
       if (this.litStack.length === 5) this.liftoff();
     } else if (this.phase === 'flight') {
       this.alt += T.kmPerCorrect * this.thrust * (fast ? T.fastBonus : 1);
@@ -223,7 +223,7 @@ export class Game {
     this.ui.lock(true);
     this.ui.showMessage('LIFTOFF!');
     this.score += 50;
-    sfx.liftoff();
+    sfx.liftoff(this.scene.fire.snd);
     engine(1);
     this.scene.banner('LIFTOFF!', performance.now(), 'good', 2200);
     this.scene.shake(2, 2200, performance.now());
