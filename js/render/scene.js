@@ -1822,6 +1822,12 @@ export class Scene {
     const side = (i) => (i < 2 ? -1 : 1);
     const isOuter = (i) => i === 0 || i === 4;
 
+    if (style === 'stay') {
+      // Nothing leaves: the side engines cut out with a puff of smoke, and the rocket flies on with its legs
+      if (k > 0.02) this.sepOnce('puff', () => [0, 4].forEach((i) => this.puff(rx + this.nozzles[i].x, ry + this.nozzles[i].y + 2, 2)));
+      return;
+    }
+
     if (style === 'drop') {
       // The first stage drops straight down as one piece, its engines dying out
       const dy = Math.round(k * 14 + k * k * 120), cn = this.coreNozzle;

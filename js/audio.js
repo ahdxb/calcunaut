@@ -98,6 +98,10 @@ export const sfx = {
     } else if (kind === 'nova') { // charging up
       tone(240, 0, 0.35, { type: 'sine', vol: 0.18, slide: 1100 });
       noise(0.05, 0.25, { vol: 0.12, freq: 3000, sweepTo: 6000 });
+    } else if (kind === 'checker') { // a rising atomic hum
+      tone(110, 0, 0.55, { type: 'sine', vol: 0.2, slide: 320 });
+      tone(480, 0.12, 0.35, { type: 'triangle', vol: 0.1, slide: 240 });
+      noise(0, 0.3, { vol: 0.2, freq: 1200, sweepTo: 400 });
     } else if (kind === 'apollo') { // deep rumble and crackle
       noise(0, 0.5, { vol: 0.45, freq: 900, sweepTo: 150 });
       tone(55, 0, 0.5, { type: 'sawtooth', vol: 0.18, slide: -10 });
@@ -111,6 +115,7 @@ export const sfx = {
   liftoff(kind = 'classic') {
     if (kind === 'heavy') noise(0, 3.2, { vol: 0.6, freq: 200, sweepTo: 900 });
     else if (kind === 'apollo') noise(0, 3.2, { vol: 0.6, freq: 160, sweepTo: 800 });
+    else if (kind === 'checker') { noise(0, 3, { vol: 0.4, freq: 350, sweepTo: 1400 }); tone(90, 0, 2.8, { type: 'sine', vol: 0.14, slide: 500 }); }
     else if (kind === 'nova') { noise(0, 3, { vol: 0.25, freq: 1500, sweepTo: 4500 }); tone(200, 0, 2.6, { type: 'sine', vol: 0.12, slide: 1400 }); }
     else if (kind === 'bubble') { noise(0, 3, { vol: 0.3, freq: 500, sweepTo: 1500 }); [0.2, 0.5, 0.9, 1.3, 1.8].forEach((s, i) => tone(400 + i * 90, s, 0.1, { type: 'triangle', vol: 0.12, slide: 500 })); }
     else if (kind === 'tin') { noise(0, 3, { vol: 0.35, freq: 400, sweepTo: 1000 }); for (let i = 0; i < 12; i++) tone(150 + (i % 2) * 40, i * 0.22, 0.05, { vol: 0.12, slide: -40 }); }
@@ -134,6 +139,11 @@ export const sfx = {
     duck(0.3, 1.4);
     noise(0, 0.25, { vol: 0.4, freq: 3000, sweepTo: 200 });
     noise(0.98, 0.35, { vol: 0.28, freq: 700, sweepTo: 150 });
+  },
+  sepOff() { // the side engines cut out: a short hiss and a falling note
+    duck(0.3, 1);
+    noise(0, 0.3, { vol: 0.3, freq: 2500, sweepTo: 300 });
+    tone(420, 0, 0.45, { type: 'triangle', vol: 0.18, slide: -260 });
   },
   sepDrones() {
     duck(0.3, 1.2);

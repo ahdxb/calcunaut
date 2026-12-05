@@ -243,15 +243,15 @@ export class Game {
     this.locked = true;
     this.ui.lock(true);
     // A rocket with no side boosters (Apollo 11) drops its whole first stage instead
-    const stage = this.scene.sepStyle === 'drop';
-    this.ui.showMessage(stage ? 'STAGE ONE AWAY!' : 'BOOSTERS AWAY!');
+    const stage = this.scene.sepStyle === 'drop', stay = this.scene.sepStyle === 'stay';
+    this.ui.showMessage(stage ? 'STAGE ONE AWAY!' : stay ? 'SIDE ENGINES OFF!' : 'BOOSTERS AWAY!');
     this.alt = TUNING.flightTargetKm;
     this.maxAlt = this.alt;
     // Each design lets go of its boosters in its own way (SEP_STYLES in render/rockets.js), with a sound to match
-    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, drones: sfx.sepDrones }[this.scene.sepStyle];
+    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, drones: sfx.sepDrones, stay: sfx.sepOff }[this.scene.sepStyle];
     (sound || sfx.separation)();
     engine(0.5);
-    this.scene.banner(stage ? 'STAGE ONE\nAWAY!' : 'BOOSTERS\nAWAY!', performance.now(), 'info', 2000);
+    this.scene.banner(stage ? 'STAGE ONE\nAWAY!' : stay ? 'SIDE ENGINES\nOFF!' : 'BOOSTERS\nAWAY!', performance.now(), 'info', 2000);
   }
 
   startSpace() {
