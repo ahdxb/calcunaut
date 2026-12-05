@@ -156,6 +156,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .keypad button.go { background: var(--go); color: var(--go-fg); box-shadow: inset -5px -5px 0 var(--go-sh), inset 5px 5px 0 var(--go-hi), 0 0 0 3px var(--frame2); }
 .keypad button:active, .keypad button.pressed { transform: translateY(3px); box-shadow: inset 5px 5px 0 var(--btn-sh), 0 0 0 3px var(--frame2); }
 .keypad.locked button { opacity: .45; }
+.keypad { transition: opacity .2s; }
+#view-game.paused .keypad { opacity: .2; pointer-events: none; }
+.question.garbled { opacity: .6; animation: none; } /* the sum is replaced by alien runes while paused */
+.rune { display: inline-block; width: 1em; height: 1em; vertical-align: -.125em; fill: currentColor; }
 
 /* ---------- Overlays ---------- */
 .overlay { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }

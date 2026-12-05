@@ -211,7 +211,7 @@ function goHome() {
   scene.hangarTarget = 0; // back from the hangar: its doors slide shut
   engine(0);
   $('overlay-over').hidden = true;
-  $('overlay-pause').hidden = true;
+  setPauseOverlay(false);
   applyPalette(wantedPalette());
   show('home');
   playMusic('home');
@@ -792,7 +792,7 @@ function startGame() {
   setFeedback('', '', 0);
   show('game');
   $('overlay-over').hidden = true;
-  $('overlay-pause').hidden = true;
+  setPauseOverlay(false);
   scene.particles = [];
   scene.banners = [];
   const lk = look();
@@ -810,10 +810,78 @@ function startGame() {
   requestWakeLock();
 }
 
+// While paused the question is swapped for alien runes (and the keypad fades), so pausing never
+// buys thinking time. The real question is kept aside and put back on resume.
+const RUNE_COUNT = 24;
+let runes = null; // SVG markup for each rune, built once
+
+/** Angular Klingon-ish glyphs on the font's 8x8 grid: a spine with spiky arms, ticks and hooks. */
+function makeRunes() {
+  let seed = 7;
+  const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >>> 12) % n; };
+  const out = [];
+  while (out.length < RUNE_COUNT) {
+    const on = new Set();
+    const put = (x, y) => { if (x >= 0 && x <= 6 && y >= 0 && y <= 6) on.add(y * 7 + x); };
+    const sx = [2, 3, 3, 4][rnd(4)];
+    const top = rnd(2), bot = 6 - rnd(2);
+    for (let y = top; y <= bot; y++) put(sx, y);
+    for (let i = 0, n = 2 + rnd(3); i < n; i++) {
+      const y0 = top + rnd(bot - top + 1), dir = rnd(2) ? 1 : -1, kind = rnd(4); // 2 = flat tick, else a spike
+      const room = dir > 0 ? 6 - sx : sx;
+      const len = Math.min(room, 2 + rnd(2));
+      for (let k = 1; k <= len; k++) put(sx + dir * k, kind === 2 ? y0 : kind === 3 ? y0 + k : y0 - k);
+      if (rnd(2)) put(sx + dir * len, kind === 2 ? y0 + 1 : kind === 3 ? y0 + len + 1 : y0 - len - 1);
+    }
+    const d = [...on].map((c) => `M${c % 7} ${Math.floor(c / 7)}h1v1h-1z`).join('');
+    out.push(`<svg class="rune" viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="${d}"/></svg>`);
+  }
+  return out;
+}
+
+const alien = (s) => {
+  runes ||= makeRunes();
+  return s.replace(/\S/g, () => runes[Math.floor(Math.random() * runes.length)]);
+};
+
+let hiddenQuestion = null;
+let garbleTimer = null;
+
+function garbleQuestion() {
+  if (hiddenQuestion) return;
+  hiddenQuestion = Array.from(qEl.childNodes);
+  const shuffle = () => {
+    const parts = hiddenQuestion.map((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return alien(n.nodeValue);
+      return `<span class="${n.className}">${alien(n.textContent)}</span>`;
+    });
+    qEl.innerHTML = parts.join('');
+  };
+  qEl.classList.add('garbled');
+  shuffle();
+  garbleTimer = setInterval(shuffle, 200);
+}
+
+function restoreQuestion() {
+  clearInterval(garbleTimer);
+  if (!hiddenQuestion) return;
+  qEl.replaceChildren(...hiddenQuestion);
+  hiddenQuestion = null;
+  qEl.classList.remove('garbled');
+  fitQuestion();
+}
+
+function setPauseOverlay(on) {
+  $('overlay-pause').hidden = !on;
+  $('view-game').classList.toggle('paused', on);
+  if (on) garbleQuestion();
+  else restoreQuestion();
+}
+
 function togglePause(on) {
   if (!game || game.over) return;
   game.paused = on;
-  $('overlay-pause').hidden = !on;
+  setPauseOverlay(on);
   engine(on ? 0 : 0.4);
 }
 
@@ -877,7 +945,7 @@ function gameOver(rec) {
 $('btn-launch').onclick = () => { initAudio(); startGame(); };
 $('btn-pause').onclick = () => togglePause(true);
 $('btn-resume').onclick = () => togglePause(false);
-$('btn-quit').onclick = () => { $('overlay-pause').hidden = true; if (game) { game.paused = false; game.quit(); } };
+$('btn-quit').onclick = () => { setPauseOverlay(false); if (game) { game.paused = false; game.quit(); } };
 $('btn-again').onclick = () => startGame();
 $('btn-home').onclick = () => goHome();
 $('trivia-next').onclick = () => { sfx.key(); nextTrivia(); };
