@@ -16,7 +16,6 @@ import { sentinel } from './sentinel.js';
 export const ROCKETS = [
   { id: 'classic', name: 'Classic', unlock: null },
   { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
-  { id: 'odyssey', name: 'Odyssey', unlock: 1 }, // the Space Station
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'starship', name: 'Starship', unlock: 3 }, // Mars
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
@@ -26,7 +25,7 @@ export const ROCKETS = [
   { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
   { id: 'nova', name: 'Nova', unlock: 9 }, // Voyager 1
   { id: 'shuttle', name: 'Space Shuttle', unlock: 10 }, // Proxima Centauri
-  { id: 'sentinel', name: 'Sentinel', unlock: 10 }, // Proxima Centauri too: every milestone has its rocket, so the last one gives two
+  { id: 'sentinel', name: 'Sentinel', unlock: 10 }, // Proxima Centauri too: the last milestone gives two
 ];
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
@@ -338,7 +337,6 @@ export const FIRES = {
   // Five sooty F-1s: long, with embers, lighting in a billow of smoke along the ground
   apollo: { core: [2], ramp: ['#ffffff', '#ffe8a0', '#ff9a30', '#c03c1a'], coreRamp: null, len: 1.2, fat: 1, mode: 'plain', spit: 'embers', ignite: 'billow', plume: 1.3, snd: 'apollo' },
   // An ion drive: a long, thin, steady blue-white flame; the engine charges up with a ring of light
-  odyssey: { core: [2], ramp: ['#ffffff', '#d8fbff', '#7ad8ff', '#3a7aff'], coreRamp: null, len: 1.4, fat: 0.8, mode: 'plain', spit: 'embers', ignite: 'charge', plume: 0.6, snd: 'odyssey' },
   // A jet of violet plasma that sheds glowing bubbles, like ink; lit with a blub and a ring of light
   kraken: { core: [2], ramp: ['#ffffff', '#f0a0ff', '#a050e0', '#5a2a90'], coreRamp: null, len: 1, fat: 1.1, mode: 'bubbly', spit: 'bubbles', ignite: 'bubbles', plume: 0.7, snd: 'kraken' },
   // A thin white beam that splits into pink, cyan and violet, throwing off glitter; the crystal charges up with a ring of light
@@ -573,77 +571,6 @@ function shuttle(T, paint) {
     nozzles: [{ x: 11, y: 70, w: 4 }, { x: 17, y: 69, w: 2 }, { x: 19, y: 69, w: 3 }, { x: 21, y: 69, w: 2 }, { x: 27, y: 70, w: 4 }],
     sep: 'shuttle',
     o,
-  };
-}
-
-/**
- * Odyssey: a slim industrial ship in bone white and graphite with orange hazard markings, circled at the middle by a big steel
- * ring like a gyroscope. The ring is in three pieces: the two halves out at the sides (parts 0 and 4, with the spokes that
- * hold them) and a short front arc across the hull (part 2). At separation the halves peel away. A cyan-lit ion engine
- * under the tail.
- */
-function odyssey(T, paint) {
-  const o = T('#10121a');
-  const Hb = ['#6a6860', '#a8a498', '#d8d4c8', '#f4f0e4'].map(T); // bone-white plating
-  const Gr = ['#14161c', '#242830', '#3a404c', '#5a6272'].map(T); // graphite
-  const Or = (paint || ['#a04010', '#e0701c', '#ff9a30', '#ffd080']).map(T); // hazard orange
-  const Rg = ['#2a2e36', '#4a505e', '#8a94a8', '#c8d0e0'].map(T); // the ring's steel
-  const Cp = ['#0a1830', '#143a6a', '#2a78c0', '#8ae0ff'].map(T); // cockpit glass
-  // Glowing colours are not tinted: they light themselves.
-  const cy = '#7ad8ff', cyD = '#3a9aff', hi = '#e8ffff', amb = '#ffb43a';
-  const HW = 7.2, RY = 34, RX = 15.5, RY2 = 3.4; // hull width, and the ring's centre height and radii
-  const c = nb();
-  lathe(c, 19, 0, 14, (r) => 1.2 + (HW - 1.2) * Math.pow((r + 1) / 14, 0.7), (r) => (r < 3 ? Gr : Hb)); // nose
-  lathe(c, 19, 14, 5, () => HW, (r, n) => (r >= 1 && r < 4 && Math.abs(n) < 0.85 ? Cp : Gr)); // the cockpit band
-  lathe(c, 19, 19, 39, () => HW, (r, n) => (r >= 31 && r < 35 ? ((Math.floor((n + 1) * 2.5) + r) % 2 ? Or : Gr) : r % 13 === 12 ? Gr : Hb)); // body, with a hazard band
-  lathe(c, 19, 58, 3, () => HW + 0.2, () => Gr);
-  // The engine: a steel bell with a glowing mouth
-  lathe(c, 19, 61, 8, (r) => 3.6 + r * 0.5, (r) => (r < 1 ? Gr : Rg));
-  const mouth = (gx, gy) => ((gx - 19) / 2.9) ** 2 + ((gy - 68.4) / 1.1) ** 2 < 1;
-  if (fine()) area(c, 15.5, 66.5, 22.5, 69.6, (gx, gy) => (mouth(gx, gy) ? (Math.hypot(gx - 19, gy - 68.4) < 1.0 ? hi : cy) : null));
-  else { c.set(18, 68, cy); c.set(19, 68, cy); }
-  // Stabiliser fins at the tail, with an orange tip
-  for (const d of [-1, 1]) {
-    const m = (x) => (d < 0 ? x : W - x);
-    poly(c, [[16, 48], [11, 57.2], [11, 60.8], [16, 59.6]].map(([x, y]) => [m(x), y]), Gr[2]);
-    poly(c, [[12, 55.4], [11, 57.2], [11, 60.8], [13, 59.8]].map(([x, y]) => [m(x), y]), Or[2]);
-  }
-  // The ring: an ellipse of steel tube. Each half out at the side, with a spoke to the hull; the front arc crosses the hull.
-  const tube = (b, keep) => {
-    for (let i = 0; i < 180; i++) {
-      const th = (i / 180) * Math.PI * 2, x = 19 + RX * Math.cos(th), y = RY + RY2 * Math.sin(th);
-      if (!keep(x, th)) continue;
-      const front = Math.max(0, Math.sin(th)), lit = -Math.cos(th) * 0.8 - Math.sin(th) * 0.35;
-      disc(b, x, y, 0.95 + 0.3 * front, Rg[Math.max(0, Math.min(3, Math.floor(1.6 + 1.5 * lit)))]);
-    }
-  };
-  const half = (d) => {
-    const b = nb(), m = (x) => (d < 0 ? x : W - x);
-    tube(b, (x) => (d < 0 ? x < 15.7 : x > 22.3));
-    // the spoke from the hull out to the ring
-    area(b, d < 0 ? 5.2 : 21.4, RY - 0.7, d < 0 ? 16.6 : 32.8, RY + 0.7, (gx, gy) => (gy < RY - 0.25 ? Rg[3] : gy < RY + 0.3 ? Rg[2] : Rg[1]));
-    // amber lights on the ring's inner edge
-    if (fine()) for (const t of [0.35, 0.6, 0.85]) disc(b, 19 + (d < 0 ? -1 : 1) * (RX - 2.2 - t * 5.2), RY + 0.2, 0.34, amb);
-    return b;
-  };
-  tube(c, (x, th) => x >= 15.7 && x <= 22.3 && Math.sin(th) > 0); // the front arc, across the hull
-  if (CU) {
-    const sh = shifter(Hb, Gr, Or, Rg);
-    seams(c, sh, 0, W, [24, 30, 41, 48], [Hb]);
-    rivets(c, sh, 0, W, [21, 27, 44]);
-    // a panel vent and a small light strip
-    if (fine()) {
-      touch(c, 17, 38, 21, 40.4, (gx, gy, X, Yp, v) => (sh.in(v, Hb) && (gy % 0.8) < 0.4 ? sh(v, -1) : null));
-      area(c, 18.6, 45.5, 19.4, 46.6, (gx, gy) => amb);
-    }
-  }
-  return {
-    parts: [half(-1), nb(), c, nb(), half(1)],
-    nozzles: [{ x: 18, y: 69, w: 3 }, { x: 18, y: 69, w: 3 }, { x: 19, y: 69, w: 4 }, { x: 20, y: 69, w: 3 }, { x: 20, y: 69, w: 3 }],
-    sep: 'spread',
-    glow: [hi, cy, amb],
-    o,
-    keep: [cy, cyD, hi, amb],
   };
 }
 
@@ -1283,7 +1210,7 @@ function prism(T, paint) {
   };
 }
 
-const BUILDERS = { bubble, odyssey, starship, shuttle, tin, heavy, nova, apollo, checker, kraken, prism };
+const BUILDERS = { bubble, starship, shuttle, tin, heavy, nova, apollo, checker, kraken, prism };
 
 // A design kept in a file of its own is handed the drawing tools it needs from this one.
 const KIT = {
