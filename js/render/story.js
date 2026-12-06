@@ -136,6 +136,51 @@ export const typeSecs = (lines) => lines.join('').length / CPS;
 
 // ------------------------------------------------------------------ what the scene calls
 
+// The pictures are 384 pixels square, drawn on a grid of 192 art pixels (see tools/iss-art.mjs).
+const FRAME = 384, ART = 192;
+
+/**
+ * How big to draw a frame so it covers a pane `side` pixels long: a whole number of game pixels to each art
+ * pixel, so every frame shows the same pixel size, unless that would crop off more than a fifth of it.
+ */
+function frameSize(side) {
+  const k = Math.ceil(side / ART);
+  return k * ART <= side * 1.25 ? k * ART : side;
+}
+
+/**
+ * The cargo bay made `wide` source pixels wide without squashing it: both sides of the frame stay whole and
+ * the middle is taken in (or let out). When the lamp in the middle is taken out, a short lamp and plate are
+ * put back from its two ends.
+ */
+function cargoBay(img, wide) {
+  const cv = makeCanvas(wide, FRAME), g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const piece = (sx, sw, dx, sh = FRAME) => g.drawImage(img, sx, 0, sw, sh, dx, 0, sw, sh);
+  const mid = FRAME / 2;
+  if (wide >= FRAME) {
+    piece(0, mid, 0);
+    piece(mid, mid, wide - mid);
+    // the stretch of lamp, plate and window between the rivets repeats cleanly
+    for (let x = mid; x < wide - mid; x += 20) piece(152, Math.min(20, wide - mid - x), x);
+    return cv;
+  }
+  const half = wide / 2, inner = 128, end = 24;
+  if (half >= inner) {
+    piece(0, half, 0);
+    piece(FRAME - half, half, half);
+  } else {
+    // narrower still: trim the outer edges instead, so the window's corners stay whole
+    piece(inner - half, half, 0);
+    piece(FRAME - inner, half, half);
+  }
+  if (half < inner + end) {
+    piece(inner, end, half - end, 80);
+    piece(FRAME - inner - end, end, half, 80);
+  }
+  return cv;
+}
+
 /** Fit the portrait and hatch to the pane, then draw any mission-specific cargo over its backdrop. */
 export function paintPicture(W, H, kind, o = {}) {
   preloadPictures();
@@ -146,8 +191,14 @@ export function paintPicture(W, H, kind, o = {}) {
   g.fillStyle = INK;
   g.fillRect(0, 0, W, H);
   cv.labels = [];
+  const side = Math.max(W, H), D = frameSize(side), u = D / ART; // game pixels to an art pixel
+  // Offsets in whole art pixels, so the art's grid lines up with the pane's pixels.
+  const snap = (v) => Math.round(Math.floor(v / u) * u);
   if (kind === 'cargo') {
-    if (img.naturalWidth) g.drawImage(img, 0, 0, W, H);
+    if (img.naturalWidth) {
+      const s = D / FRAME, wide = Math.ceil(W / s / 4) * 4;
+      g.drawImage(cargoBay(img, wide), -snap((wide * s - W) / 2), -snap((D - H) / 2), wide * s, D);
+    }
     // Two racks or rows of crates need more height than a single rack.
     const height = { slots: 88, cargo: 134, crates: 113, board: 70 }[o.art.kind];
     const room = H * 0.59, U = Math.min(W / 108, room / height), B = (W / U - 100) / 2;
@@ -160,15 +211,14 @@ export function paintPicture(W, H, kind, o = {}) {
     g.restore();
     drawLabels(g, cv);
   } else if (img.naturalWidth || kind === 'hatch') {
-    const side = Math.max(W, H);
     // Frame the deck in landscape without cutting off the top of Maya's head.
-    const top = kind === 'hatch' ? Math.min((side - H) * 0.58, side * 0.24) : (side - H) * 0.42;
-    const overhang = side - W;
+    const top = kind === 'hatch' ? Math.min((D - H) * 0.58, D * 0.24) : (D - H) * 0.42;
+    const overhang = D - W;
     // Bias the hatch crop toward Maya so her raised hand stays visible in portrait.
-    const left = kind === 'hatch' ? Math.min(overhang, Math.max(overhang * 0.6, side * 0.88 - W)) : overhang * 0.5;
+    const left = kind === 'hatch' ? Math.min(overhang, Math.max(overhang * 0.6, D * 0.88 - W)) : overhang * 0.5;
     // Keep Maya's highest curl in the frame when the portrait fills a wide screen.
     const art = kind === 'hatch' ? composeHatch(pictures.hatchCorridor, img, pictures.hatchMaya) : img;
-    g.drawImage(art, -Math.round(left), -Math.round(kind === 'face' ? Math.min(top, side * 0.09) : top), side, side);
+    g.drawImage(art, -snap(left), -snap(kind === 'face' ? Math.min(top, D * 0.09) : top), D, D);
   }
   return cv;
 }

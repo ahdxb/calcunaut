@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8123", "--bind", "127.0.0.1"],
       "port": 8123
+    },
+    {
+      "name": "calcunaut-2",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8137", "--bind", "127.0.0.1"],
+      "port": 8137
     }
   ]
 }

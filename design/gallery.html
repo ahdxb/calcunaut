@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · every visual</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 20px 24px 60px; background: #14112a; color: #f4ecd8; font: 13px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #ffd27a; }
+  h2 { font-size: 15px; color: #ffb454; margin: 34px 0 4px; border-top: 1px solid #2e2850; padding-top: 18px; }
+  h3 { font-size: 12px; color: #c8b8e8; margin: 16px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  p.sub { color: #a898b8; margin: 0 0 10px; max-width: 900px; }
+  .row { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; color: #a898b8; font-size: 11px; max-width: 560px; }
+  figure canvas, figure img { image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  .chk { background: repeating-conic-gradient(#2a2448 0% 25%, #221d3c 0% 50%) 0 0 / 16px 16px; }
+  .sky { background: #5aa0e0; }
+  #live { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  #frame-box { width: 512px; height: 384px; overflow: hidden; border: 2px solid #2e2850; border-radius: 8px; flex: none; }
+  #game { width: 1024px; height: 768px; border: 0; transform: scale(0.5); transform-origin: 0 0; }
+  #status { color: #ffd27a; font-weight: 600; }
+  button { font: 600 13px system-ui, sans-serif; background: #ffd27a; color: #14112a; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .err { color: #ff8a8a; }
+</style>
+</head>
+<body>
+<h1>Calcunaut · every visual</h1>
+<p class="sub">Everything the game draws, made by the game's own code, so this page is always up to date. First the game
+scene by scene (a live tour of the real game, snapshotted as it goes), then every sprite, picture, icon and lettering
+on its own. Pixel art is shown at a whole-number zoom; the number under each says how much.</p>
+<script>
+if (location.protocol === 'file:') document.body.insertAdjacentHTML('beforeend', '<p class="err" style="font-size:15px">This page needs the dev server (it imports the game\'s modules): open <b>http://127.0.0.1:8123' + location.pathname.replace(/^.*\/design\//, '/design/') + '</b> instead.</p>');
+</script>
+
+<h2>The game, scene by scene</h2>
+<p class="sub">The real game runs in the frame on the left and a script flies it through every phase, taking a snapshot of the
+rocket pane at each. Whatever the tour changes on this computer (theme, the logbook stamp) is put back when it ends.
+Snapshots are at the pane's own size (one game pixel each), shown 2×.</p>
+<div id="live">
+  <div id="frame-box"><iframe id="game" title="The live game the snapshots come from"></iframe></div>
+  <div><p id="status">Starting…</p><button id="again" disabled>Run the tour again</button></div>
+</div>
+<div class="row" id="scenes" style="margin-top:14px"></div>
+
+<div id="sheets"></div>
+
+<script type="module">
+import { PALETTES, SPACE } from '../js/render/palettes.js';
+import { buildRocket, rocketCloseup, ROCKETS, PAINTS } from '../js/render/rockets.js';
+import * as S from '../js/render/sprites.js';
+import * as V from '../js/render/visitors.js';
+import { Scene } from '../js/render/scene.js';
+import { fancyText } from '../js/render/font.js';
+import { stampURL } from '../js/render/story.js';
+import { TRAILS, trailIconURL } from '../js/render/trails.js';
+import { iconURL, patchURL, rankURL, avatarURL, guestURL, soundIconURL, LOOK_PARTS } from '../js/icons.js';
+import { AVATAR_COLORS } from '../js/storage.js';
+import { LEVELS } from '../js/exercises.js';
+import { RANKS } from '../js/hangar.js';
+import { SOUNDTRACKS } from '../js/soundtracks.js';
+import { SIGHTINGS } from '../js/sightings.js';
+import { STOPS } from '../js/stops.js';
+import { TUNING } from '../js/game.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// ------------------------------------------------------------------ showing things
+
+/** Whatever a sprite maker returns, as canvases: a canvas, a Buf, { buf }, { canvas }, a list of frames. */
+function canvases(x) {
+  if (!x) return [];
+  if (Array.isArray(x)) return x.flatMap(canvases);
+  if (x instanceof HTMLCanvasElement) return [x];
+  if (x.u32 && x.canvas) return [x.canvas];
+  if (x.buf) return canvases(x.buf);
+  if (x.canvas) return canvases(x.canvas);
+  if (x.frames) return canvases(x.frames);
+  return [];
+}
+function zoomed(src, scale) {
+  const c = document.createElement('canvas');
+  c.width = src.width * scale; c.height = src.height * scale;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+function figure(row, node, label, bg = 'chk') {
+  node.classList.add(bg);
+  row.append(el('figure', {}, node, label));
+}
+function sprite(row, made, scale, label, bg) {
+  const list = canvases(made);
+  if (!list.length) return figure(row, el('div'), `${label} (nothing drawn)`, bg);
+  list.forEach((cv, i) => figure(row, zoomed(cv, scale), `${label}${list.length > 1 ? ' ' + (i + 1) : ''} · ${cv.width}×${cv.height} ×${scale}`, bg));
+}
+function picture(row, url, scale, label, bg) {
+  const img = new Image();
+  img.onload = () => { img.width = img.naturalWidth * scale; img.height = img.naturalHeight * scale; };
+  img.src = url;
+  figure(row, img, label, bg);
+}
+let sheet;
+function section(title, note) {
+  sheet = $('sheets');
+  sheet.append(el('h2', { textContent: title }));
+  if (note) sheet.append(el('p', { className: 'sub', textContent: note }));
+}
+function group(title) {
+  if (title) sheet.append(el('h3', { textContent: title }));
+  const r = el('div', { className: 'row' });
+  sheet.append(r);
+  return r;
+}
+const safely = (label, fn) => { try { fn(); } catch (e) { sheet.append(el('p', { className: 'err', textContent: `${label}: ${e.message}` })); console.error(e); } };
+
+// ------------------------------------------------------------------ the sheets
+
+function sheets() {
+  const P = PALETTES.day;
+
+  section('Space Station story art', 'The picture files the stop is built from (tools/iss-art.mjs makes them from design/iss-src), at their own size.');
+  let r = group();
+  for (const f of ['station-corridor', 'station-hatch', 'maya-at-hatch', 'commander-maya', 'commander-maya-happy', 'cargo-bay']) picture(r, `../assets/iss/${f}.png?${Date.now()}`, 1, f);
+
+  section('Rockets');
+  safely('rockets', () => {
+    r = group('Every design, game size');
+    for (const k of ROCKETS) sprite(r, buildRocket(k.id, P).full, 4, k.name, 'sky');
+    r = group('Every paint (on the first design)');
+    for (const p of PAINTS) sprite(r, buildRocket(ROCKETS[0].id, P, p.id).full, 4, p.name, 'sky');
+    for (const key of ['dusk', 'night']) {
+      r = group(`At ${key}`);
+      for (const k of ROCKETS) sprite(r, buildRocket(k.id, PALETTES[key]).full, 3, k.name);
+    }
+    r = group('Launch-pad close-ups');
+    for (const k of ROCKETS) sprite(r, rocketCloseup(k.id, P, 'factory', 3, {}), 2, k.name, 'sky');
+  });
+
+  section('Players, missions and rewards');
+  safely('icons', () => {
+    r = group('Astronauts: helmets, faces, ears and shells');
+    picture(r, guestURL(4), 1, 'guest');
+    for (const helmet of LOOK_PARTS.helmet) picture(r, avatarURL(AVATAR_COLORS[4], 4, { helmet }), 1, helmet);
+    for (const face of LOOK_PARTS.face.slice(1)) picture(r, avatarURL(AVATAR_COLORS[1], 4, { face }), 1, face);
+    for (const ears of LOOK_PARTS.ears.slice(1)) picture(r, avatarURL(AVATAR_COLORS[6], 4, { ears }), 1, ears);
+    for (const shell of LOOK_PARTS.shell.slice(1)) picture(r, avatarURL(AVATAR_COLORS[3], 4, { shell }), 1, shell);
+    r = group('Suit colours');
+    for (const c of AVATAR_COLORS) picture(r, avatarURL(c, 3), 1, c);
+    r = group('Mission icons');
+    for (const l of LEVELS) picture(r, iconURL(l.icon, 64), 1, l.name);
+    r = group('Mission patches: bronze, silver, gold, locked');
+    for (const l of LEVELS) for (const [tier, locked] of [[0, false], [1, false], [2, false], [0, true]]) picture(r, patchURL(l.icon, tier, locked, 3), 1, `${l.name} ${locked ? 'locked' : ['bronze', 'silver', 'gold'][tier]}`);
+    r = group('Ranks');
+    RANKS.forEach((k, i) => { const u = rankURL(i, RANKS.length - 1, 3); if (u) picture(r, u, 1, k.name); });
+    r = group('Trails');
+    for (const t of TRAILS) picture(r, trailIconURL(t.id, 3), 1, t.name);
+    r = group('Soundtracks');
+    for (const s of SOUNDTRACKS) picture(r, soundIconURL(s.id, 3), 1, s.name);
+    r = group('Logbook stamps');
+    for (const [id, stop] of Object.entries(STOPS)) { picture(r, stampURL(stop.stamp, false, 3), 1, `${id}`); picture(r, stampURL(stop.stamp, true, 3), 1, `${id} (not yet)`); }
+    r = group('Sightings');
+    for (const s of SIGHTINGS) { picture(r, V.sightingIconURL(s.id), 3, s.name); picture(r, V.sightingIconURL(s.id, true), 3, `${s.name} (not yet)`); }
+  });
+
+  // A scene of its own, off screen, for the sprites it makes and keeps
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 384;
+  const sc = new Scene(cv);
+  sc.setPalette(P);
+
+  section('Space');
+  safely('space', () => {
+    r = group('On the way');
+    for (const key of ['earthFar', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'star', 'iss']) sprite(r, sc.planet(key), 3, key);
+    r = group('Earth below, the big Moon flyby and the Space Station (as big as the pane)');
+    for (const key of ['earth', 'moonBig', 'stationBig']) sprite(r, sc.planet(key), 1, key);
+    r = group('Meteors and the shield (cracking)');
+    sprite(r, sc.rocks, 4, 'meteor');
+    sprite(r, sc.fields, 3, 'shield');
+    if (!sc.ufo) sc.buildVisitorSprites();
+    r = group('Visitors');
+    sprite(r, V.santaFrames(3), 3, 'Santa');
+    sprite(r, V.ufoSprite(), 3, 'UFO');
+    sprite(r, V.cometSprite(), 2, 'comet');
+    sprite(r, V.shootingStar(12), 4, 'shooting star');
+    sprite(r, V.parachute(), 4, 'parachute');
+    for (const rr of [3, 5]) sprite(r, V.weatherBalloon(rr), 4, `weather balloon r${rr}`);
+    V.GALAXY_LOOKS.forEach((g, i) => sprite(r, V.galaxySprite(g.R, g.tilt, g.turn, g.cols, g.arms, i + 5), 3, `galaxy ${i + 1}`));
+  });
+
+  section('Launch site', 'The pad scenery in each sky.');
+  safely('ground', () => {
+    for (const key of Object.keys(PALETTES)) {
+      const Q = PALETTES[key];
+      r = group(key);
+      sprite(r, S.pineSprite(Q.tree), 4, 'pine');
+      sprite(r, S.bushSprite(Q.tree), 4, 'bush');
+      sprite(r, S.buildingSprite(Q), 3, 'building');
+      for (const gap of [0, Math.round(S.BUNKER.gap / 2), S.BUNKER.gap]) sprite(r, S.bunkerSprite(Q, false, gap), 3, `hangar ${gap ? (gap === S.BUNKER.gap ? 'open' : 'opening') : 'shut'}`);
+      [[5, 48, 16], [11, 64, 20], [13, 26, 10]].forEach(([s, w, h]) => sprite(r, S.cloudSprite(Q.cloud, s, w, h), 3, 'cloud'));
+      for (const rad of [4, 7]) sprite(r, S.smokePuff(Q.smoke, rad), 4, 'smoke');
+    }
+    const Q = PALETTES.day;
+    r = group('Snow (in winter)');
+    sprite(r, V.snowCap(S.pineSprite(Q.tree), Q.snow[0], Q.snow[1]), 4, 'pine');
+    sprite(r, V.snowCap(S.buildingSprite(Q), Q.snow[0], Q.snow[1]), 3, 'building');
+    sprite(r, S.bunkerSprite(Q, true, 0), 3, 'hangar');
+    sprite(r, V.snowmanSprite(Q.snow), 4, 'snowman');
+    r = group('Skies behind the hangar doors');
+    for (let i = 0; i < S.HANGAR_SKIES; i++) sprite(r, S.hangarSky(i, 2), 4, `sky ${i + 1}`);
+    r = group('Satellite');
+    sprite(r, S.satelliteSprite(), 4, 'satellite');
+  });
+
+  section('Lettering');
+  safely('lettering', () => {
+    r = group();
+    sprite(r, fancyText('CALCUNAUT', { scale: 3, grad: ['#ffffff', '#fff6b0', '#ffd040', '#ff9020', '#e8454a'], extrude: '#5a1a3a', depth: 3, outline: '#14081e' }), 2, 'logo');
+    sprite(r, fancyText('T-', { scale: 2, grad: ['#ffffff', '#c8d0ff', '#8a94d8'], extrude: '#2a2a5a', depth: 1, outline: '#14081e' }), 3, 'countdown');
+    sprite(r, fancyText('05', { scale: 4, grad: ['#ffffff', '#fff6b0', '#ffd040', '#ff9020'], extrude: '#5a1a3a', depth: 2, outline: '#14081e' }), 2, 'digits');
+  });
+}
+
+// ------------------------------------------------------------------ the tour
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(test, ms = 15000) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) { try { const v = test(); if (v) return v; } catch {} await wait(100); }
+  throw new Error('timed out');
+}
+
+async function tour() {
+  $('again').disabled = true;
+  $('scenes').textContent = '';
+  const saved = Object.entries(localStorage);
+  const putBack = () => { localStorage.clear(); for (const [k, v] of saved) localStorage.setItem(k, v); };
+  // leaving the page mid-tour puts things back too
+  addEventListener('pagehide', putBack, { once: true });
+  const frame = $('game');
+  const say = (t) => { $('status').textContent = t; };
+  try {
+    frame.src = '../index.html?debug';
+    await new Promise((r) => frame.addEventListener('load', r, { once: true }));
+    const w = frame.contentWindow, d = frame.contentDocument;
+    await until(() => w.calcunaut && d.getElementById('btn-launch'));
+    const snap = async (label, ms = 900) => {
+      say(label + '…');
+      await wait(ms);
+      const src = d.getElementById('scene');
+      const copy = document.createElement('canvas');
+      copy.width = src.width; copy.height = src.height;
+      copy.getContext('2d').drawImage(src, 0, 0);
+      const shown = zoomed(copy, 2);
+      shown.style.width = Math.min(shown.width / 2 * 2, 520) + 'px'; shown.style.height = 'auto';
+      $('scenes').append(el('figure', {}, shown, `${label} · ${src.width}×${src.height}`));
+    };
+
+    // the home screen in each sky
+    const sky = d.getElementById('btn-sky');
+    for (const key of ['day', 'dusk', 'night']) {
+      for (let i = 0; i < 4 && sky.title !== 'Sky: ' + key; i++) { sky.click(); await wait(150); }
+      await snap(`Home · ${key}`, 1400);
+    }
+    for (let i = 0; i < 4 && sky.title !== 'Sky: day'; i++) { sky.click(); await wait(150); }
+
+    d.getElementById('btn-launch').click();
+    const g = await until(() => w.calcunaut.game);
+    await snap('Launch pad, countdown', 1800);
+    g.liftoff();
+    await snap('Liftoff', 900);
+    await snap('Liftoff, camera pulling back', 2000);
+    g.startFlight();
+    await snap('Flight', 1500);
+    g.separation();
+    await snap('Separation', 900);
+    g.startSpace();
+    await snap('Space, Earth below', 2500);
+    g.spawnMeteor(true); g.spawnMeteor(false);
+    await snap('Meteors and the shield', 1600);
+
+    // further out: planets going by, then the Moon filling the pane
+    const below = g.passing;
+    g.passing = ['mars', 'saturn', 'jupiter'].map((key, i) => ({ key, x: g.scene.W * (0.25 + i * 0.25), y: g.scene.H * (0.2 + i * 0.12), vy: 0 }));
+    await snap('Passing planets', 1200);
+    g.passing = below;
+    g.flyby = { key: 'moonBig', t: TUNING.flybySecs * 0.45 };
+    await snap('Moon flyby', 1000);
+    g.flyby = null;
+
+    g.startApproach(STOPS.iss);
+    g.phaseT = TUNING.approachSecs * 0.75;
+    await snap('Approaching the Space Station', 700);
+    g.dock();
+    await snap('Docked', 900);
+
+    g.startStory();
+    await snap('Story · the hatch', 3200);
+    g.storyTap(); await wait(200); g.storyTap();
+    await snap('Story · Commander Maya', 3200);
+    g.storyTap(); await wait(200); g.storyTap();
+    await snap('Story · the cargo problem', 2500);
+    g.storySubmit(g.story.problem.answer);
+    await snap('Story · thanks', 3000);
+    g.storyTap(); await wait(200); g.storyTap();
+    await snap('Days later', 2400);
+
+    say(`Done: ${$('scenes').children.length} scenes.`);
+  } catch (e) {
+    say('The tour stopped: ' + e.message);
+    console.error(e);
+  } finally {
+    frame.src = 'about:blank';
+    await wait(300);
+    removeEventListener('pagehide', putBack);
+    putBack();
+    $('again').disabled = false;
+  }
+}
+
+$('again').onclick = tour;
+sheets();
+tour();
+</script>
+</body>
+</html>
