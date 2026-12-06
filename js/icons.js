@@ -23,63 +23,83 @@ const ICONS = {
     '.......yY.......',
   ], { O: '#3a2010', b: '#a8683a', B: '#5a3018', p: '#ff9ab8', w: '#fff8ec', s: '#e0c8a8', k: '#1a1a1a', h: '#ffffff', r: '#e8454a', R: '#a82a30', y: '#ffd040', Y: '#c8922a' }],
   // Gagarin's own helmet: red CCCP lettering on the brow (a hint at this size), dark visor, orange suit.
+  // (shaded: the shell goes from white to blue-grey, the visor is lighter at the top)
   gagarin: [[
-    '....oooooooo....',
-    '..oowwwwwwwwoo..',
-    '.owwwwwwwwwwwwo.',
-    'owrrwrrwrrwrrwwo',
-    'owrrwrrwrrwrwwwo',
-    'owwwwwwwwwwwwwwo',
-    'owwvvvvvvvvvvwwo',
-    'owvhhvvvvvvvvvwo',
-    'owvhvvvvvvvvvvwo',
-    'owvvvvvvvvvvvvwo',
-    'owvvvvvvvvvvvvwo',
-    'owwwvvvvvvvvwwwo',
-    '.owwwwwwwwwwwwo.',
-    '..gggggggggggg..',
-    '.OOOOOOOOOOOOOO.',
-    'OOOOOOOOOOOOOOOO',
-  ], { o: '#6a6a80', w: '#f4f4fa', r: '#e8454a', v: '#1e2a5a', h: '#8ab0ff', g: '#9a9ab0', O: '#f0802a' }],
+    '....aaaaaaab....',
+    '..acdddddddeab..',
+    '.adfddddddeedeb.',
+    'adggdggdggdggeeb',
+    'adggfggdggdgeehi',
+    'adddfffddddeeehi',
+    'addjjjjjjjjjjehi',
+    'adjkkjjjjjjjjjhi',
+    'adjkjjjjjjjjjjhi',
+    'adllllllllllllhi',
+    'adllllllllllllhi',
+    'beeemmmmmmmmehhi',
+    '.beeeeeeeeeehhi.',
+    '..nnnnnnnnooop..',
+    '.qrqqqqqrrrrrrr.',
+    'rrrrrrrrrrssssss',
+  ], {
+    a: '#9b9bab', b: '#9a9aab', c: '#9c9cab', d: '#f7f7fb', e: '#f4f4fa', f: '#fafafd',
+    g: '#e8454a', h: '#d2d5e6', i: '#8f90a4', j: '#2b3b74', k: '#8ab0ff', l: '#1e2a5a',
+    m: '#17214b', n: '#9a9ab0', o: '#9090a8', p: '#87879f', q: '#f0802a', r: '#e37525',
+    s: '#d66a20' }],
   // Armstrong's Apollo helmet: gold sun visor with the grey Moon ground reflected low in it, white suit at the neck.
   // Same frame as Gagarin's helmet so the two read as a pair; the gold visor tells them apart.
+  // (shaded: the gold visor runs from pale yellow to deep amber, the suit from white to blue-grey)
   apollo: [[
-    '....oooooooo....',
-    '..oowwwwwwwwoo..',
-    '.owwwwwwwwwwwwo.',
-    'owwVVVVVVVVVVwwo',
-    'owVvvvvvvvvvvVwo',
-    'owVvhhvvvvvvvVwo',
-    'owVvhvvvvvvvvVwo',
-    'owVvvvvvvvvvvVwo',
-    'owVvvvvvvvvvvVwo',
-    'owVmmmvvvvvvvVwo',
-    'owVMmmmmmmvvvVwo',
-    'owwVVVVVVVVVVwwo',
-    '.owwwwwwwwwwwwo.',
-    '..gggggggggggg..',
-    '.oSSSrSSSSbSSSo.',
-    'oSSSSrSSSSbSSSSo',
-  ], { o: '#6a6a80', w: '#f4f4fa', V: '#9a6a10', v: '#e0a828', h: '#fff0a0', m: '#b8b8c0', M: '#8a8a94', g: '#9a9ab0', S: '#e4e4ec', r: '#e8454a', b: '#3a6ae0' }],
+    '....aaaaaaab....',
+    '..aacccccccdbb..',
+    '.acccccddddddde.',
+    'acdfggghhhhijdkl',
+    'acfmmmmnnnnopqkl',
+    'acgmrrnnnnoopskl',
+    'acgmrnnnnooopskl',
+    'bdhnnnnnnooopskl',
+    'bdhnnnnnoooopskl',
+    'bdtuuuoooooopskl',
+    'bdvwxxxxxxpppqkl',
+    'bddvyyyyyyzzjdkl',
+    '.bdddddddddddkl.',
+    '..AAAAAAAABBBC..',
+    '.DEEEFEEGGHGGIJ.',
+    'KGGGGFGGGGHIIIIJ',
+  ], {
+    a: '#9494a5', b: '#9393a5', c: '#f7f7fb', d: '#f4f4fa', e: '#8e8fa2', f: '#b59149',
+    g: '#b59043', h: '#b48c3d', i: '#b28837', j: '#b08940', k: '#d2d5e6', l: '#898a9e',
+    m: '#f4d876', n: '#eac04f', o: '#e0a828', p: '#c48f1e', q: '#ad863e', r: '#fff0a0',
+    s: '#a98032', t: '#ad8b4e', u: '#bebec6', v: '#aa894c', w: '#8a8a94', x: '#b8b8c0',
+    y: '#ac8a4e', z: '#ae8435', A: '#9a9ab0', B: '#9090a8', C: '#87879f', D: '#8c8c9f',
+    E: '#e4e4ec', F: '#e8454a', G: '#d3d3e0', H: '#3a6ae0', I: '#c3c3d5', J: '#858599',
+    K: '#8a8a9d' }],
   // Kirk's captain's tunic: gold shirt, black V collar, a silver inverted-V pin with a shadow, braid on the cuffs.
+  // (shaded: the sleeves are lit from the left like cylinders, with warm folds in the gold)
   tunic: [[
-    '....oooooooo....',
-    '..ooYYkkkkyyoo..',
-    '.oYYyyykkyyyyyo.',
-    'oYyAyyyyyyyyAyyo',
-    'oyyAyyyyywyyAyyo',
-    'oyyAyyyysssyAyyo',
-    'oyyAyyyssyssAyyo',
-    'oyyAyyysAyAsAyyo',
-    'oyyAyyyAyyyAAyyo',
-    'oyyAyyyyyyyyAyyo',
-    'oyyAyyyyyyyyAyyo',
-    'oBBAyyyyyyyyABBo',
-    'okkAyyyyyyyyAkko',
-    'oBBAyyyyyyyyABBo',
-    'ooooyyyyyyyyoooo',
-    '...oooooooooo...',
-  ], { o: '#3a2a10', y: '#f0c030', Y: '#ffe48a', A: '#b8860e', k: '#1a1a1a', B: '#fff0a0', s: '#eef2fa', w: '#ffffff' }],
+    '....aabbbbcd....',
+    '..aeffgggghicd..',
+    '.jfkhhhggiiilim.',
+    'nohphhhiiiiiqirs',
+    'tlhphhiiiuiiqirs',
+    'tlhphiiivvviqirs',
+    'tlhpiiivvivvqirs',
+    'tlhpiiivpipvqirs',
+    'tlhpiiipiiipqirs',
+    'tlhpiiiiiiiiqirs',
+    'tlhpiiiiiiiwqirs',
+    'xyzpiiiiiiwwqABC',
+    'bggpiiiiiwwwqggb',
+    'xyADiiiiwwwwpEBC',
+    'FxGHiwwwwwwwIJCF',
+    '...FdmmmmmmmF...',
+  ], {
+    a: '#937f4b', b: '#2c2315', c: '#8e732b', d: '#8c6e1e', e: '#937e49', f: '#ffe793',
+    g: '#1a1a1a', h: '#f4cc4c', i: '#f0c030', j: '#937f4d', k: '#ffe48a', l: '#f8d868',
+    m: '#84651a', n: '#93804f', o: '#ffe99c', p: '#b8860e', q: '#be8c13', r: '#cc981d',
+    s: '#7c5c16', t: '#8f7838', u: '#ffffff', v: '#eef2fa', w: '#deac27', x: '#938459',
+    y: '#fff3b3', z: '#fff2aa', A: '#fff0a0', B: '#f6e393', C: '#8e7d4b', D: '#af7e0d',
+    E: '#faea9a', F: '#3a2a10', G: '#938351', H: '#7d5f17', I: '#7b5c15', J: '#91804e' }],
   // Quill's tape player: upright, blue with a silver strip, orange-foam headphones hooked over it.
   walkman: [[
     '...kkkkkkkkkk...',
@@ -248,7 +268,7 @@ export function soundIconURL(id, scale = 3) {
 /** Parts a player can pick in the astronaut editor, first option = default. */
 export const LOOK_PARTS = {
   helmet: ['classic', 'dark', 'knight', 'diver'],
-  face: ['none', 'frog', 'penguin'],
+  face: ['none', 'frog', 'penguin', 'panda', 'pig', 'chick', 'bear'],
   ears: ['none', 'cat', 'bunny'],
   shell: ['plain', 'stripe', 'twin'], // shown as STRIPES: none, one stripe down the middle, two stripes
 };
@@ -324,21 +344,27 @@ const DIVER = [
 const FACES = {
   frog: [['wwggggww', 'wkggggkw', 'gggggggg', 'gFFFFFFg', 'gggggggg', '.gggggg.'], { g: '#6ad86a', F: '#2a7a3a', k: '#1a1a2a', w: '#ffffff' }],
   penguin: [['kkkkkkkk', 'kwwkkwwk', 'kwkwwkwk', 'kwwaawwk', '.wwwwww.', '..wwww..'], { k: '#2a2a3a', w: '#ffffff', a: '#ffb03a' }],
+  panda: [['.wwwwww.', 'kkkwwkkk', 'kwkwwkwk', 'kkkwwkkk', 'wwwkkwww', '.wwwwww.'], { k: '#1a1a22', w: '#f4f4fa' }],
+  pig: [['dp....pd', 'pppppppp', 'pkppppkp', 'ppPPPPpp', 'pPkPPkPp', '.ppPPpp.'], { p: '#ff9ab8', d: '#e0608a', P: '#ffc4d4', k: '#8a2a4a' }],
+  chick: [['..yyyy..', 'yyyyyyyy', 'ykyyyyky', 'yyOOOOyy', 'yyyOOyyy', '.yyyyyy.'], { y: '#ffe04a', O: '#ff8a2a', k: '#1a1a22' }],
+  bear: [['bb....bb', 'bbbbbbbb', 'bkbbbbkb', 'bbmmmmbb', 'bbmkkmbb', '.bbmmbb.'], { b: '#a8683a', m: '#e8c898', k: '#1a1a22' }],
 };
 const EARS = {
   cat: [[['oo..', 'oSo.', 'oeeo'], 0, 2], [['..oo', '.oSo', 'oeeo'], 0, 10]],
   bunny: [[['.oo.', 'oeeo', 'oeeo', 'oSSo'], 0, 3], [['.oo.', 'oeeo', 'oeeo', 'oSSo'], 0, 9]],
 };
 
-/** Put the look's face into the visor: only on glass cells, and the glint goes (the face has its own light). */
+/** Put the look's face into the visor: only on glass cells, and the glint goes (the face has its own light).
+ *  Each face colour gets a private key, so a face never recolours the helmet around it. */
 function addFace(g, colors, face) {
   if (!FACES[face]) return g;
   const [art, faceColors] = FACES[face];
+  const key = {};
+  Object.keys(faceColors).forEach((ch, i) => { key[ch] = String.fromCharCode(0x100 + i); colors[key[ch]] = faceColors[ch]; });
   art.forEach((row, r) => [...row].forEach((ch, c) => {
     const cell = g[r + 6][c + 4];
-    if (ch !== '.' && 'vVh'.includes(cell)) g[r + 6][c + 4] = ch;
+    if (ch !== '.' && 'vVh'.includes(cell)) g[r + 6][c + 4] = key[ch];
   }));
-  Object.assign(colors, faceColors);
   return g.map((row) => row.map((ch) => ('hV'.includes(ch) ? 'v' : ch)));
 }
 function stamp(g, art, r0, c0) {
