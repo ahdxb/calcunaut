@@ -40,7 +40,7 @@ Each mission has a world top 25, stored in Supabase. Astronauts only appear once
 2. In Project Settings → API, copy the project URL and the publishable (or anon) key into `js/config.js`.
 3. Bump the version (see Tuning).
 
-With `js/config.js` left empty the WORLD BOARD button stays hidden. The server rejects impossible scores, but scores are worked out on the device, so a determined cheat could still post a fake one; delete it from the Table Editor.
+With `js/config.js` left empty the WORLD BOARD button stays hidden. To switch off just the leaderboard (feedback keeps working), set `LEADERBOARD = false` there: no scores are sent, but astronauts taken off the board or deleted still have their scores removed. It is off for now. The server rejects impossible scores, but scores are worked out on the device, so a determined cheat could still post a fake one; delete it from the Table Editor.
 
 ## Feedback (optional)
 
