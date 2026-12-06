@@ -170,18 +170,29 @@ export class PadLevels {
     trees.sort((a, c) => a.y - c.y).forEach((t) => this.spriteU32(d, t.bush ? bush : pine, t.x - 4, Math.round(t.bush ? t.y + 8 : t.y)));
   }
 
-  /** A 1x sprite (Buf) with its top-left at world (x, y), each of its pixels a block. */
+  /** Reconstruct diagonal edges at the level's resolution, keeping straight lines and isolated details. */
   spriteU32(d, spr, x, y) {
     const { b, L } = d;
     const X0 = Math.max(0, Math.floor((x - d.x0) * L)), X1 = Math.min(b.w, Math.ceil((x + spr.w - d.x0) * L));
     const Y0 = Math.max(d.Y0, Math.floor((y - d.y0) * L)), Y1 = Math.min(d.Y1, Math.ceil((y + spr.h - d.y0) * L));
     for (let Y = Y0; Y < Y1; Y++) {
-      const sy = Math.floor(d.y0 + (Y + 0.5) / L - y);
+      const fy = d.y0 + (Y + 0.5) / L - y;
+      const sy = Math.floor(fy), dy = fy - sy - 0.5;
       if (sy < 0 || sy >= spr.h) continue;
       for (let X = X0; X < X1; X++) {
-        const sx = Math.floor(d.x0 + (X + 0.5) / L - x);
+        const fx = d.x0 + (X + 0.5) / L - x;
+        const sx = Math.floor(fx), dx = fx - sx - 0.5;
         if (sx < 0 || sx >= spr.w) continue;
-        const v = spr.u32[sy * spr.w + sx];
+        let v = spr.u32[sy * spr.w + sx];
+        // Clip a corner only when both adjacent texels agree and the opposite edges differ.
+        if (Math.abs(dx) + Math.abs(dy) > 0.5) {
+          const left = sx > 0 ? spr.u32[sy * spr.w + sx - 1] : 0;
+          const right = sx + 1 < spr.w ? spr.u32[sy * spr.w + sx + 1] : 0;
+          const up = spr.u32[(sy - 1) * spr.w + sx] || 0;
+          const down = spr.u32[(sy + 1) * spr.w + sx] || 0;
+          const horizontal = dx < 0 ? left : right, vertical = dy < 0 ? up : down;
+          if (left !== right && up !== down && horizontal === vertical) v = horizontal;
+        }
         if (v) b.u32[Y * b.w + X] = v;
       }
     }

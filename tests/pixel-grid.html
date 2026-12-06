@@ -1,0 +1,166 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Calcunaut pixel grid regression check</title>
+<pre id="result">Checking artwork…</pre>
+<iframe id="game" title="Game under test" style="border:0"></iframe>
+<script type="module">
+  import { repeatedBlockSize } from './native-pixels.mjs';
+
+  // Serve the repository locally and open /tests/pixel-grid.html in a fresh browser profile.
+  // Check the production DOM, including the two different layouts of an ISS stop.
+  const frame = document.querySelector('#game');
+  const log = document.querySelector('#result');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function until(check) {
+    for (let i = 0; i < 200; i++) {
+      if (check()) return;
+      await wait(50);
+    }
+    throw new Error('Timed out waiting for ' + check);
+  }
+
+  async function checkSourceArt() {
+    const response = await fetch('../assets/pixel-art.json');
+    if (!response.ok) throw new Error('Could not load the native artwork sizes');
+    for (const [path, [w, h]] of Object.entries(await response.json())) {
+      const img = new Image();
+      img.src = '../assets/' + path;
+      await img.decode();
+      if (img.naturalWidth !== w || img.naturalHeight !== h) throw new Error('Wrong native size: ' + path);
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const block = repeatedBlockSize(ctx.getImageData(0, 0, w, h).data, w, h);
+      if (block > 1) throw new Error(path + ' has an embedded ' + block + '× pixel grid');
+    }
+  }
+
+  // Follow shipped artwork through offscreen composition as well as its final draw onto the scene.
+  // The CSS scale test alone cannot see an enlarged bitmap inside a correctly sized canvas.
+  function watchBitmapDraws(win) {
+    const prototype = win.CanvasRenderingContext2D.prototype;
+    const drawImage = prototype.drawImage;
+    const provenance = new WeakMap(), drawn = new Set();
+    const assetRoot = new URL('../assets/', location.href).href;
+    let failure;
+    prototype.drawImage = function (image, ...args) {
+      let source = provenance.get(image);
+      if (image instanceof win.HTMLImageElement && image.currentSrc.startsWith(assetRoot)) {
+        source = image.currentSrc.slice(assetRoot.length);
+      }
+      if (source) {
+        const width = image.naturalWidth ?? image.width, height = image.naturalHeight ?? image.height;
+        const [sx, sy, sw, sh] = args.length === 8 ? args : [0, 0, width, height];
+        const [dx, dy, dw = sw, dh = sh] = args.length === 8 ? args.slice(4) : args;
+        const m = this.getTransform();
+        const x = m.transformPoint({ x: dx, y: dy });
+        // A native draw may crop, mirror or turn by a quarter rotation.
+        const basis = [m.a * dw / sw, m.b * dw / sw, m.c * dh / sh, m.d * dh / sh];
+        const integral = v => Math.abs(v - Math.round(v)) < 1e-6;
+        const [a, b, c, d] = basis.map(Math.round);
+        if (![sx, sy, sw, sh, x.x, x.y, ...basis].every(integral)
+            || Math.abs(a) + Math.abs(b) !== 1
+            || Math.abs(c) + Math.abs(d) !== 1
+            || Math.abs(a * d - b * c) !== 1) {
+          failure ??= source + ' was resampled or drawn between scene pixels';
+        }
+        provenance.set(this.canvas, source);
+        drawn.add(source);
+      }
+      return drawImage.call(this, image, ...args);
+    };
+    return () => {
+      if (failure) throw new Error(failure);
+      if (!drawn.size) throw new Error('No shipped artwork was observed during the ISS sequence');
+    };
+  }
+
+  async function checkArt(win, label, expectedPitch) {
+    const doc = win.document;
+    await Promise.all([...doc.images].filter(img => img.src).map(img => img.decode()));
+    await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+    const pitch = parseFloat(win.getComputedStyle(doc.documentElement).getPropertyValue('--game-pixel'));
+    const physical = pitch * win.devicePixelRatio;
+    const requestedDpr = new URLSearchParams(location.search).get('dpr');
+    if (requestedDpr && Number(requestedDpr) !== win.devicePixelRatio) throw new Error('Unexpected device density');
+    if (!Number.isFinite(pitch) || physical < 1 || Math.abs(physical - Math.round(physical)) > 1e-8 || (expectedPitch && pitch !== expectedPitch))
+      throw new Error(label + ' changed the pixel pitch');
+    for (const el of doc.querySelectorAll('#app img, #app canvas, #app svg')) {
+      if (!el.getClientRects().length) continue;
+      if (el instanceof win.HTMLImageElement) {
+        const texture = el.nextElementSibling;
+        if (texture?.width !== el.naturalWidth || texture?.height !== el.naturalHeight)
+          throw new Error(label + ' is missing its native sprite texture');
+      }
+      if (el instanceof win.HTMLCanvasElement) {
+        const css = win.getComputedStyle(el);
+        if (parseFloat(css.width) !== el.width || parseFloat(css.height) !== el.height)
+          throw new Error(label + ' resampled a canvas during CSS layout');
+      }
+      const w = el.naturalWidth ?? el.viewBox?.baseVal.width ?? el.width;
+      const h = el.naturalHeight ?? el.viewBox?.baseVal.height ?? el.height;
+      const box = el.getBoundingClientRect();
+      // Browsers quantize layout coordinates to a fraction of a CSS pixel.
+      if (Math.abs(box.width - w * pitch) > .02 || Math.abs(box.height - h * pitch) > .02)
+        throw new Error(label + ' scaled ' + (el.id || el.outerHTML.slice(0, 60)));
+    }
+    return pitch;
+  }
+
+  try {
+    await checkSourceArt();
+    for (const [width, height] of [[390, 844], [1024, 768], [1197, 741]]) {
+      frame.width = width;
+      frame.height = height;
+      const loaded = new Promise(resolve => frame.onload = resolve);
+      frame.src = '../index.html?debug';
+      await loaded;
+      const win = frame.contentWindow, doc = win.document;
+      await until(() => win.calcunaut?.scene.bunker);
+      const checkBitmapDraws = watchBitmapDraws(win);
+      const home = await checkArt(win, 'Home');
+      for (const icon of doc.querySelectorAll('.mission img')) {
+        if (icon.naturalWidth !== 16 || icon.naturalHeight !== 16) throw new Error('Pre-scaled mission icon');
+      }
+      const scene = win.calcunaut.scene, r = scene.cv.getBoundingClientRect();
+      scene.cv.dispatchEvent(new win.PointerEvent('pointerdown', {
+        clientX: r.left + (scene.bunker.x + 4) * r.width / scene.W,
+        clientY: r.top + (scene.bunker.y + 4) * r.height / scene.H,
+      }));
+      await until(() => !doc.querySelector('#view-hangar').hidden);
+      await checkArt(win, 'Hangar', home);
+      for (const [row, w, h] of [['rockets', 38, 74], ['paints', 38, 74], ['trails', 16, 20], ['sounds', 16, 20]]) {
+        const icons = doc.querySelectorAll('#h-' + row + ' img');
+        if (!icons.length) throw new Error('Missing ' + row);
+        for (const icon of icons) {
+          if (icon.naturalWidth !== w || icon.naturalHeight !== h) throw new Error('Pre-scaled ' + row);
+        }
+      }
+      doc.querySelector('#btn-hangar-back').click();
+      doc.querySelector('#btn-launch').click();
+      const game = win.calcunaut.game;
+      const { STOPS } = await import('../js/stops.js');
+      game.stop = STOPS.iss;
+      game.startStory();
+      await until(() => scene.storyPics.hatch || scene.storyPics.face);
+      await checkArt(win, 'ISS story', home);
+      for (const _ of game.story.scenes) {
+        game.story.t0 = game.time - 60;
+        game.storyTap();
+      }
+      await until(() => scene.storyArtPic && !doc.querySelector('#app').classList.contains('cinematic'));
+      await checkArt(win, 'ISS problem', home);
+      checkBitmapDraws();
+    }
+    log.textContent = 'PASS';
+  } catch (error) {
+    log.textContent = 'FAIL: ' + error.message;
+    console.error(error);
+  } finally {
+    if (new URLSearchParams(location.search).has('report')) {
+      await fetch('/tests/pixel-grid-result', { method: 'POST', body: log.textContent });
+    }
+  }
+</script>

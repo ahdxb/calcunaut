@@ -11,7 +11,7 @@ import { iconURL, avatarURL, avatarPixels, guestURL, patchURL, rankURL, soundIco
 import { ROCKETS, PAINTS, rocketById, paintById, buildRocket, silhouette } from './render/rockets.js';
 import { TRAILS, TrailFx, trailById, trailIconURL } from './render/trails.js';
 import { SOUNDTRACKS, soundtrackById } from './soundtracks.js';
-import { scaledURL } from './render/pixel.js';
+import { gamePixelSize, presentSprite, setArtSize, surfaceSize } from './render/display.js';
 import * as hangar from './hangar.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
@@ -63,28 +63,44 @@ function applyPalette(key) {
   else scene.P = P;
 }
 
+let pixelSize = 1;
+let displayRatio = 1;
+
+// All UI sprite URLs contain native art. Loading a different icon also updates its layout dimensions.
+$('app').addEventListener('load', ({ target }) => {
+  if (target instanceof HTMLImageElement && target.naturalWidth) {
+    presentSprite(target);
+  }
+}, true);
+setArtSize($('h-canvas').parentElement, $('h-canvas').width, $('h-canvas').height);
+
 function fitStage() {
+  const viewport = $('app').getBoundingClientRect();
   const r = stage.getBoundingClientRect();
   if (!r.width || !r.height) return;
-  const dpr = window.devicePixelRatio || 1;
-  const devW = Math.round(r.width * dpr), devH = Math.round(r.height * dpr);
-  const scale = Math.max(1, Math.round(Math.min(devW, devH * 0.72) / 240));
-  const w = Math.ceil(devW / scale), h = Math.ceil(devH / scale);
-  canvas.style.width = (w * scale) / dpr + 'px';
-  canvas.style.height = (h * scale) / dpr + 'px';
-  if (w !== scene.W || h !== scene.H || !scene.padBack) {
-    scene.cv.width = scene.W = w;
-    scene.cv.height = scene.H = h;
+  displayRatio = window.devicePixelRatio || 1;
+  const next = gamePixelSize(viewport.width, viewport.height, displayRatio);
+  if (next !== pixelSize) {
+    pixelSize = next;
+    document.documentElement.style.setProperty('--game-pixel', pixelSize + 'px');
+    document.documentElement.style.setProperty('--game-scale', pixelSize);
+    if (view === 'progress') refreshChart();
+  }
+  const { width, height } = surfaceSize(r, pixelSize);
+  if (width !== scene.W || height !== scene.H || !scene.padBack) {
+    scene.cv.width = scene.W = width;
+    scene.cv.height = scene.H = height;
     scene.setPalette(PALETTES[paletteKey]);
   }
   placeTrivia();
 }
 
-let resizeTimer = null;
-new ResizeObserver(() => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { fitStage(); if (view === 'game') fitQuestion(); }, 120);
-}).observe(stage);
+const layoutObserver = new ResizeObserver(() => {
+  fitStage();
+  if (view === 'game') fitQuestion();
+});
+layoutObserver.observe($('app'));
+layoutObserver.observe(stage);
 
 // ------------------------------------------------------------------ views
 
@@ -119,7 +135,7 @@ function renderPlayers() {
   const top = hangar.RANKS.length - 1;
   const list = [
     { id: 'guest', name: 'Guest', img: guestURL() },
-    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color, 3, p.look), rank: hangar.rankIndex(career(p.id)) })),
+    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color, 1, p.look), rank: hangar.rankIndex(career(p.id)) })),
   ];
   wrap.innerHTML = '';
   for (const p of list) {
@@ -128,7 +144,7 @@ function renderPlayers() {
     b.innerHTML = `<img alt="" src="${p.img}"><span></span>`;
     b.querySelector('span').textContent = p.name.toUpperCase();
     if (p.rank) {
-      const r = Object.assign(new Image(), { className: 'rank', src: rankURL(p.rank, top, 2), alt: hangar.RANKS[p.rank].name });
+      const r = Object.assign(new Image(), { className: 'rank', src: rankURL(p.rank, top), alt: hangar.RANKS[p.rank].name });
       b.appendChild(r);
     }
     const editable = p.id !== 'guest' && p.id === selectedPlayer;
@@ -436,13 +452,13 @@ function addHangarUnlocks(before, after) {
 function unlockInfo(u) {
   switch (u.kind) {
     case 'rank':
-      return ['PROMOTED!', u.item.name, u.paint ? `+ ${u.paint.name} paint` : '', rankURL(u.index, hangar.RANKS.length - 1, 2)];
+      return ['PROMOTED!', u.item.name, u.paint ? `+ ${u.paint.name} paint` : '', rankURL(u.index, hangar.RANKS.length - 1)];
     case 'trail':
       return ['NEW TRAIL!', u.item.name, `${u.item.streak} in a row`, trailIconURL(u.item.id)];
     case 'patch':
-      return ['NEW PATCH!', u.item.name, u.level.short || u.level.name, patchURL(u.level.icon, u.tier, false, 2)];
+      return ['NEW PATCH!', u.item.name, u.level.short || u.level.name, patchURL(u.level.icon, u.tier)];
     case 'sound':
-      return ['NEW MUSIC!', u.item.name, 'Playing now', soundIconURL(u.item.id, 2)];
+      return ['NEW MUSIC!', u.item.name, 'Playing now', soundIconURL(u.item.id)];
     default:
       return ['NEW ROCKET!', u.item.name, 'Flies next mission', rocketThumb(u.item.id, look().paint, false)];
   }
@@ -469,7 +485,6 @@ function showToast() {
   el.querySelector('.t').textContent = label;
   el.querySelector('.n').textContent = name.toUpperCase();
   el.querySelector('.x').textContent = toastLine(u);
-  el.classList.toggle('tall', u.kind === 'rocket');
   // On the home screen the space fact may sit at the bottom of the scene, so the toast goes just above it.
   const fact = $('trivia');
   el.style.bottom = fact.hidden || fact.classList.contains('sky') ? '' : fact.offsetHeight + 24 + 'px';
@@ -497,7 +512,7 @@ function renderEarned() {
   const items = earned.map((u, i) => {
     const [label, name, extra, pic] = unlockInfo(u);
     const el = document.createElement('div');
-    el.className = 'earned-item' + (u.kind === 'rocket' ? ' tall' : '');
+    el.className = 'earned-item';
     el.style.animationDelay = `${0.3 + i * 0.25}s`;
     el.innerHTML = '<img alt=""><div><div class="k"></div><b></b><span></span></div>';
     el.querySelector('img').src = pic;
@@ -548,7 +563,7 @@ function lookButton(color, look, selected, label, onPick) {
   b.className = selected ? 'sel' : '';
   b.setAttribute('aria-label', label);
   b.setAttribute('aria-pressed', selected);
-  b.innerHTML = `<img alt="" src="${avatarURL(color, 3, look)}">`;
+  b.innerHTML = `<img alt="" src="${avatarURL(color, 1, look)}">`;
   b.onclick = () => { sfx.key(); onPick(); renderLook(); };
   return b;
 }
@@ -556,7 +571,7 @@ function lookButton(color, look, selected, label, onPick) {
 /** Redraw the editor: the big preview and every row of choices. */
 function renderLook() {
   npLook = normLook(npLook);
-  $('np-preview').src = avatarURL(npColor, 6, npLook);
+  $('np-preview').src = avatarURL(npColor, 1, npLook);
   for (const row of document.querySelectorAll('#modal-player .look-part[data-part]')) {
     const part = row.dataset.part;
     row.hidden = part === 'face' && (npLook.helmet === 'dark' || npLook.helmet === 'knight'); // the knights have no open visor
@@ -954,7 +969,7 @@ function startGame() {
   initAudio();
   applyPalette(wantedPalette());
   const p = store.getPlayer(selectedPlayer);
-  $('g-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2, p.look) : guestURL(2)}"><span></span>`;
+  $('g-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 1, p.look) : guestURL()}"><span></span>`;
   $('g-player').querySelector('span').textContent = (p ? p.name : 'Guest').toUpperCase();
   const glv = LEVELS[levelIndex(selectedLevel)];
   $('g-mission').textContent = (glv.short || glv.name).toUpperCase();
@@ -1012,7 +1027,7 @@ function makeRunes() {
       if (rnd(2)) put(sx + dir * len, kind === 2 ? y0 + 1 : kind === 3 ? y0 + len + 1 : y0 - len - 1);
     }
     const d = [...on].map((c) => `M${c % 7} ${Math.floor(c / 7)}h1v1h-1z`).join('');
-    out.push(`<svg class="rune" viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="${d}"/></svg>`);
+    out.push(`<span class="pixel-art rune"><svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="${d}"/></svg></span>`);
   }
   return out;
 }
@@ -1183,7 +1198,7 @@ function rocketThumb(id, paint, locked) {
   const k = `${id}/${paint}/${locked}`;
   if (!thumbs.has(k)) {
     const full = buildRocket(id, PALETTES.day, paint).full;
-    thumbs.set(k, scaledURL(locked ? silhouette(full) : full, 2));
+    thumbs.set(k, (locked ? silhouette(full) : full).canvas.toDataURL());
   }
   return thumbs.get(k);
 }
@@ -1213,7 +1228,7 @@ function pickTile(img, label, { sel, locked, dim, onPick }) {
 
 function renderHangar() {
   const p = store.getPlayer(selectedPlayer);
-  $('h-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 2, p.look) : guestURL(2)}"><span></span>`;
+  $('h-player').innerHTML = `<img alt="" src="${p ? avatarURL(p.color, 1, p.look) : guestURL()}"><span></span>`;
   $('h-player').querySelector('span').textContent = (p ? p.name : 'Guest').toUpperCase();
   const c = career(), lk = look();
 
@@ -1283,10 +1298,11 @@ function openProgress() {
   if (!p) return;
   sfx.key();
   show('progress');
-  $('p-player').innerHTML = `<img alt="" src="${avatarURL(p.color, 2, p.look)}"><span></span>`;
+  $('p-player').innerHTML = `<img alt="" src="${avatarURL(p.color, 1, p.look)}"><span></span>`;
   $('p-player').querySelector('span').textContent = p.name.toUpperCase();
   const recs = store.records(p.id);
   const body = $('p-body');
+  chartObserver.disconnect();
   if (!recs.length) {
     body.innerHTML = '<div class="empty">No missions yet. Launch your first rocket to start tracking progress!</div>';
     body.appendChild(removeBtn(p));
@@ -1327,7 +1343,7 @@ function openProgress() {
   body.innerHTML = `
     <div class="tiles">${tiles.map(([k]) => `<div class="tile"><div class="k">${k}</div><div class="v"></div></div>`).join('')}</div>
     <h2 class="h">BEST BY MISSION</h2>
-    <div class="bars">${missions.map((m) => `<div class="mbest"><img alt="" src="${iconURL(m.lv.icon, 32)}"><span><span class="mn"></span><br><small style="color:var(--muted)">${m.n ? `${m.n} flight${m.n > 1 ? 's' : ''} · farthest: ${m.far}` : 'not flown yet'}</small></span><b>${m.best || '—'}</b></div>`).join('')}</div>
+    <div class="bars">${missions.map((m) => `<div class="mbest"><img alt="" src="${iconURL(m.lv.icon)}"><span><span class="mn"></span><br><small style="color:var(--muted)">${m.n ? `${m.n} flight${m.n > 1 ? 's' : ''} · farthest: ${m.far}` : 'not flown yet'}</small></span><b>${m.best || '—'}</b></div>`).join('')}</div>
     <h2 class="h">ACCURACY BY EXERCISE</h2>
     <div class="bars">${typeOrder.map((t) => {
       const x = per[t];
@@ -1337,13 +1353,15 @@ function openProgress() {
       return `<div class="bar"><span>${TYPES[t].label.replace(' up to ', ' ≤ ').replace('Greatest common divisor', 'GCD').replace('Least common multiple', 'LCM')}</span><div class="track"><div class="fill" style="width:calc(${Math.round(pct * 100)}% - 4px);background:${col}"></div></div><span class="val">${Math.round(pct * 100)}% · ${(x.time / n).toFixed(1)}s</span></div>`;
     }).join('')}</div>
     <h2 class="h">RECENT MISSIONS</h2>
-    <canvas id="p-chart"></canvas>`;
+    <div class="chart-frame"><canvas id="p-chart"></canvas></div>`;
   [...body.querySelectorAll('.tiles .v')].forEach((el, i) => { el.textContent = String(tiles[i][1]).toUpperCase(); });
   [...body.querySelectorAll('.mn')].forEach((el, i) => { el.textContent = missions[i].lv.name; });
   body.appendChild(spotterLog(p));
   body.appendChild(logbook(p));
   body.appendChild(removeBtn(p));
-  requestAnimationFrame(() => drawChart($('p-chart'), recs.slice(-20)));
+  chartRecords = recs.slice(-20);
+  chartObserver.observe($('p-chart').parentElement);
+  refreshChart();
 }
 
 function removeBtn(p) {
@@ -1365,11 +1383,16 @@ function deletePlayer(p) {
   return true;
 }
 
-function drawChart(cv, recs) {
-  const r = cv.getBoundingClientRect();
-  const scale = 3;
-  const W = Math.floor(r.width / scale), H = Math.floor(r.height / scale);
-  cv.width = W; cv.height = H;
+let chartRecords = [];
+const chartObserver = new ResizeObserver(refreshChart);
+function refreshChart() {
+  const cv = $('p-chart');
+  if (view !== 'progress' || !cv) return;
+  const bounds = cv.parentElement.getBoundingClientRect();
+  const { width: W, height: H } = surfaceSize(bounds, pixelSize);
+  cv.width = W;
+  cv.height = H;
+  const recs = chartRecords;
   const c = cv.getContext('2d');
   const styles = getComputedStyle(document.documentElement);
   const max = Math.max(...recs.map((x) => x.score), 10);
@@ -1430,7 +1453,7 @@ async function renderBoard() {
     b.onclick = () => { if (l.id === boardLevel) return; sfx.key(); boardLevel = l.id; renderBoard(); };
     tabs.appendChild(b);
   });
-  $('b-mission').innerHTML = `<img alt="" src="${iconURL(lv.icon, 32)}"><span><b></b><br></span>`;
+  $('b-mission').innerHTML = `<img alt="" src="${iconURL(lv.icon)}"><span><b></b><br></span>`;
   $('b-mission').querySelector('b').textContent = lv.name.toUpperCase();
   $('b-mission').querySelector('span').append(LEVEL_DESC[lv.id]);
   renderBoardMe();
@@ -1618,6 +1641,8 @@ if (new URLSearchParams(location.search).has('debug')) window.calcunaut = { get 
 let last = performance.now();
 let fullStoryStage = false;
 function frame(t) {
+  // A monitor change can alter pixel density without sending a layout resize.
+  if (displayRatio !== (window.devicePixelRatio || 1)) fitStage();
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
   if (scene.padBack) {

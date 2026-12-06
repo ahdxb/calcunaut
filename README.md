@@ -10,6 +10,24 @@ python3 -m http.server 8123
 
 Then open http://localhost:8123. No build step: plain HTML, CSS and ES modules.
 
+## Adding game artwork
+
+One authored pixel occupies one logical game pixel. The shared display code in `js/render/display.js` converts that unit to a whole number of device pixels for the current viewport.
+
+- **Bitmap assets.** Export game sprites as native-size PNGs under `assets/`. Record each file's intended width and height in `assets/pixel-art.json`. For example, a 24 × 16 sprite ships as a 24 × 16 PNG. Store large editable originals and reference screenshots in `design/`.
+- **Scene artwork.** Draw the bitmap at integer coordinates with `ctx.drawImage(sprite, x, y)`. Crop or extend artwork for a different pane size. For a close-up that needs more detail, draw that detail at the destination resolution. Procedural art can use `Buf` in `js/render/pixel.js`.
+- **Interface artwork.** Put a native-size `<img>` inside `#app`. The sprite presenter reserves its layout space and draws it on the shared grid. Size its button independently for comfortable tapping. For a dedicated canvas, use native backing dimensions and the existing presentation rule in `css/style.css`.
+- **New screens.** Add a step that opens the screen in `tests/pixel-grid.html` and call `checkArt` while its artwork is visible. For a new scene renderer, exercise its actual draw path there as well.
+
+Run the same checks locally that GitHub Actions runs on pushes and pull requests:
+
+```sh
+node --test
+python3 tools/check-pixel-grid.py
+```
+
+The browser command uses a fresh Chrome profile at each density and a temporary loopback server. Set `CHROME_BIN` if Chrome or Chromium is installed in a custom location. Review the screen at native size for artistic detail, composition, and readability.
+
 ## Install on an iPad
 
 Host the folder on any static host (GitHub Pages, Netlify, Vercel), open it in Safari, then Share → Add to Home Screen. Once opened, it works offline.
