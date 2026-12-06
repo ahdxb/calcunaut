@@ -1889,15 +1889,22 @@ export class Scene {
       return;
     }
 
-    if (style === 'chute') {
-      // Separation motors puff at both ends, the boosters peel away, then float down on parachutes
-      if (k > 0.02) this.sepOnce('puff', () => order.forEach((i) => {
+    if (style === 'chute' || style === 'shuttle') {
+      // Separation motors puff at both ends, the boosters peel away, then float down on parachutes. (On the shuttle the big tank
+      // behind the orbiter, part 1, then falls away and tumbles.)
+      const list = style === 'shuttle' ? order.filter(isOuter) : order;
+      if (style === 'shuttle' && has(1)) {
+        const [tx, ty, , th] = home(1), q = Math.max(0, (k - 0.15) / 0.85);
+        if (k > 0.15) this.sepOnce('tankpuff', () => { this.puff(tx - 4, ty + th / 2 - 6, 2); this.puff(tx + 4, ty + th / 2 - 6, 2); });
+        this.drawPart(1, tx + q * q * 14, ty + q * 10 + q * q * 170, q * q * 0.9);
+      }
+      if (k > 0.02) this.sepOnce('puff', () => list.forEach((i) => {
         const [hx, hy, , h] = home(i);
         this.puff(hx + side(i) * 2, hy - h / 2 + 3, 1);
         this.puff(hx + side(i) * 2, hy + h / 2 - 4, 1);
       }));
       const kc = 0.38;
-      for (const i of order) {
+      for (const i of list) {
         const [hx, hy, , h] = home(i), dir = side(i), outer = isOuter(i), kk = Math.min(k, kc);
         let dx = dir * (kk * 10 + kk * kk * (outer ? 40 : 28)), dy = kk * kk * 110, ang = dir * kk * 1.3;
         if (k > kc) {

@@ -15,6 +15,7 @@ import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS, pilotPixel, suitColors 
 export const ROCKETS = [
   { id: 'classic', name: 'Classic', unlock: null },
   { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
+  { id: 'shuttle', name: 'Space Shuttle', unlock: 1 }, // Space Station (the odd milestones are free, and the Shuttle built the station)
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
   { id: 'nova', name: 'Nova', unlock: 6 }, // Uranus
@@ -297,8 +298,9 @@ function star(b, cx, cy, r, col) {
  * pop: pods wobble and burst into bubbles (Bubble Buddy). spring: pods shoot out on springs (Tin Toy).
  * chute: boosters peel away and drift down on parachutes (Heavy Lifter). drones: boosters fly off lit (Nova).
  * stay: nothing is let go; the side parts stay on the rocket and their engines just shut off (Checkers).
+ * shuttle: the boosters peel away on parachutes (parts 0 and 4), then the big tank behind the orbiter (part 1) falls away.
  */
-export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones', 'stay'];
+export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones', 'stay', 'shuttle'];
 
 /**
  * How each design fires its engines, to go with the way it lets go of them (SEP_STYLES). Used for every flame (pad, climb,
@@ -324,6 +326,8 @@ export const FIRES = {
   nova: { core: [2], ramp: ['#ffffff', '#b8ffff', '#6afcff', '#ff5ae0'], coreRamp: null, len: 1.25, fat: 0.7, mode: 'beam', spit: 'neon', ignite: 'charge', plume: 0.35, snd: 'nova' },
   // Five sooty F-1s: long, with embers, lighting in a billow of smoke along the ground
   apollo: { core: [2], ramp: ['#ffffff', '#ffe8a0', '#ff9a30', '#c03c1a'], coreRamp: null, len: 1.2, fat: 1, mode: 'plain', spit: 'embers', ignite: 'billow', plume: 1.3, snd: 'apollo' },
+  // Two fat solid-booster flames in a column of white smoke, and three pale blue-white main engines; lit in a billow of smoke
+  shuttle: { core: [1, 2, 3], ramp: ['#fff8d8', '#ffd878', '#ff8a30', '#d84a1c'], coreRamp: ['#ffffff', '#eaf6ff', '#a8d4ff', '#5a8ae8'], len: 1.2, fat: 1.15, mode: 'roar', spit: 'smoke', ignite: 'billow', plume: 1.7, snd: 'shuttle' },
   // An atomic engine: a slim, steady green-white flame with glowing motes, lit with a ring of light and a rising hum
   checker: { core: [2], ramp: ['#ffffff', '#e8ffd8', '#8cff70', '#2ea83c'], coreRamp: null, len: 1.15, fat: 0.85, mode: 'plain', spit: 'embers', ignite: 'charge', plume: 0.8, snd: 'checker' },
 };
@@ -462,6 +466,93 @@ function bubble(T, paint) {
     nozzles: [{ x: 6, y: 59, w: 4 }, { x: 9, y: 71, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 29, y: 71, w: 4 }, { x: 32, y: 59, w: 4 }],
     sep: 'pop',
     glow: ['#ffffff', Mn[3], Y[3]],
+    o,
+  };
+}
+
+/**
+ * The Space Shuttle, seen from the front: the orange external tank behind (part 1), the white orbiter in front of it (the core,
+ * part 2) with its delta wings and three main engines (nozzles 1, 2 and 3, which burn on), and a white solid booster on each
+ * side (parts 0 and 4). The boosters peel away on parachutes and the tank falls away, leaving the orbiter to fly on alone.
+ */
+function shuttle(T, paint) {
+  const o = T('#14141e');
+  const Wt = ['#8c92a8', '#c8ccd8', '#eef0f4', '#ffffff'].map(T);
+  const K = ['#101018', '#1c1e2a', '#2e3040', '#4a4e60'].map(T);
+  const O = (paint || ['#8a3c18', '#c8601f', '#f08a3c', '#ffb878']).map(T);
+  const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
+  const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
+  const bell = (b, cx, y0, h, w0, w1) => {
+    lathe(b, cx, y0, h, (r) => w0 + ((w1 - w0) * r) / Math.max(1, h - 1), (r) => (r < 1 ? G : E));
+    if (CU) {
+      const sh = shifter(E, G);
+      ribs(b, sh, cx, y0 + 1, y0 + h);
+      if (fine()) touch(b, cx - w1 / 2, y0 + h - 1.5, cx + w1 / 2, y0 + h, (gx, gy, X, Yp, v) => (sh.in(v, E) && Math.abs(gx - cx) < (w1 - 1.4) / 2 ? E[0] : null));
+    }
+  };
+  // The external tank, a part of its own: a pointed nose with a thin lightning rod, then a long foam-orange cylinder with ribs
+  const tank = nb();
+  lathe(tank, 19, 0, 2.6, () => 1.2, () => Wt);
+  lathe(tank, 19, 2, 11, (r) => 1.4 + 6.6 * Math.pow((r + 1) / 11, 0.7), () => O);
+  lathe(tank, 19, 13, 53, () => 8, (r) => (r % 9 === 8 ? [O[0], O[0], O[1], O[2]] : O));
+  lathe(tank, 19, 66, 2, () => 8, () => K);
+  // The orbiter, the core: a black nose cap, dark cockpit windows, white body with a seam between the cargo-bay doors, delta
+  // wings with a dark leading edge and grey elevons, and three main engines
+  const c = nb();
+  lathe(c, 19, 28, 36, (r) => (r < 9 ? 6 * Math.pow((r + 1) / 9, 0.65) : 6), (r, n) => (r < 2.5 ? K : r >= 6.2 && r < 7.8 && Math.abs(n) < 0.75 ? K : r >= 12 && r < 28 && Math.abs(n) < 0.1 ? G : Wt));
+  lathe(c, 19, 62, 3, () => 6, () => K);
+  for (const d of [-1, 1]) {
+    const m = (x) => (d < 0 ? x : W - x);
+    poly(c, [[16.2, 43], [6, 60], [6, 62.4], [16.2, 62.6]].map(([x, y]) => [m(x), y]), Wt[2]);
+    poly(c, [[16.2, 43], [6, 60], [7.6, 60.4], [16.2, 45.6]].map(([x, y]) => [m(x), y]), K[1]);
+    poly(c, [[6, 61.2], [16.2, 61.6], [16.2, 62.8], [6, 62.6]].map(([x, y]) => [m(x), y]), G[1]);
+  }
+  bell(c, 16.6, 65, 5, 2.2, 3.2);
+  bell(c, 21.4, 65, 5, 2.2, 3.2);
+  bell(c, 19, 65, 5, 2.6, 3.6);
+  // A booster: a white body with a black nose cap and a dark skirt over its bell, braced to the tank
+  const srb = (cx, d) => {
+    const b = nb();
+    lathe(b, cx, 12, 9, (r) => 4 * Math.pow((r + 1) / 9, 0.75), (r) => (r < 1.5 ? K : Wt));
+    lathe(b, cx, 21, 41, () => 4, (r) => (r >= 19 && r < 21 ? K : Wt));
+    lathe(b, cx, 62, 3, (r) => 4.2 + r * 0.7, () => K);
+    bell(b, cx, 65, 5, 2.4, 4);
+    for (const y of [27, 56]) {
+      if (!fine()) { for (const x of d > 0 ? [13, 14] : [23, 24]) { b.set(x, y, K[3]); b.set(x, y + 1, K[1]); } continue; }
+      const xa = cx + d * 1.8, xb = d > 0 ? 16 : 22, yc = y + 1;
+      area(b, Math.min(xa, xb), yc - 0.9, Math.max(xa, xb), yc + 0.9, (gx, gy) => {
+        const t = (gy - yc) / 0.8;
+        return Math.abs(t) > 1 ? null : t < -0.5 ? G[3] : t < 0.1 ? G[2] : t < 0.6 ? G[1] : G[0];
+      });
+    }
+    if (CU) {
+      const sh = shifter(Wt, K, E);
+      seams(b, sh, 0, W, [28, 36, 44, 52], [Wt]);
+      rivets(b, sh, 0, W, [21.7, 30, 38.6]);
+      stringers(b, sh, 0, 62, W, 65, 0.8);
+      frost(b, T, sh, 0, 24, W, 61, 5 + cx, [Wt], 0.66);
+    }
+    return b;
+  };
+  if (CU) {
+    const sh = shifter(Wt, K, O, G, E);
+    // The tank's foam, mottled, with frost on it, welds between its sections and the game's name down its nose
+    if (fine()) touch(tank, 0, 13, W, 66, (gx, gy, X, Yp, v) => {
+      if (!sh.in(v, O) || Math.floor(gy - 13) % 9 === 8) return null;
+      const f = fbm(gx * 1.8, gy * 1.1, 21, 2);
+      return f > 0.68 ? sh(v, 1) : f < 0.32 ? sh(v, -1) : null;
+    });
+    frost(tank, T, sh, 0, 14, W, 65, 23, [O], 0.6);
+    seams(tank, sh, 0, W, [22, 31, 40, 49, 58], [O]);
+    vtext(tank, 'CALCUNAUT', 19, 21, O[0]);
+    // The orbiter: panel seams and rivets
+    seams(c, sh, 0, W, [44, 52], [Wt]);
+    rivets(c, sh, 0, W, [41, 49, 57]);
+  }
+  return {
+    parts: [srb(11, 1), tank, c, nb(), srb(27, -1)],
+    nozzles: [{ x: 11, y: 70, w: 4 }, { x: 17, y: 69, w: 2 }, { x: 19, y: 69, w: 3 }, { x: 21, y: 69, w: 2 }, { x: 27, y: 70, w: 4 }],
+    sep: 'shuttle',
     o,
   };
 }
@@ -837,63 +928,92 @@ function apollo(T, paint) {
 }
 
 /**
- * Checkers: a slim red rocket with a short pointed nose and a band of red and white checks, standing on three thick curved
- * legs that end in tall round pods. The two you see from the front are parts 0 and 4; the third stands behind the body
- * (part 2) and is where the core's flame comes from. The legs stay on at separation; only their engines shut off. No window.
+ * Checkers: a slim red moon rocket in the style of Tintin's, with a pointed nose and a band of red and white checks. It has
+ * three curved landing legs ending in rounded feet (the two you see from the front are parts 0 and 4), but no engine in
+ * them: all the thrust comes from the one engine at the centre of the tail (part 2), so all five flames start there. The legs
+ * stay on at separation; the outer flames go out and the middle one burns on. No window.
  */
 function checker(T, paint) {
   const o = T('#2a0e10');
   const R = (paint || ['#6a1410', '#b82a1e', '#e84a30', '#ff8a64']).map(T);
   const Wt = ['#9a8e8c', '#d4ccc8', '#f4f0ec', '#ffffff'].map(T);
-  const white = T('#ffffff');
-  // A pod: a capsule of width w standing on rows y0..y0+h-1, round at both ends, with a glossy highlight
+  const white = T('#ffffff'), dark = T('#2a1a1c');
+  // Proportions from the Tintin Moon Rocket plan: a slim hull, a pointed ogive nose (18% of the height), five rows of checks
+  // (each 6.2 rows tall, about 43% of the height), the plain hull tapering below them
+  const NOSE = 13.3, ROW = 6.2, CHECKS = NOSE + 5 * ROW, BODY = 62;
+  const Eg = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T); // the engine's steel
+  // A foot: an egg, narrow at the top where the leg joins and widest two thirds down, standing on rows y0..y0+h-1, with a flat
+  // bottom and a darker ring. The legs are landing legs: all the thrust comes from the one engine at the centre of the tail.
+  // Close up, a glossy streak runs down its lit side.
   const pod = (b, cx, y0, h, w) => {
-    const rad = w / 2;
-    lathe(b, cx, y0, h, (r) => (r < rad ? 2 * Math.sqrt(Math.max(0, rad * rad - (rad - r - 0.5) ** 2)) : r >= h - rad ? 2 * Math.sqrt(Math.max(0, rad * rad - (r - (h - rad) + 0.5) ** 2)) : w), () => R);
-    b.set(Math.round(cx - rad * 0.45), y0 + Math.round(rad) + 1, white);
-    b.set(Math.round(cx - rad * 0.45), y0 + Math.round(rad) + 2, R[3]);
+    const wf = (r) => {
+      const t = r / (h - 1);
+      return t < 0.62 ? w * (0.5 + 0.5 * Math.sin((t / 0.62) * Math.PI / 2)) : w * (1 - 0.1 * ((t - 0.62) / 0.38));
+    };
+    lathe(b, cx, y0, h, wf, (r) => (r >= h - 2 ? [R[0], R[0], R[1], R[2]] : R));
+    if (S === 1) {
+      b.set(Math.round(cx - w * 0.2), y0 + Math.round(h * 0.4), white);
+      b.set(Math.round(cx - w * 0.2), y0 + Math.round(h * 0.4) + 1, R[3]);
+    }
+    if (CU) {
+      const sh = shifter(R);
+      if (fine()) {
+        touch(b, cx - w / 2, y0 + h * 0.25, cx, y0 + h - 2.4, (gx, gy, X, Yp, v) => (sh.in(v, R) && Math.abs(gx - (cx - w * 0.22)) < 0.3 ? lerpHex(sh(v, 3), white, 0.6) : null)); // the gloss
+      }
+    }
   };
   const c = nb();
-  pod(c, 19, 52, 17, 7); // the third leg, behind the body
-  // The body: a cone for a nose, then a barrel that swells a little and closes towards a flat tail. Checks run from row 12
-  // to 42, three columns of equal width, six rows of 5.
-  lathe(c, 19, 0, 55,
-    (r) => (r < 12 ? 2 + 10 * Math.pow(r / 12, 0.8) : r < 42 ? 12 + 0.8 * Math.sin((Math.PI * (r - 12)) / 30) : 12 - 3 * Math.pow((r - 42) / 13, 1.5)),
-    (r, n) => (r >= 12 && r < 42 && (Math.floor((r - 12) / 5) + Math.floor((n + 1) * 1.5)) % 2 === 0 ? Wt : R));
-  // A leg: a thick tube curving out and down from the body into a pod. Lit from the upper left, whichever side it is on.
+  // The body: a pointed ogive nose, then a slim barrel that swells a little and tapers towards a flat tail. The checks run in
+  // five rows and three columns equal in angle round the cylinder, so the two outer columns look half as wide as the middle one.
+  lathe(c, 19, 0, BODY,
+    (r) => (r < NOSE ? 0.8 + 10.6 * Math.pow(r / NOSE, 0.62) : r < CHECKS ? 11.4 + 0.6 * Math.sin((Math.PI * (r - NOSE)) / (CHECKS - NOSE)) : 11.4 - 2 * Math.pow((r - CHECKS) / (BODY - CHECKS), 1.4)),
+    (r, n) => {
+      if (r < NOSE || r >= CHECKS) return R;
+      const col = n < -0.5 ? 0 : n < 0.5 ? 1 : 2;
+      return (Math.floor((r - NOSE) / ROW) + col) % 2 === 0 ? Wt : R;
+    });
+  // The one engine, at the centre of the tail: a collar, then a bell that flares a little, ribbed, with a dark mouth
+  lathe(c, 19, BODY - 1, 10, (r) => 5.4 + r * 0.32, (r) => (r < 1.5 ? R : Eg));
+  if (CU) {
+    const shE = shifter(Eg, R);
+    ribs(c, shE, 19, BODY, BODY + 9);
+    if (fine()) touch(c, 16, BODY + 6.5, 22, BODY + 9, (gx, gy, X, Yp, v) => (shE.in(v, Eg) && Math.abs(gx - 19) < 2.3 ? Eg[0] : null));
+  }
+  // A leg: a slim tube arcing out of the hull low down and down into a pod. Lit from the upper left, whichever side it is on.
   const curve = (p0, ctl, p1, n = 28) => Array.from({ length: n + 1 }, (_, i) => {
     const t = i / n, u = 1 - t;
     return [u * u * p0[0] + 2 * u * t * ctl[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * ctl[1] + t * t * p1[1]];
   });
   const fin = (d) => {
     const b = nb(), m = (x) => (d < 0 ? x : W - x);
-    const path = curve([15, 47.5], [8, 46.5], [7, 58]).map(([x, y]) => [m(x), y]);
-    for (const [x, y] of path) disc(b, x, y, 4.1, R[1]);
-    for (const [x, y] of path) disc(b, x - 0.8, y - 0.9, 3, R[2]);
-    for (const [x, y] of path) disc(b, x - 1.5, y - 1.6, 1, R[3]);
-    pod(b, m(7), 56, 17, 9);
+    const path = curve([16, 52], [8.5, 50.5], [7.4, 62]).map(([x, y]) => [m(x), y]);
+    for (const [x, y] of path) disc(b, x, y, 3.1, R[1]);
+    for (const [x, y] of path) disc(b, x - 0.7, y - 0.8, 2.3, R[2]);
+    for (const [x, y] of path) disc(b, x - 1.3, y - 1.4, 0.8, R[3]);
+    pod(b, m(7), 61, 13, 7.4);
     if (CU) {
       const sh = shifter(R);
-      frost(b, T, sh, 0, 44, W, 72, 17 + d, [R], 0.66);
+      frost(b, T, sh, 0, 46, W, 74, 17 + d, [R], 0.66);
     }
     return b;
   };
   if (CU) {
     const sh = shifter(R, Wt);
-    seams(c, sh, 0, W, [12, 42], [R, Wt]);
-    rivets(c, sh, 0, W, [44.6, 51.2]);
-    frost(c, T, sh, 0, 43, W, 55, 15, [R], 0.6);
+    seams(c, sh, 0, W, [NOSE, CHECKS], [R, Wt]);
+    rivets(c, sh, 0, W, [CHECKS + 2, BODY - 3]);
+    frost(c, T, sh, 0, CHECKS, W, BODY - 1, 15, [R], 0.6);
   }
   return {
     parts: [fin(-1), nb(), c, nb(), fin(1)],
-    nozzles: [{ x: 7, y: 73, w: 5 }, { x: 17, y: 69, w: 2 }, { x: 19, y: 69, w: 4 }, { x: 21, y: 69, w: 2 }, { x: 31, y: 73, w: 5 }],
+    // All five flames come from the one engine at the centre of the tail; at separation the outer ones go out and the middle one burns on
+    nozzles: [{ x: 17, y: 71, w: 3 }, { x: 18, y: 71, w: 3 }, { x: 19, y: 71, w: 5 }, { x: 20, y: 71, w: 3 }, { x: 21, y: 71, w: 3 }],
     sep: 'stay',
     glow: [Wt[3], R[2], '#8cff70'],
     o,
   };
 }
 
-const BUILDERS = { bubble, tin, heavy, nova, apollo, checker };
+const BUILDERS = { bubble, shuttle, tin, heavy, nova, apollo, checker };
 
 // Time-of-day tint, matched to how the classic rocket's colours shift in each palette.
 const TINTS = {

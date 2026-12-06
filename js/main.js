@@ -696,7 +696,7 @@ function updateStatus() {
         : `<span>ALTITUDE <span class="hl">${s.altKm} KM</span></span><span>SPACE AT 100 KM</span>`;
       break;
     case 'separation':
-      html = '<span class="hl">BOOSTERS AWAY!</span>';
+      html = `<span class="hl">${{ drop: 'STAGE ONE AWAY!', stay: 'SIDE ENGINES OFF!', shuttle: 'TANK & BOOSTERS AWAY!' }[scene.sepStyle] || 'BOOSTERS AWAY!'}</span>`;
       break;
     case 'space':
       html = `<span class="dist">${fmtKm(s.distanceKm)}</span>`;
