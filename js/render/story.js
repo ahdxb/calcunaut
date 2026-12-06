@@ -1,6 +1,7 @@
 // The story pictures shown at a stop: each fills the rocket pane, with the words in a box along the bottom.
 import { makeCanvas } from './pixel.js';
 import { drawText, textWidth } from './font.js';
+import { composeHatch } from './issHatch.js';
 import { CPS } from '../stops.js';
 
 const INK = '#101728', PAPER = '#fff0d6';
@@ -9,6 +10,8 @@ let pictures;
 export function preloadPictures() {
   pictures ||= Object.fromEntries(Object.entries({
     hatch: 'station-hatch',
+    hatchCorridor: 'station-corridor',
+    hatchMaya: 'maya-at-hatch',
     face: 'commander-maya',
     joy: 'commander-maya-happy',
     cargo: 'cargo-bay',
@@ -137,7 +140,7 @@ export const typeSecs = (lines) => lines.join('').length / CPS;
 export function paintPicture(W, H, kind, o = {}) {
   preloadPictures();
   const img = pictures[kind === 'face' && o.mood === 'joy' ? 'joy' : kind];
-  if (!img.complete) return null;
+  if (!img.complete || (kind === 'hatch' && (!pictures.hatchCorridor.complete || !pictures.hatchMaya.complete))) return null;
   const cv = makeCanvas(W, H), g = cv.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.fillStyle = INK;
@@ -156,7 +159,7 @@ export function paintPicture(W, H, kind, o = {}) {
     for (const label of cv.labels) label.y += y;
     g.restore();
     drawLabels(g, cv);
-  } else if (img.naturalWidth) {
+  } else if (img.naturalWidth || kind === 'hatch') {
     const side = Math.max(W, H);
     // Frame the deck in landscape without cutting off the top of Maya's head.
     const top = kind === 'hatch' ? Math.min((side - H) * 0.58, side * 0.24) : (side - H) * 0.42;
@@ -164,7 +167,8 @@ export function paintPicture(W, H, kind, o = {}) {
     // Bias the hatch crop toward Maya so her raised hand stays visible in portrait.
     const left = kind === 'hatch' ? Math.min(overhang, Math.max(overhang * 0.6, side * 0.88 - W)) : overhang * 0.5;
     // Keep Maya's highest curl in the frame when the portrait fills a wide screen.
-    g.drawImage(img, -Math.round(left), -Math.round(kind === 'face' ? Math.min(top, side * 0.09) : top), side, side);
+    const art = kind === 'hatch' ? composeHatch(pictures.hatchCorridor, img, pictures.hatchMaya) : img;
+    g.drawImage(art, -Math.round(left), -Math.round(kind === 'face' ? Math.min(top, side * 0.09) : top), side, side);
   }
   return cv;
 }
