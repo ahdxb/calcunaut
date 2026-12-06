@@ -161,6 +161,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .question.garbled { opacity: .6; animation: none; } /* the sum is replaced by alien runes while paused */
 .rune { display: inline-block; width: 1em; height: 1em; vertical-align: -.125em; fill: currentColor; }
 
+/* ---------- Time stops ---------- */
+:root { --ice: #8fe3ff; --ice-sh: #2f8fb8; }
+.timebar { display: flex; align-items: center; gap: 12px; }
+.btn.stop { padding: 6px 12px; min-width: 52px; display: inline-flex; align-items: center; justify-content: center; }
+.btn.stop svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+.btn.stop:disabled { opacity: .35; }
+.btn.stop.ready { background: var(--ice); color: #0e2a3a; box-shadow: inset -4px -4px 0 var(--ice-sh), inset 4px 4px 0 #dff6ff, 0 0 0 3px var(--frame2); animation: ready 1s steps(2) infinite; }
+@keyframes ready { 50% { filter: brightness(1.18); } }
+.pips { display: flex; gap: 6px; }
+.pips i { width: 12px; height: 12px; background: var(--ans-bg); box-shadow: inset 0 0 0 2px var(--frame); }
+.pips i.on { background: var(--ice); box-shadow: inset 0 0 0 2px var(--ice-sh); }
+.meter { flex: 1; height: 12px; background: var(--ans-bg); box-shadow: inset 0 0 0 2px var(--frame); min-width: 0; }
+.meter b { display: block; height: 100%; width: 0; background: var(--acc); }
+.stopped .meter b { background: var(--ice); }
+.tlabel { font-family: var(--pixel); font-size: 9px; color: var(--muted); white-space: nowrap; min-width: 8ch; text-align: right; }
+.stopped .tlabel { color: var(--ice); }
+/* Time is stopped: the sky goes cold and still */
+#scene { transition: filter .25s; }
+.stopped #scene { filter: saturate(.35) hue-rotate(18deg) brightness(.92) contrast(1.05); }
+#stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; box-shadow: inset 0 0 90px 10px rgba(143,227,255,.55); }
+.stopped #stage::after { opacity: 1; }
+
 /* ---------- Overlays ---------- */
 .overlay { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
 .overlay.full { position: fixed; }

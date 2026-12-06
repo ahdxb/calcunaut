@@ -1,5 +1,5 @@
 // Game rules and state. The scene draws it, the panel shows questions; this file decides what happens.
-import { QuestionPicker, countdownSeconds, LEVELS, levelIndex } from './exercises.js';
+import { QuestionPicker, countdownSeconds, expectedTime, LEVELS, levelIndex } from './exercises.js';
 import { sfx, engine, playMusic } from './audio.js';
 import { TRACKS } from './music.js';
 
@@ -38,6 +38,16 @@ export const TUNING = {
   fieldDecaySlack: 1.6,
   fieldDanger: 0.3,
   lowAltKm: 12,
+  // Time stops: answering well under the expected time fills a pace meter; a full meter earns a charge.
+  stopMax: 3, // charges that can be held at once
+  stopSecs: 5, // real seconds one charge freezes the countdown, altitude loss, shield loss and meteors
+  paceBlitz: 0.25, // answer time / expected time at or below which an answer fills the meter the most
+  paceSlow: 0.7, // ...and at or above which it fills nothing
+  paceGain: 0.3, // meter filled by a perfect answer on an average question (full = 1)
+  paceHard: [0.6, 1.5], // harder questions than the mission's average fill more, easier ones less
+  paceSlowDrain: 0.06, // meter lost on an answer slower than 1.2 x the expected time
+  paceWrong: 0.4, // meter lost on a wrong answer
+  paceFloor: [1.5, 0.3], // expected time is never below 1.5 s + 0.3 s per digit typed: tiny sums can't be answered instantly
 };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -88,6 +98,9 @@ export class Game {
     this.shownPoints = 0;
     this.milestone = -1;
     this.speedBoost = 0;
+    this.stops = 0; // time stops held
+    this.pace = 0; // pace meter, 0..1
+    this.freeze = 0; // seconds of time stop left
     this.towerAt = null; // game time when the escape tower was jettisoned
     this.meteors = [];
     this.passing = [];
@@ -154,6 +167,7 @@ export class Game {
       const fast = took < q.t * 0.6;
       const pts = Math.round((10 * q.t) / 4) * (fast ? 2 : 1);
       this.score += pts;
+      this.earnPace(q, took);
       sfx.correct();
       this.ui.feedback(true, q, { fast, pts });
       this.onCorrect(fast);
@@ -162,6 +176,7 @@ export class Game {
       st.w++;
       this.wrong++;
       this.streak = 0;
+      this.pace = Math.max(0, this.pace - TUNING.paceWrong);
       sfx.wrong();
       this.ui.feedback(false, q, { given: value });
       this.onWrong();
@@ -173,6 +188,35 @@ export class Game {
         if (!this.over && (this.phase === 'pad' || this.phase === 'flight' || this.phase === 'space')) this.newQuestion();
       });
     }
+  }
+
+  /** A correct answer fills the pace meter by how far under the expected time it came, weighted by how hard the question is. */
+  earnPace(q, took) {
+    const T = TUNING;
+    if (this.freeze > 0 || this.stops >= T.stopMax) return;
+    const expected = Math.max(q.t, T.paceFloor[0] + T.paceFloor[1] * String(q.answer).length);
+    const ratio = took / expected;
+    const speed = clamp((T.paceSlow - ratio) / (T.paceSlow - T.paceBlitz));
+    const hard = clamp(q.t / expectedTime(this.levelId), T.paceHard[0], T.paceHard[1]);
+    if (speed > 0) this.pace += speed * hard * T.paceGain;
+    else if (ratio > 1.2) this.pace = Math.max(0, this.pace - T.paceSlowDrain);
+    if (this.pace >= 1) {
+      this.stops++;
+      this.pace = this.stops >= T.stopMax ? 0 : this.pace - 1;
+      sfx.stopReady();
+      this.ui.message('Time stop ready!');
+    }
+  }
+
+  /** Spends a charge: the countdown, altitude loss, shield loss and meteors freeze. Answer times keep running. */
+  useStop() {
+    if (this.stops <= 0 || this.freeze > 0 || !this.answering) return false;
+    this.stops--;
+    this.freeze = TUNING.stopSecs;
+    sfx.stopOn();
+    engine(0.08);
+    this.scene.banner('TIME\nSTOP!', performance.now(), 'info', 1300);
+    return true;
   }
 
   onCorrect(fast) {
@@ -296,6 +340,7 @@ export class Game {
   finish(outcome = this.outcome) {
     if (this.over) return;
     this.over = true;
+    this.freeze = 0;
     engine(0);
     const reached = this.milestone >= 0 ? MILESTONES[this.milestone] : null;
     const total = this.correct + this.wrong;
@@ -331,6 +376,14 @@ export class Game {
     const due = this.timers.filter((x) => x.at <= this.time);
     this.timers = this.timers.filter((x) => x.at > this.time);
     due.forEach((x) => x.fn());
+    // A time stop only holds while questions are being asked; the world dt is 0 while it does
+    if (this.freeze > 0 && !(this.phase === 'pad' || this.phase === 'flight' || this.phase === 'space')) this.freeze = 0;
+    let sdt = dt;
+    if (this.freeze > 0) {
+      sdt = 0;
+      this.freeze = Math.max(0, this.freeze - dt);
+      if (this.freeze === 0) { sfx.stopOff(); engine(0.4); }
+    }
     this.speedBoost = Math.max(0, this.speedBoost - dt * 0.6);
     this.fieldFlash = Math.max(0, this.fieldFlash - dt * 2.5);
     this.sputter = this.sputter.map((s) => Math.max(0, s - dt));
@@ -338,7 +391,7 @@ export class Game {
 
     switch (this.phase) {
       case 'pad': {
-        this.countdown -= dt;
+        this.countdown -= sdt;
         const sec = Math.ceil(this.countdown);
         if (sec !== this.lastSec) {
           this.lastSec = sec;
@@ -356,13 +409,14 @@ export class Game {
         break;
       case 'flight': {
         const before = this.alt;
-        this.alt -= (T.kmPerCorrect / (this.flightSlack * this.q.t)) * dt;
+        this.alt -= (T.kmPerCorrect / (this.flightSlack * this.q.t)) * sdt;
         this.maxAlt = Math.max(this.maxAlt, this.alt);
-        const rate = (this.alt - before) / Math.max(dt, 1e-3) + this.speedBoost * 6;
+        const rate = sdt ? (this.alt - before) / Math.max(sdt, 1e-3) + this.speedBoost * 6 : 0;
         this.climb += (clamp(rate / 8, -1, 1) - this.climb) * Math.min(1, dt * 2);
-        engine(0.5 + 0.5 * this.speedBoost);
+        if (!sdt) engine(0.08);
+        else engine(0.5 + 0.5 * this.speedBoost);
         if (this.alt < T.lowAltKm) {
-          this.alarmT -= dt;
+          this.alarmT -= sdt;
           if (this.alarmT <= 0) { sfx.alarm(); this.alarmT = 1.6; }
         }
         if (this.alt <= 0) { this.alt = 0; this.end('crash'); }
@@ -373,7 +427,7 @@ export class Game {
         if (this.phaseT > T.separationSecs) this.startSpace();
         break;
       case 'space':
-        this.updateSpace(dt);
+        this.updateSpace(dt, sdt);
         break;
       case 'abort':
       case 'crash':
@@ -383,18 +437,18 @@ export class Game {
     }
     if (this.phase === 'flight' || this.phase === 'crash') this.shownAlt += (this.alt - this.shownAlt) * Math.min(1, dt * 4);
     // Planets that already went by keep drifting down
-    for (const p of this.passing) p.y += p.vy * dt * (1 + this.speedBoost);
+    for (const p of this.passing) p.y += p.vy * sdt * (1 + this.speedBoost);
     this.passing = this.passing.filter((p) => p.y < this.scene.H + 260);
     if (this.phase === 'destroyed') this.moveMeteors(dt);
   }
 
-  updateSpace(dt) {
+  updateSpace(dt, sdt) {
     const T = TUNING;
-    this.field = Math.max(0, this.field - (T.fieldPerCorrect / (T.fieldDecaySlack * this.q.t)) * dt);
+    this.field = Math.max(0, this.field - (T.fieldPerCorrect / (T.fieldDecaySlack * this.q.t)) * sdt);
     this.shownPoints += (this.points - this.shownPoints) * Math.min(1, dt * 1.5);
-    engine(0.3 + 0.3 * this.speedBoost);
+    engine(sdt ? 0.3 + 0.3 * this.speedBoost : 0.08);
     if (this.field < T.fieldDanger) {
-      this.alarmT -= dt;
+      this.alarmT -= sdt;
       if (this.alarmT <= 0) { sfx.alarm(); this.alarmT = 1.6; }
     }
     // Milestones
@@ -412,12 +466,12 @@ export class Game {
     }
     // Meteors
     const sc = this.scene;
-    this.nextMeteor -= dt;
+    this.nextMeteor -= sdt;
     if (this.nextMeteor <= 0) {
       this.spawnMeteor(false);
       this.nextMeteor = 1.4 + Math.random() * 2.2;
     }
-    this.nextTargeted -= dt;
+    this.nextTargeted -= sdt;
     const targetedActive = this.meteors.some((m) => m.targeted && !m.resolved);
     if (this.nextTargeted <= 0 && !targetedActive) {
       this.spawnMeteor(true);
@@ -425,7 +479,7 @@ export class Game {
     } else if (this.field < T.fieldDanger && !targetedActive && this.nextTargeted > 3) {
       this.nextTargeted = 1.5;
     }
-    this.moveMeteors(dt);
+    this.moveMeteors(sdt);
     const ship = sc.shipCenter;
     for (const m of this.meteors) {
       if (!m.targeted || m.resolved === 'deflected') continue;
@@ -503,7 +557,7 @@ export class Game {
       v.alt = visAlt / TUNING.flightTargetKm;
       v.altKm = visAlt;
       v.climb = this.climb;
-      v.speed = 0.4 + this.speedBoost * 0.6;
+      v.speed = this.freeze > 0 ? 0.02 : 0.4 + this.speedBoost * 0.6;
       v.boosters = this.sputter.map((s, i) => !(s > 0 && ((this.time * 12) | 0) % 2 === 0) || i === 2);
       v.crashT = this.phase === 'crash' ? this.phaseT : 0;
     } else {
@@ -511,7 +565,7 @@ export class Game {
       v.towerT = this.towerAt === null ? -1 : this.time - this.towerAt;
       v.field = this.field;
       v.fieldFlash = this.fieldFlash;
-      v.speed = 0.4 + this.speedBoost * 0.8;
+      v.speed = this.freeze > 0 ? 0.02 : 0.4 + this.speedBoost * 0.8;
       v.meteors = this.meteors;
       v.streak = this.streak;
       v.milestone = this.milestone;
@@ -542,6 +596,12 @@ export class Game {
       next: next ? next.name : null,
       score: this.score,
       streak: this.streak,
+      stops: this.stops,
+      pace: this.pace,
+      freeze: this.freeze,
+      freezeMax: TUNING.stopSecs,
+      stopMax: TUNING.stopMax,
+      canStop: this.stops > 0 && this.freeze <= 0 && this.answering,
     };
   }
 }

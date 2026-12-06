@@ -212,6 +212,7 @@ function goHome() {
   engine(0);
   $('overlay-over').hidden = true;
   setPauseOverlay(false);
+  $('app').classList.remove('stopped');
   applyPalette(wantedPalette());
   show('home');
   playMusic('home');
@@ -704,7 +705,37 @@ function updateStatus() {
   }
   const sc = String(s.score);
   if ($('g-score').textContent !== sc) $('g-score').textContent = sc;
+  updateTimeHud(s);
 }
+
+// ------------------------------------------------------------------ time stops
+
+const HOURGLASS = ['#######', '.#####.', '..###..', '...#...', '..###..', '.#####.', '#######'];
+$('btn-stop').innerHTML = `<svg viewBox="0 0 7 7" shape-rendering="crispEdges"><path d="${HOURGLASS.flatMap((r, y) => [...r].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : ''))).join('')}"/></svg>`;
+const hudPips = [...$('g-pips').children];
+let hudKey = '';
+
+/** Button, charge pips and meter. While time is stopped the meter shows the freeze draining. */
+function updateTimeHud(s) {
+  const frozen = s.freeze > 0;
+  $('app').classList.toggle('stopped', frozen);
+  const meter = frozen ? s.freeze / s.freezeMax : s.pace;
+  const key = [s.stops, s.canStop, frozen, Math.round(meter * 200)].join();
+  if (key === hudKey) return;
+  hudKey = key;
+  hudPips.forEach((p, i) => p.classList.toggle('on', i < s.stops));
+  const btn = $('btn-stop');
+  btn.disabled = !s.canStop;
+  btn.classList.toggle('ready', s.canStop);
+  $('g-meter').style.width = Math.round(meter * 100) + '%';
+  $('g-tlabel').textContent = frozen ? 'STOPPED' : s.stops >= s.stopMax ? 'FULL' : 'PACE';
+}
+
+function useStop() {
+  $('btn-stop').blur(); // so a following Space key can't press the focused button a second time
+  if (game && game.useStop()) { hudKey = ''; updateTimeHud(game.status()); }
+}
+$('btn-stop').onclick = useStop;
 
 function press(k) {
   if (!game || !game.answering) return;
@@ -740,6 +771,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Backspace') press('del');
   else if (e.key === 'Enter') press('go');
   else if (e.key === 'Escape') togglePause(true);
+  else if (e.key === ' ') { e.preventDefault(); useStop(); }
 });
 
 // ------------------------------------------------------------------ Spotter's log
@@ -793,6 +825,8 @@ function startGame() {
   show('game');
   $('overlay-over').hidden = true;
   setPauseOverlay(false);
+  $('app').classList.remove('stopped');
+  hudKey = '';
   scene.particles = [];
   scene.banners = [];
   const lk = look();

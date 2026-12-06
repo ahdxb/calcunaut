@@ -160,6 +160,18 @@ export const sfx = {
   sleighBells() { [0, 0.09, 0.18, 0.36, 0.45, 0.54].forEach((s, i) => tone(i % 2 ? 2350 : 1980, s, 0.05, { type: 'triangle', vol: 0.07 })); },
   ufo() { [0, 0.16, 0.32, 0.48].forEach((s, i) => tone(i % 2 ? 900 : 640, s, 0.16, { type: 'triangle', vol: 0.1, slide: i % 2 ? -260 : 260 })); },
   spotted() { [1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.1, { type: 'triangle', vol: 0.14 })); },
+  // Time stops: a charge is earned, time freezes (a falling hum), time restarts (a rising whoosh)
+  stopReady() { [784, 1175, 1568].forEach((f, i) => tone(f, i * 0.07, 0.16, { type: 'triangle', vol: 0.16 })); },
+  stopOn() {
+    duck(0.25, 1.2);
+    tone(900, 0, 0.5, { type: 'sine', vol: 0.22, slide: -760 });
+    tone(450, 0.05, 0.6, { type: 'triangle', vol: 0.1, slide: -380 });
+    noise(0, 0.35, { vol: 0.2, freq: 5000, sweepTo: 200 });
+  },
+  stopOff() {
+    tone(140, 0, 0.35, { type: 'sine', vol: 0.2, slide: 700 });
+    noise(0, 0.3, { vol: 0.18, freq: 300, sweepTo: 5000 });
+  },
   start() { [392, 523, 659].forEach((f, i) => tone(f, i * 0.08, 0.12, { vol: 0.15 })); },
 };
 
