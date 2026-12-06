@@ -36,7 +36,7 @@
 </head>
 <body>
 <div id="nofile">This page needs a web server (browsers block the game code when a page is opened straight from disk). Run <code>python3 -m http.server 8123</code> in the project folder and open <code>http://localhost:8123/design/voyage.html</code>.</div>
-<script>if (location.protocol === 'file:') document.getElementById('nofile').style.display = 'block';</script>
+<script>if (!/^https?:$/.test(location.protocol)) document.getElementById('nofile').style.display = 'block'; // opened from disk</script>
 
 <div id="proto">
   <span>PLAY FROM</span>
@@ -45,6 +45,9 @@
   <button data-beat="comic">Story + problem</button>
   <button data-beat="later">Time skip</button>
   <button data-beat="moon">Moon flyby</button>
+  <button data-beat="mars">Mars flyby</button>
+  <button data-beat="belt">Asteroid belt</button>
+  <button data-beat="jupiter">Jupiter flyby</button>
   <span class="sep"></span>
   <span>MISSION</span>
   <select id="p-level"></select>
@@ -98,9 +101,10 @@
 
 <script type="module">
 // One stop on the voyage, playable from any point without flying there: fly a leg, fly along the Space Station,
-// dock, see the story, solve the untimed problem, skip three days, then fly over the Moon. Everything drawn here
+// dock, see the story, solve the untimed problem, skip three days, then fly over the Moon, Mars, the asteroid
+// belt and Jupiter. Everything drawn here
 // is the game's own: the scene (js/render/scene.js), the stop (js/stops.js), the story pictures
-// (js/render/story.js) and the big Moon and station (js/render/flyby.js). Only the beats are scripted.
+// (js/render/story.js) and the big Moon, station and planets (js/render/flyby.js). Only the beats are scripted.
 import { Scene } from '../js/render/scene.js';
 import { PALETTES } from '../js/render/palettes.js';
 import { LEVELS } from '../js/exercises.js';
@@ -145,7 +149,9 @@ showMission();
 
 // ------------------------------------------------------------------ the beats of a stop
 
-const DUR = { leg: 5, approach: TUNING.approachSecs, docked: TUNING.dockedSecs, later: TUNING.laterSecs, moon: TUNING.flybySecs };
+const DUR = { leg: 5, approach: TUNING.approachSecs, docked: TUNING.dockedSecs, later: TUNING.laterSecs, moon: TUNING.flybySecs, mars: TUNING.flybySecs, belt: TUNING.flybySecs, jupiter: TUNING.flybySecs };
+// the far flybys, one after another: [key of the big body, banner]
+const FLYBYS = { mars: ['marsBig', 'MARS!'], belt: ['beltBig', 'ASTEROID\nBELT!'], jupiter: ['jupiterBig', 'JUPITER!'] };
 let beat = 'leg', t0 = performance.now();
 const frozen = params.has('at') ? Number(params.get('at')) : null; // ?beat=moon&at=14 holds one moment, for looking closely
 let scenes = STOP.story(true), idx = 0, sceneT0 = 0; // which story picture is showing, and when it came up
@@ -284,7 +290,7 @@ function frame(now) {
   if (!scene.W) return;
   let el = frozen ?? (now - t0) / 1000;
   if (frozen == null && DUR[beat] && el >= DUR[beat]) {
-    go({ leg: 'approach', approach: 'docked', docked: 'comic', later: 'moon', moon: 'cruise' }[beat]);
+    go({ leg: 'approach', approach: 'docked', docked: 'comic', later: 'moon', moon: 'mars', mars: 'belt', belt: 'jupiter', jupiter: 'cruise' }[beat]);
     el = 0;
   }
   const { W, H } = scene;
@@ -307,7 +313,11 @@ function frame(now) {
   } else if (beat === 'later') scene.render(now, { phase: 'later', later: { el, main: STOP.later.main, sub: STOP.later.sub, warm: 'moonBig' } });
   else if (beat === 'moon') {
     if (!bannered && el > 0.3) { bannered = true; scene.banner('MOON!', now, 'good', 2200); }
-    scene.render(now, { ...flying, flyby: { key: 'moonBig', p: el / DUR.moon } });
+    scene.render(now, { ...flying, flyby: { key: 'moonBig', p: el / DUR.moon }, warm: 'marsBig' });
+  } else if (FLYBYS[beat]) {
+    const [key, banner] = FLYBYS[beat], after = { mars: 'beltBig', belt: 'jupiterBig' }[beat];
+    if (!bannered && el > 0.3) { bannered = true; scene.banner(banner, now, 'good', 2200); }
+    scene.render(now, { ...flying, milestone: 3, flyby: { key, p: el / DUR[beat] }, warm: after });
   } else scene.render(now, flying);
 }
 

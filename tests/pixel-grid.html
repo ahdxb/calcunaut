@@ -7,7 +7,7 @@
   import { repeatedBlockSize } from './native-pixels.mjs';
 
   // Serve the repository locally and open /tests/pixel-grid.html in a fresh browser profile.
-  // Check the production DOM, including the two different layouts of an ISS stop.
+  // Check the production DOM, including the two different layouts of an ISS stop and the far flybys.
   const frame = document.querySelector('#game');
   const log = document.querySelector('#result');
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -152,6 +152,14 @@
       }
       await until(() => scene.storyArtPic && !doc.querySelector('#app').classList.contains('cinematic'));
       await checkArt(win, 'ISS problem', home);
+      // The big bodies of the far flybys, painted step by step on the way and drawn through the real scene path
+      for (const key of ['marsBig', 'beltBig', 'jupiterBig']) {
+        for (let n = 0; n < 400 && !scene.planetCache[key]; n++) scene.warm(key, 4);
+        if (!scene.planetCache[key]) throw new Error(key + ' was not painted');
+        const at = { phase: 'space', sepT: 1, towerT: 99, field: 1, fieldFlash: 0, speed: 0.4, meteors: [], streak: 0, milestone: 3, planets: [] };
+        for (const p of [0.2, 0.5, 0.8]) scene.render(win.performance.now(), { ...at, flyby: { key, p } });
+        await checkArt(win, key + ' flyby', home);
+      }
       checkBitmapDraws();
     }
     log.textContent = 'PASS';

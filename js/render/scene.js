@@ -9,7 +9,14 @@ import * as V from './visitors.js';
 import { PadLevels, DEPTHS } from './padzoom.js';
 import { GroundLife } from './ground.js';
 import { season, today } from '../sightings.js';
-import { moonBig, stationBig, STATION, PORT } from './flyby.js';
+import { moonBig, stationBig, STATION, PORT, marsBig, jupiterBig, beltBig, finish } from './flyby.js';
+
+// Big bodies painted a few rows at a time, so they can be got ready during the leg before (Scene.warm)
+const PAINTERS = {
+  marsBig: (W) => marsBig(Math.round(W * 1.15)), // it fills the pane, like the Moon
+  jupiterBig: (W) => jupiterBig(Math.round(W * 1.5)), // bigger still: only its left side comes into view
+  beltBig: (W, H) => beltBig(W, H),
+};
 import * as Story from './story.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -420,6 +427,7 @@ export class Scene {
       return s.canvas;
     });
     this.planetCache = {};
+    this.painting = null; // { key, job }: a big body being got ready a little each frame
     this.storyPics = {}; // story pictures, painted for this pane size the first time each is shown
     this.storyArt = this.storyShown = this.storyWipe = null;
     this.rocks = [3, 5, 7].map((r, i) => S.rockSprite(r, SPACE.rock, 30 + i).canvas);
@@ -432,6 +440,11 @@ export class Scene {
       else if (key === 'iss') this.planetCache[key] = this.satellite;
       else if (key === 'moonBig') this.planetCache[key] = moonBig(Math.round(this.W * 1.15)); // it fills the pane
       else if (key === 'stationBig') this.planetCache[key] = stationBig();
+      else if (PAINTERS[key]) {
+        const job = this.painting?.key === key ? this.painting.job : PAINTERS[key](this.W, this.H);
+        this.planetCache[key] = finish(job);
+        this.painting = null;
+      }
       else if (key === 'earthFar') this.planetCache[key] = S.planetSprite(6, ['#bfe8ff', '#3a8ae0', '#1e5ab0', '#123a78'], { mottled: true }).canvas;
       else {
         const [r, cols, opts] = PLANET_DEFS[key] || PLANET_DEFS.moon;
@@ -439,6 +452,17 @@ export class Scene {
       }
     }
     return this.planetCache[key];
+  }
+
+  /** Spend up to ms milliseconds getting a big body ready, so it is there when the rocket reaches it. */
+  warm(key, ms) {
+    if (this.planetCache[key] || !PAINTERS[key]) return;
+    if (this.painting?.key !== key) this.painting = { key, job: PAINTERS[key](this.W, this.H) };
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      const r = this.painting.job.next();
+      if (r.done) { this.planetCache[key] = r.value; this.painting = null; return; }
+    }
   }
 
   rotated(key, buf, angle) {
@@ -1816,6 +1840,7 @@ export class Scene {
     const settle = sep ? ease(clamp(sepT / 0.45)) : 1;
     const sway = Math.round((Math.sin(t / 500) * (1 - settle) + Math.sin(t / 600) * settle) * 2);
     if (v.flyby) this.drawFlyby(v.flyby);
+    if (v.warm) this.warm(v.warm, 4);
     if (v.station) this.drawStation(v.station, sway);
     this.drawVisitors(t, 'front');
     const rx = W / 2 - 19 + sway;
@@ -1885,12 +1910,31 @@ export class Scene {
     this.ctx.drawImage(cv, Math.round(x), Math.round(above + (docked - above) * st.k + st.away));
   }
 
-  /** A big body sliding under the rocket: f.p goes 0..1 as it crosses the pane, drifting a little sideways. */
+  /**
+   * A big body sliding under the rocket: f.p goes 0..1 as it crosses the pane, drifting a little sideways
+   * (ox: where its centre sits right of the middle, in radii, and how far that drifts). Moons ride along with it.
+   */
   drawFlyby(f) {
-    const { ctx: c, W, H } = this, cv = this.planet(f.key), R = (cv.width - 1) / 2, p = clamp(f.p);
-    const far = this.planet('earthFar'); // home, small and far behind
-    c.drawImage(far, Math.round(W * 0.2 - far.width / 2), Math.round(H * 0.16 + p * 68));
-    c.drawImage(cv, Math.round(W / 2 + R * (0.6 - 0.22 * p) - cv.width / 2), Math.round(-R - 10 + p * (H + 2 * R + 20) - cv.height / 2));
+    const { ctx: c, W, H } = this, pic = this.planet(f.key), p = clamp(f.p);
+    if (pic.items) return this.drawBelt(pic, p);
+    const cv = pic.cv || pic, R = pic.R ?? (cv.width - 1) / 2, [o0, o1] = pic.ox || [0.6, -0.22];
+    if (f.key === 'moonBig') {
+      const far = this.planet('earthFar'); // home, small and far behind
+      c.drawImage(far, Math.round(W * 0.2 - far.width / 2), Math.round(H * 0.16 + p * 68));
+    }
+    const x = Math.round(W / 2 + R * (o0 + o1 * p) - cv.width / 2), y = Math.round(-R - 10 + p * (H + 2 * R + 20) - cv.height / 2);
+    c.drawImage(cv, x, y);
+    for (const m of pic.moons || []) c.drawImage(m.cv, x + m.x, y + m.y);
+  }
+
+  /** The asteroid belt: every rock comes in from the top at its own time t0 and crosses at its own speed v. */
+  drawBelt(pic, p) {
+    const { ctx: c, H } = this;
+    for (const it of pic.items) {
+      const h = it.cv.height, f = (p - it.t0) * it.v;
+      if (f <= 0 || f >= 1) continue;
+      c.drawImage(it.cv, Math.round(it.x - it.cv.width / 2), Math.round(-h + f * (H + h)));
+    }
   }
 
   /** A brief fade carries one ISS shot into the next. */
