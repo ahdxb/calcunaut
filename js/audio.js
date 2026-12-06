@@ -93,6 +93,10 @@ export const sfx = {
       noise(0, 0.15, { vol: 0.1, freq: 3000 });
     } else if (kind === 'tin') { // put-put
       [0, 0.1].forEach((s, i) => { noise(s, 0.05, { vol: 0.3, freq: 1800 }); tone(i ? 190 : 140, s, 0.07, { vol: 0.14, slide: -60 }); });
+    } else if (kind === 'starship') { // a huge, slow rumble
+      noise(0, 0.8, { vol: 0.55, freq: 380, sweepTo: 90 });
+      tone(45, 0, 0.8, { type: 'sawtooth', vol: 0.2, slide: -8 });
+      noise(0.2, 0.4, { vol: 0.2, freq: 1800, sweepTo: 200 });
     } else if (kind === 'shuttle') { // a crackling roar, as the boosters catch
       noise(0, 0.55, { vol: 0.5, freq: 700, sweepTo: 140 });
       tone(62, 0, 0.5, { type: 'sawtooth', vol: 0.16, slide: -12 });
@@ -118,7 +122,8 @@ export const sfx = {
   },
   boosterOff() { tone(400, 0, 0.3, { type: 'triangle', vol: 0.2, slide: -300 }); noise(0, 0.2, { vol: 0.15, freq: 600 }); },
   liftoff(kind = 'classic') {
-    if (kind === 'shuttle') { noise(0, 3.3, { vol: 0.62, freq: 220, sweepTo: 1000 }); for (let i = 0; i < 14; i++) noise(i * 0.2, 0.05, { vol: 0.12, freq: 3000, sweepTo: 500 }); }
+    if (kind === 'starship') { noise(0, 3.4, { vol: 0.65, freq: 140, sweepTo: 700 }); tone(48, 0, 3, { type: 'sawtooth', vol: 0.12, slide: 40 }); }
+    else if (kind === 'shuttle') { noise(0, 3.3, { vol: 0.62, freq: 220, sweepTo: 1000 }); for (let i = 0; i < 14; i++) noise(i * 0.2, 0.05, { vol: 0.12, freq: 3000, sweepTo: 500 }); }
     else if (kind === 'heavy') noise(0, 3.2, { vol: 0.6, freq: 200, sweepTo: 900 });
     else if (kind === 'apollo') noise(0, 3.2, { vol: 0.6, freq: 160, sweepTo: 800 });
     else if (kind === 'checker') { noise(0, 3, { vol: 0.4, freq: 350, sweepTo: 1400 }); tone(90, 0, 2.8, { type: 'sine', vol: 0.14, slide: 500 }); }

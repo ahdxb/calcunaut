@@ -9,14 +9,14 @@ import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS, pilotPixel, suitColors 
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
- * Unlocks follow the order below, spread over the milestones (every other one, then the last three in a row) so new
- * designs stay a long-term goal.
+ * Unlocks follow the order below, spread over the milestones, so new designs stay a long-term goal.
  * Order here is the order the home screen cycles through.
  */
 export const ROCKETS = [
   { id: 'classic', name: 'Classic', unlock: null },
   { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
+  { id: 'starship', name: 'Starship', unlock: 3 }, // Mars
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
   { id: 'checker', name: 'Checkers', unlock: 6 }, // Uranus
   { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
@@ -327,6 +327,8 @@ export const FIRES = {
   nova: { core: [2], ramp: ['#ffffff', '#b8ffff', '#6afcff', '#ff5ae0'], coreRamp: null, len: 1.25, fat: 0.7, mode: 'beam', spit: 'neon', ignite: 'charge', plume: 0.35, snd: 'nova' },
   // Five sooty F-1s: long, with embers, lighting in a billow of smoke along the ground
   apollo: { core: [2], ramp: ['#ffffff', '#ffe8a0', '#ff9a30', '#c03c1a'], coreRamp: null, len: 1.2, fat: 1, mode: 'plain', spit: 'embers', ignite: 'billow', plume: 1.3, snd: 'apollo' },
+  // Thirty-odd pale blue-white methane flames: huge, in a vast billow of smoke along the ground
+  starship: { core: [2], ramp: ['#ffffff', '#e4f0ff', '#98c0ff', '#e0884a'], coreRamp: null, len: 1.3, fat: 1.35, mode: 'roar', spit: 'smoke', ignite: 'billow', plume: 2, snd: 'starship' },
   // Two fat solid-booster flames in a column of white smoke, and three pale blue-white main engines; lit in a billow of smoke
   shuttle: { core: [1, 2, 3], ramp: ['#fff8d8', '#ffd878', '#ff8a30', '#d84a1c'], coreRamp: ['#ffffff', '#eaf6ff', '#a8d4ff', '#5a8ae8'], len: 1.2, fat: 1.15, mode: 'roar', spit: 'smoke', ignite: 'billow', plume: 1.7, snd: 'shuttle' },
   // An atomic engine: a slim, steady green-white flame with glowing motes, lit with a ring of light and a rising hum
@@ -554,6 +556,73 @@ function shuttle(T, paint) {
     parts: [srb(11, 1), tank, c, nb(), srb(27, -1)],
     nozzles: [{ x: 11, y: 70, w: 4 }, { x: 17, y: 69, w: 2 }, { x: 19, y: 69, w: 3 }, { x: 21, y: 69, w: 2 }, { x: 27, y: 70, w: 4 }],
     sep: 'shuttle',
+    o,
+  };
+}
+
+/**
+ * Starship: the whole stack. The stainless ship on top (the core: a pointed nose, a black heat-shield side, small forward flaps
+ * and bigger aft flaps, and its own engines) and the Super Heavy booster under it (part 1: grid fins on the sides, parts 0
+ * and 4, and a cluster of engines), which drops away as one piece at separation. No logos: it is the shape that matters.
+ */
+function starship(T, paint) {
+  const o = T('#14141e');
+  const St = ['#5a6078', '#98a0b8', '#d0d6e6', '#f6f8ff'].map(T);
+  const K = (paint || ['#101018', '#1c1e2a', '#2e3040', '#4a4e60']).map(T);
+  const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
+  const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
+  const ring = (r) => Math.floor(r / 5); // welded barrel sections, each a touch different
+  const steel = (r) => (ring(r) % 2 ? St : [St[0], St[1], St[2], St[2]]);
+  const bell = (b, cx, y0, h, w0, w1) => {
+    lathe(b, cx, y0, h, (r) => w0 + ((w1 - w0) * r) / Math.max(1, h - 1), (r) => (r < 1 ? G : E));
+    if (CU) {
+      const sh = shifter(E, G);
+      ribs(b, sh, cx, y0 + 1, y0 + h);
+      if (fine()) touch(b, cx - w1 / 2, y0 + h - 1.2, cx + w1 / 2, y0 + h, (gx, gy, X, Yp, v) => (sh.in(v, E) && Math.abs(gx - cx) < (w1 - 0.8) / 2 ? E[0] : null));
+    }
+  };
+  // The ship
+  const c = nb();
+  lathe(c, 19, 0, 11, (r) => 2.4 + 4.6 * Math.pow((r + 1) / 11, 0.5), (r, n) => (r >= 2 && n > 0.3 + 0.12 * Math.sin(r * 0.7) ? K : steel(r)));
+  lathe(c, 19, 11, 21, () => 7, (r, n) => (n > 0.3 + 0.12 * Math.sin((r + 11) * 0.7) ? K : steel(r + 11)));
+  lathe(c, 19, 32, 2, () => 7, () => K); // the hot-stage ring
+  for (const d of [-1, 1]) {
+    const m = (x) => (d < 0 ? x : W - x), F = d < 0 ? St : K;
+    poly(c, [[15.6, 12.4], [11.8, 13.6], [11.8, 16.8], [15.6, 17.4]].map(([x, y]) => [m(x), y]), F[d < 0 ? 2 : 1]); // forward flaps
+    poly(c, [[15.6, 24], [10.4, 26.4], [10.4, 32.4], [15.6, 32.4]].map(([x, y]) => [m(x), y]), F[d < 0 ? 1 : 1]); // aft flaps
+    if (fine()) {
+      poly(c, [[15.6, 12.4], [11.8, 13.6], [11.8, 14.4], [15.6, 13.2]].map(([x, y]) => [m(x), y]), F[3]);
+      poly(c, [[15.6, 24], [10.4, 26.4], [10.4, 27.2], [15.6, 24.8]].map(([x, y]) => [m(x), y]), F[3]);
+    }
+  }
+  bell(c, 17.2, 34, 3, 1.6, 2.4);
+  bell(c, 20.8, 34, 3, 1.6, 2.4);
+  bell(c, 19, 34, 3.6, 2, 3);
+  // The booster
+  const b1 = nb();
+  lathe(b1, 19, 34, 33, () => 7, (r) => steel(r + 2));
+  lathe(b1, 19, 67, 2, () => 7.6, () => K);
+  for (const x of [15.6, 17.3, 19, 20.7, 22.4]) bell(b1, x, 69, 4, 1.5, 2.1);
+  // Grid fins at the top of the booster, one in each side part
+  const fin = (d) => {
+    const b = nb(), m = (x) => (d < 0 ? x : W - x), F = d < 0 ? St : K;
+    poly(b, [[15.8, 35], [11.6, 35.6], [11.6, 39.4], [15.8, 39.8]].map(([x, y]) => [m(x), y]), F[1]);
+    if (fine()) touch(b, 11, 34, 16.5, 41, (gx, gy, X, Yp, v) => (every(gx, 0.7) || every(gy, 0.7) ? F[0] : null));
+    return b;
+  };
+  if (CU) {
+    const sh = shifter(St, K, E, G);
+    // Heat-shield tiles and welds on the ship, welds and frost on the booster
+    if (fine()) touch(c, 0, 2, W, 32, (gx, gy, X, Yp, v) => (sh.in(v, K) && (every(gx, 0.9, 0.2) || every(gy, 0.9, 0.2)) ? sh(v, -1) : null));
+    for (const r of [5, 10, 15, 20, 25, 30]) if (fine()) touch(c, 0, r - 0.4, W, r + 0.4, (gx, gy, X, Yp, v) => (onRow(gy, [r]) && sh.in(v, St) ? sh(v, -1) : null));
+    for (const r of [39, 44, 49, 54, 59, 64]) if (fine()) touch(b1, 0, r - 0.4, W, r + 0.4, (gx, gy, X, Yp, v) => (onRow(gy, [r]) && sh.in(v, St) ? sh(v, -1) : null));
+    frost(b1, T, sh, 0, 40, W, 66, 31, [St], 0.58);
+  }
+  return {
+    parts: [fin(-1), b1, c, nb(), fin(1)],
+    nozzles: [{ x: 16, y: 72, w: 3 }, { x: 17, y: 72, w: 3 }, { x: 19, y: 72, w: 4 }, { x: 21, y: 72, w: 3 }, { x: 22, y: 72, w: 3 }],
+    coreNozzle: { x: 19, y: 37, w: 5 },
+    sep: 'drop',
     o,
   };
 }
@@ -1014,7 +1083,7 @@ function checker(T, paint) {
   };
 }
 
-const BUILDERS = { bubble, shuttle, tin, heavy, nova, apollo, checker };
+const BUILDERS = { bubble, starship, shuttle, tin, heavy, nova, apollo, checker };
 
 // Time-of-day tint, matched to how the classic rocket's colours shift in each palette.
 const TINTS = {
