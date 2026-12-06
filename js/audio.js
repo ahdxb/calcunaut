@@ -170,6 +170,23 @@ export const sfx = {
     noise(0, 0.3, { vol: 0.3, freq: 2500, sweepTo: 300 });
     tone(420, 0, 0.45, { type: 'triangle', vol: 0.18, slide: -260 });
   },
+  // Timed to the Sentinel's 3.6 s: the pods let go like any boosters, servos whirr as they ride up, the shell's latches let go
+  // with a big clank and it falls away, the nose opens, the fists punch out with a clank each, and a fanfare as the robot
+  // stands revealed
+  sepUnfold() {
+    duck(0.3, 3.4);
+    noise(0, 0.25, { vol: 0.35, freq: 3000, sweepTo: 200 });
+    tone(300, 0.05, 0.3, { type: 'triangle', vol: 0.16, slide: -200 });
+    tone(110, 0.3, 0.7, { type: 'sawtooth', vol: 0.07, slide: 240 });
+    tone(150, 1.3, 0.8, { type: 'sawtooth', vol: 0.07, slide: 320 });
+    noise(0.98, 0.5, { vol: 0.32, freq: 2200, sweepTo: 300 }); // the shell tumbling off
+    [0.98, 1.42, 2.06].forEach((s, i) => {
+      noise(s, 0.08, { vol: 0.36, freq: 1200 + i * 500 });
+      tone(95 + i * 25, s, 0.14, { type: 'square', vol: 0.18, slide: -35 });
+    });
+    [[220, 0], [277, 0.08], [330, 0.16], [440, 0.24], [554, 0.24]].forEach(([f, s]) => tone(f, 2.66 + s, f > 400 ? 0.7 : 0.3, { type: 'square', vol: 0.11 }));
+    noise(2.66, 0.3, { vol: 0.2, freq: 5000, sweepTo: 900 });
+  },
   sepDrones() {
     duck(0.3, 1.2);
     noise(0, 0.9, { vol: 0.28, freq: 400, sweepTo: 4000 });

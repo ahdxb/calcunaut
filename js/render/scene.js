@@ -581,6 +581,8 @@ export class Scene {
     this.sepStyle = rk.sep;
     this.fire = rk.fire;
     this.glow = rk.glow;
+    this.unfold = rk.unfold; // set for a design that unfolds into another shape instead of letting parts go
+    this.spaceNozzles = rk.spaceNozzles;
     this.tower = rk.tower && cropBuf(rk.tower);
     this.coreBare = rk.bare && rk.bare.canvas;
     this.rotCache.clear();
@@ -755,8 +757,9 @@ export class Scene {
     const ends = [], core = this.fire.core;
     // Flying alone, the core's flame comes from its own base (higher up on a rocket that drops a whole stage), and
     // from the other engines that stay with it (this.fire.core)
-    const nozzles = coreOnly ? this.nozzles.map((n, i) => (i === 2 ? this.coreNozzle : n)) : this.nozzles;
-    const on = (i) => (coreOnly ? lit[2] && core.includes(i) : lit[i]);
+    // (a design that changes shape has its own set of engines in space, with null where the new shape has none)
+    const nozzles = coreOnly ? this.spaceNozzles || this.nozzles.map((n, i) => (i === 2 ? this.coreNozzle : n)) : this.nozzles;
+    const on = (i) => (coreOnly ? lit[2] && core.includes(i) && !!nozzles[i] : lit[i]);
     const lenOf = (i) => (core.includes(i) ? flameLen * 1.4 : flameLen);
     if (trail && !this.rocketLocked) nozzles.forEach((n, i) => {
       if (on(i)) ends.push({ i, x: x + n.x, y: y + n.y + Math.round(lenOf(i) * 0.7) });
@@ -1763,6 +1766,7 @@ export class Scene {
     const rx = W / 2 - 19 + sway, ry = this.flightY;
     this.towerGone = false;
     if (sep) {
+      if (this.unfold) { this.drawUnfold(rx, ry, sepT, t); return; }
       this.drawSeparation(rx, ry, sepT, t);
       this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true, true);
       return;
@@ -2016,6 +2020,55 @@ export class Scene {
       const dy = k * k * (outer ? 150 : 120);
       if (k < 0.25) this.drawFlame(hx + dx, hy + dy + h / 2, 3, Math.round(6 * (1 - k * 4)), t, i);
       this.drawPart(i, hx + dx, hy + dy, dir * k * k * (outer ? 2.6 : 1.9));
+    }
+  }
+
+  /**
+   * A rocket that unfolds into the shape it flies on in (sep 'unfold'), k = 0..1 through the separation. The design draws
+   * each moment itself (unfold.frame) and says where its engines are (unfold.nozzlesAt): those the new shape keeps burn on,
+   * the others die as it starts. Pieces it sheds (unfold.pieces) are drawn flying away. Its cues set off the effects on the way, and the reveal at the end.
+   */
+  drawUnfold(rx, ry, k, t) {
+    const u = this.unfold, c = this.ctx;
+    rx = Math.round(rx); ry = Math.round(ry);
+    const keeps = (i) => this.fire.core.includes(i) && !!this.spaceNozzles[i];
+    const flames = [], ends = [];
+    u.nozzlesAt(k).forEach((n, i) => {
+      if (!n) return;
+      const len = keeps(i) ? 16 * 1.4 : Math.round(9 * (1 - k * 12));
+      if (len < 1) return;
+      flames.push([n, i, len]);
+      if (keeps(i)) ends.push({ i, x: rx + n.x, y: ry + n.y + Math.round(len * 0.7) });
+    });
+    this.trail.step(c, this.dt, ends);
+    for (const [n, i, len] of flames) {
+      this.drawFlame(rx + n.x, ry + n.y, n.w - 1, Math.round(len), t, i);
+      if (keeps(i)) this.spit(rx + n.x, ry + n.y + len * this.fire.len * 0.8, i, this.dt);
+    }
+    c.drawImage(u.frame(k).canvas, rx, ry);
+    // Pieces that have come off it (the halves of the shell) swing apart and tumble away
+    for (const p of u.pieces ? u.pieces(k) : []) {
+      const cv = p.ang === 0 ? p.part.buf.canvas : this.rotated(p.key, p.part.buf, p.ang);
+      const cx = rx + p.part.ox + p.part.buf.w / 2 + p.dx, cy = ry + p.part.oy + p.part.buf.h / 2 + p.dy;
+      c.drawImage(cv, Math.round(cx - cv.width / 2), Math.round(cy - cv.height / 2));
+    }
+    const [bright, main] = this.glow || ['#ffffff', '#fff46a'];
+    for (const [at, fx, x, y] of u.cues) {
+      if (k < at) continue;
+      this.sepOnce(fx + x + ':' + y, () => {
+        const X = rx + x, Y = ry + y;
+        if (fx === 'puff') this.puff(X, Y, 3);
+        else if (fx === 'spark') this.sparks(X, Y, '#ffffff', 9);
+        else if (fx === 'clank') { this.sparks(X, Y, '#ffffff', 7); this.shake(1, 160, t); }
+        else if (fx === 'reveal') { // the new shape stands revealed: its eyes flash, a ring of light, and its name
+          this.sparks(X - 3, Y, main, 10);
+          this.sparks(X + 3, Y, main, 10);
+          this.particles.push({ kind: 'ring', x: rx + 19, y: ry + 30, life: 0.45, max: 0.45, r: 6, c: bright });
+          this.flash('#ffffff', 0.45);
+          this.shake(2, 320, t);
+          if (u.banner) this.banner(u.banner, t, 'good', 2000);
+        }
+      });
     }
   }
 
