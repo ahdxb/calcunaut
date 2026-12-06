@@ -1,9 +1,10 @@
-// The hangar: astronaut ranks, paint jobs, exhaust trails and mission patches, and the career totals that earn them.
+// The hangar: astronaut ranks, paint jobs, exhaust trails, mission patches and soundtracks, and the career totals that earn them.
 // Rocket designs unlock separately, mid-flight, from milestones (ROCKETS in render/rockets.js).
 import { LEVELS } from './exercises.js';
 import { MILESTONES } from './game.js';
 import { PAINTS } from './render/rockets.js';
 import { TRAILS } from './render/trails.js';
+import { SOUNDTRACKS } from './soundtracks.js';
 
 /** Ranks, earned by right answers over every mission. Each new rank also unlocks a paint job (PAINTS[].rank). */
 export const RANKS = [
@@ -61,6 +62,9 @@ export function toNextRank(c) {
 export const paintUnlocked = (c, paint) => paint.rank == null || rankIndex(c) >= paint.rank;
 export const trailUnlocked = (c, trail) => trail.streak == null || c.bestStreak >= trail.streak;
 
+/** A soundtrack unlocks once enough mission patches are collected (SOUNDTRACKS[].patches). */
+export const soundtrackUnlocked = (c, s) => s.patches == null || patchCount(c) >= s.patches;
+
 /** Best patch tier earned on a mission: -1 none, else an index into PATCH_TIERS. */
 export function patchTier(c, levelId) {
   const far = c.farBy[levelId] ?? -1;
@@ -79,7 +83,7 @@ export function patchHint(tier) {
 }
 
 /**
- * Everything a mission earned, in the order to announce it: [{ kind: 'rank' | 'trail' | 'patch', item, ... }].
+ * Everything a mission earned, in the order to announce it: [{ kind: 'rank' | 'trail' | 'patch' | 'sound', item, ... }].
  * A new rank carries the paint job it unlocks. Patches only announce the best new tier per mission.
  */
 export function newUnlocks(before, after) {
@@ -91,5 +95,6 @@ export function newUnlocks(before, after) {
     const t0 = patchTier(before, lv.id), t1 = patchTier(after, lv.id);
     if (t1 > t0) out.push({ kind: 'patch', item: PATCH_TIERS[t1], tier: t1, level: lv });
   }
+  for (const s of SOUNDTRACKS) if (!soundtrackUnlocked(before, s) && soundtrackUnlocked(after, s)) out.push({ kind: 'sound', item: s });
   return out;
 }

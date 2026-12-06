@@ -1,6 +1,7 @@
 // Chiptune sound effects and music synthesised with WebAudio (no audio files needed).
 
 import { TRACKS } from './music.js';
+import { trackDef, resolveTrack } from './soundtracks.js';
 
 let ctx = null;
 let master = null;
@@ -219,7 +220,8 @@ let musicBus = null; // on/off volume
 let duckBus = null; // briefly lowered under big sound effects
 let noiseBuf = null;
 let waves = {};
-let wanted = null; // track the game wants right now
+let wanted = null; // track the game wants right now (a default track name; the soundtrack picks its version)
+let soundtrack = 'chip'; // the soundtrack the player chose (js/soundtracks.js)
 let current = null; // track actually playing
 let timer = null;
 
@@ -253,6 +255,13 @@ export function playMusic(name) {
   refreshMusic();
 }
 
+/** Switch to another soundtrack (an id from SOUNDTRACKS); the music changes over straight away. */
+export function setSoundtrack(id) {
+  if (id === soundtrack) return;
+  soundtrack = id;
+  refreshMusic();
+}
+
 export function setMusicOn(on) {
   musicOn = on;
   if (musicBus) musicBus.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ctx.currentTime, 0.05);
@@ -271,7 +280,7 @@ function duck(level, secs) {
 
 function refreshMusic() {
   if (!ctx || !duckBus) return;
-  const name = musicOn && !muted ? wanted : null;
+  const name = musicOn && !muted && wanted ? resolveTrack(wanted, soundtrack) : null;
   if (current?.name === name) return;
   if (current) stopTrack(current);
   current = name ? startTrack(name) : null;
@@ -280,7 +289,7 @@ function refreshMusic() {
 }
 
 function startTrack(name) {
-  const def = TRACKS[name];
+  const def = trackDef(name);
   const out = ctx.createGain();
   out.connect(duckBus);
   let echo = null;
@@ -301,7 +310,7 @@ function startTrack(name) {
   const sections = {};
   for (const [key, parts] of Object.entries(def.sections || { main: def.parts })) {
     const parsed = parts.map(parsePart);
-    sections[key] = { parts: parsed, length: Math.max(...parsed.map((x) => x.length)) };
+    sections[key] = { parts: parsed, length: Math.max(...parsed.map((x) => x.length)), fx: [] };
   }
   const tr = { name, def, out, echo, sections, form: def.form || ['main'], formIdx: -1, step: 0, next: ctx.currentTime + 0.05 };
   nextSection(tr);
@@ -312,8 +321,22 @@ function nextSection(tr) {
   tr.formIdx = (tr.formIdx + 1) % tr.form.length;
   const entry = tr.form[tr.formIdx];
   const key = Array.isArray(entry) ? entry[Math.floor(Math.random() * entry.length)] : entry;
-  tr.section = tr.sections[key];
+  const next = tr.sections[key];
+  if (next !== tr.section) {
+    if (tr.section) retire(tr.section);
+    // Filters and distortion are only built for the section that is playing
+    for (const p of next.parts) if ((p.lp || p.drive) && !p.bus) p.bus = makeBus(p, tr.out, next.fx);
+  }
+  tr.section = next;
   tr.step = 0;
+}
+
+/** Take down a finished section's filter and distortion nodes once its last notes have died away. */
+function retire(sec) {
+  const nodes = sec.fx;
+  sec.fx = [];
+  for (const p of sec.parts) p.bus = null;
+  setTimeout(() => nodes.forEach((n) => n.disconnect()), 4000);
 }
 
 function stopTrack(tr) {
@@ -321,6 +344,7 @@ function stopTrack(tr) {
   setTimeout(() => {
     tr.out.disconnect();
     tr.echo?.forEach((n) => n.disconnect());
+    Object.values(tr.sections).forEach((sec) => sec.fx.forEach((n) => n.disconnect()));
   }, 3000);
 }
 
@@ -337,9 +361,11 @@ function pump() {
   if (tr.next < now - 0.1) tr.next = now + 0.02;
   const dt = stepSecs(tr.def);
   while (tr.next < now + LOOKAHEAD) {
+    // Swing: the off-beat 16ths come a little late
+    const at = tr.next + (tr.step % 2 ? (tr.def.swing || 0) * dt : 0);
     for (const p of tr.section.parts) {
       const ev = p.events[tr.step % p.length];
-      if (ev) playEvent(tr, p, ev, tr.next, dt);
+      if (ev) playEvent(tr, p, ev, at, dt);
     }
     tr.next += dt;
     if (++tr.step >= tr.section.length) nextSection(tr);
@@ -356,7 +382,8 @@ function noteFreq(name) {
 
 /**
  * Turns "E5 - - - . . G5 -" into step events. "." is a rest, "-" holds the
- * previous note, anything else is a note name (or a drum letter: k s h o).
+ * previous note, anything else is a note name (or a drum letter: k s h o c t T x).
+ * Notes joined with + ("C4+E4+G4") sound together as a chord.
  */
 function parsePart(part) {
   const toks = part.seq.trim().split(/\s+/);
@@ -365,60 +392,124 @@ function parsePart(part) {
     if (t === '.' || t === '-') return;
     let len = 1;
     while (toks[i + len] === '-') len++;
-    events[i] = part.drums ? { drum: t } : { freq: noteFreq(t), len };
+    events[i] = part.drums ? { drum: t } : { freqs: t.split('+').map(noteFreq), len };
   });
   return { ...part, events, length: toks.length };
+}
+
+const curves = new Map();
+/** Soft clipping for a guitar-ish crunch: the larger the drive, the harder it squashes. */
+function driveCurve(k) {
+  if (!curves.has(k)) {
+    const c = new Float32Array(1024);
+    for (let i = 0; i < c.length; i++) c[i] = Math.tanh((k * (i / 511.5 - 1))) / Math.tanh(k);
+    curves.set(k, c);
+  }
+  return curves.get(k);
+}
+
+/**
+ * A part with a filter (lp = cutoff in Hz) and/or distortion (drive) sends its notes through one shared
+ * chain; its notes then play at full level and the chain sets the part's volume.
+ */
+function makeBus(part, out, fx) {
+  const input = ctx.createGain();
+  let node = input;
+  if (part.drive) {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = driveCurve(part.drive);
+    node.connect(shaper);
+    node = shaper;
+    fx.push(shaper);
+  }
+  if (part.lp) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = part.lp;
+    f.Q.value = part.q ?? 0.7;
+    node.connect(f);
+    node = f;
+    fx.push(f);
+  }
+  const level = ctx.createGain();
+  level.gain.value = part.vol ?? 0.1;
+  node.connect(level).connect(out);
+  fx.push(input, level);
+  return input;
 }
 
 function playEvent(tr, part, ev, t, dt) {
   const vol = part.vol ?? 0.1;
   if (ev.drum) { drum(tr.out, ev.drum, t, vol); return; }
   const dur = ev.len * dt * (part.gate ?? 0.9);
-  const o = ctx.createOscillator();
+  const attack = part.attack ?? 0.006;
+  const release = part.release ?? 0.025;
+  const amp = part.bus ? 1 : vol;
   const g = ctx.createGain();
-  if (waves[part.wave]) o.setPeriodicWave(waves[part.wave]);
-  else o.type = part.wave || 'square';
-  o.frequency.setValueAtTime(ev.freq, t);
   const sustain = part.sustain ?? 0.7;
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol, t + 0.006);
-  g.gain.setTargetAtTime(vol * sustain, t + 0.006, part.decay ?? 0.08);
-  g.gain.setTargetAtTime(0, t + dur, 0.025);
-  o.connect(g).connect(tr.out);
+  g.gain.linearRampToValueAtTime(amp, t + attack);
+  g.gain.setTargetAtTime(amp * sustain, t + attack, part.decay ?? 0.08);
+  g.gain.setTargetAtTime(0, t + dur, release);
+  g.connect(part.bus || tr.out);
+  const stopAt = t + dur + Math.max(0.2, release * 6);
   // Gentle vibrato on long notes
   let lfo = null;
   if (part.vibrato && dur > 0.35) {
     lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
     lfo.frequency.value = 5.5;
-    depth.gain.setValueAtTime(0, t);
-    depth.gain.linearRampToValueAtTime(ev.freq * part.vibrato, t + 0.3);
-    lfo.connect(depth).connect(o.frequency);
     lfo.start(t);
-    lfo.stop(t + dur + 0.2);
+    lfo.stop(stopAt);
   }
-  o.start(t);
-  o.stop(t + dur + 0.2);
+  // unison: each note is doubled, one copy a little sharp and one a little flat, for a wider, string-like sound
+  for (const freq of ev.freqs) {
+    for (const cents of part.unison ? [-part.unison, part.unison] : [0]) {
+      const o = ctx.createOscillator();
+      if (waves[part.wave]) o.setPeriodicWave(waves[part.wave]);
+      else o.type = part.wave || 'square';
+      o.frequency.setValueAtTime(freq, t);
+      if (cents) o.detune.value = cents;
+      if (lfo) {
+        const depth = ctx.createGain();
+        depth.gain.setValueAtTime(0, t);
+        depth.gain.linearRampToValueAtTime(freq * part.vibrato, t + 0.3);
+        lfo.connect(depth).connect(o.frequency);
+      }
+      o.connect(g);
+      o.start(t);
+      o.stop(stopAt);
+    }
+  }
 }
 
+/** Pitched drums: a sine that falls from `from` to `to` Hz. */
+const SWEEPS = {
+  k: { from: 150, to: 45, sweep: 0.12, len: 0.18, vol: 1 },
+  t: { from: 210, to: 110, sweep: 0.14, len: 0.28, vol: 0.9 }, // tom
+  T: { from: 110, to: 55, sweep: 0.2, len: 0.5, vol: 1.1 }, // low tom / timpani
+};
+
 function drum(out, kind, t, vol) {
-  if (kind === 'k') {
+  const sw = SWEEPS[kind];
+  if (sw) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.frequency.setValueAtTime(sw.from, t);
+    o.frequency.exponentialRampToValueAtTime(sw.to, t + sw.sweep);
+    g.gain.setValueAtTime(vol * sw.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + sw.len);
     o.connect(g).connect(out);
     o.start(t);
-    o.stop(t + 0.2);
+    o.stop(t + sw.len + 0.02);
     return;
   }
   const spec = {
     s: { type: 'bandpass', freq: 1800, len: 0.14, vol: 0.7 },
     h: { type: 'highpass', freq: 7000, len: 0.035, vol: 0.35 },
     o: { type: 'highpass', freq: 6000, len: 0.16, vol: 0.3 },
+    c: { type: 'bandpass', freq: 1400, len: 0.16, vol: 0.8, clap: true },
+    x: { type: 'highpass', freq: 5000, len: 0.8, vol: 0.4 }, // crash cymbal
   }[kind];
   if (!spec) return;
   const src = ctx.createBufferSource();
@@ -427,10 +518,20 @@ function drum(out, kind, t, vol) {
   f.type = spec.type;
   f.frequency.value = spec.freq;
   const g = ctx.createGain();
-  g.gain.setValueAtTime(vol * spec.vol, t);
+  const peak = vol * spec.vol;
+  if (spec.clap) {
+    // Three quick slaps and then the tail
+    for (const d of [0, 0.012, 0.024]) {
+      g.gain.setValueAtTime(peak, t + d);
+      g.gain.exponentialRampToValueAtTime(peak * 0.25, t + d + 0.011);
+    }
+    g.gain.setValueAtTime(peak, t + 0.036);
+  } else {
+    g.gain.setValueAtTime(peak, t);
+  }
   g.gain.exponentialRampToValueAtTime(0.001, t + spec.len);
   src.connect(f).connect(g).connect(out);
-  src.start(t, Math.random() * 0.5, spec.len + 0.02);
+  src.start(t, Math.random() * Math.min(0.5, 0.95 - spec.len), spec.len + 0.02);
   if (kind === 's') {
     // A little tonal body under the snare noise
     const o = ctx.createOscillator();

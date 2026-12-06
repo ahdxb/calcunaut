@@ -1,6 +1,6 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Keep the number in step with js/version.js, which players see on the home screen.
-const VERSION = 'calcunaut-v31';
+const VERSION = 'calcunaut-v32';
 const SHELL = [
   './',
   'index.html',
@@ -19,6 +19,12 @@ const SHELL = [
   'js/sightings.js',
   'js/audio.js',
   'js/music.js',
+  'js/soundtracks.js',
+  'js/soundtracks/helpers.js',
+  'js/soundtracks/lofi.js',
+  'js/soundtracks/synth.js',
+  'js/soundtracks/rock.js',
+  'js/soundtracks/orchestra.js',
   'js/icons.js',
   'js/hangar.js',
   'js/render/pixel.js',

@@ -9,19 +9,27 @@
 // listing the order they play in. A form entry that is a list picks one of its
 // sections at random each time round, so long loops don't repeat exactly.
 //
-// Part options: wave (pulse12, pulse25, square, triangle, sine), vol, gate
-// (fraction of the note length that sounds), sustain, decay, vibrato (depth).
+// Part options: wave (pulse12, pulse25, square, triangle, sine, sawtooth), vol,
+// gate (fraction of the note length that sounds), sustain, decay, vibrato (depth),
+// attack and release (seconds, for slow strings and pads), unison (cents: doubles
+// each note a little sharp and flat), lp (low-pass cutoff in Hz) and drive
+// (distortion). Notes joined with + sound together as a chord ("C4+E4+G4").
+// Track options: bpm, echo, swing (how late the off-beat 16ths come, 0 to 0.5).
+// More drums: c (clap), t (tom), T (low tom), x (crash).
+//
+// These are the chiptune tracks. The other soundtracks (js/soundtracks.js) keep
+// theirs in js/soundtracks/ and replace them by name: 'flight' becomes 'rock/flight'.
 
-const bars = (...b) => b.join('  ');
+export const bars = (...b) => b.join('  ');
 
 /** One bar of 16ths running up and down a five-note chord shape. */
-const arp = (n) => [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1].map((i) => n[i]).join(' ');
+export const arp = (n) => [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1].map((i) => n[i]).join(' ');
 
 /** One bar of 8th notes going up and back down a four-note chord shape. */
-const arp8 = (n) => [0, 1, 2, 3, 2, 1, 0, 1].map((i) => `${n[i]} .`).join(' ');
+export const arp8 = (n) => [0, 1, 2, 3, 2, 1, 0, 1].map((i) => `${n[i]} .`).join(' ');
 
 /** One bar of bouncing 8th-note octaves on a root, e.g. bounce('E', 2). */
-const bounce = (root, oct) => Array.from({ length: 8 }, (_, i) => `${root}${oct + (i % 2)} .`).join(' ');
+export const bounce = (root, oct) => Array.from({ length: 8 }, (_, i) => `${root}${oct + (i % 2)} .`).join(' ');
 
 export const TRACKS = {
   // Home screen: calm, a little dreamy. A is the main tune over Am F C G, A2 a

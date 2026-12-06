@@ -6,10 +6,11 @@ import { LEVELS, TYPES, levelIndex, countdownSeconds } from './exercises.js';
 import { Game, MILESTONES } from './game.js';
 import * as store from './storage.js';
 import { randomTrivia } from './trivia.js';
-import { initAudio, setMuted, setMusicOn, playMusic, sfx, engine } from './audio.js';
-import { iconURL, avatarURL, avatarPixels, guestURL, patchURL, rankURL, LOOK_PARTS, normLook, glyphSVG } from './icons.js';
+import { initAudio, setMuted, setMusicOn, setSoundtrack, playMusic, sfx, engine } from './audio.js';
+import { iconURL, avatarURL, avatarPixels, guestURL, patchURL, rankURL, soundIconURL, LOOK_PARTS, normLook, glyphSVG } from './icons.js';
 import { ROCKETS, PAINTS, rocketById, paintById, buildRocket, silhouette } from './render/rockets.js';
 import { TRAILS, TrailFx, trailById, trailIconURL } from './render/trails.js';
+import { SOUNDTRACKS, soundtrackById } from './soundtracks.js';
 import { scaledURL } from './render/pixel.js';
 import * as hangar from './hangar.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
@@ -115,7 +116,7 @@ function renderPlayers() {
   const top = hangar.RANKS.length - 1;
   const list = [
     { id: 'guest', name: 'Guest', img: guestURL() },
-    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color, 4, p.look), rank: hangar.rankIndex(career(p.id)) })),
+    ...store.players().map((p) => ({ id: p.id, name: p.name, img: avatarURL(p.color, 3, p.look), rank: hangar.rankIndex(career(p.id)) })),
   ];
   wrap.innerHTML = '';
   for (const p of list) {
@@ -132,7 +133,7 @@ function renderPlayers() {
     // First tap picks the player; tapping the picked player again opens their editor.
     b.onclick = () => {
       if (editable) { openPlayerEditor(p.id); return; }
-      selectedPlayer = p.id; store.setSetting('lastPlayer', p.id); sfx.key(); renderPlayers(); renderMissions();
+      selectedPlayer = p.id; store.setSetting('lastPlayer', p.id); sfx.key(); applySoundtrack(); renderPlayers(); renderMissions();
     };
     wrap.appendChild(b);
   }
@@ -215,6 +216,7 @@ function goHome() {
   $('app').classList.remove('stopped');
   applyPalette(wantedPalette());
   show('home');
+  applySoundtrack();
   playMusic('home');
   renderPlayers();
   renderMissions();
@@ -227,7 +229,7 @@ function goHome() {
 // Guests can unlock things too, but only for this visit.
 let guestMax = -1;
 let guestCareer = hangar.blankCareer();
-const guestLook = { rocket: 'classic', paint: 'factory', trail: 'none' };
+const guestLook = { rocket: 'classic', paint: 'factory', trail: 'none', soundtrack: 'chip' };
 let homeRocket = 'classic'; // the design on the pad (may be a locked preview)
 let homeInfo = null;
 
@@ -255,17 +257,21 @@ function reachedText(idx) {
   return idx === 0 ? 'You made it to space!' : `You reached ${placeName(idx)}!`;
 }
 
-/** The rocket design, paint job and trail this player flies with. Anything locked falls back to the default. */
+/** The rocket design, paint job, trail and soundtrack this player flies with. Anything locked falls back to the default. */
 function look() {
   const src = store.getPlayer(selectedPlayer) || guestLook;
   const c = career();
-  const r = rocketById(src.rocket), paint = paintById(src.paint), trail = trailById(src.trail);
+  const r = rocketById(src.rocket), paint = paintById(src.paint), trail = trailById(src.trail), sound = soundtrackById(src.soundtrack);
   return {
     rocket: isUnlocked(r) ? r.id : 'classic',
     paint: hangar.paintUnlocked(c, paint) ? paint.id : 'factory',
     trail: hangar.trailUnlocked(c, trail) ? trail.id : 'none',
+    soundtrack: hangar.soundtrackUnlocked(c, sound) ? sound.id : 'chip',
   };
 }
+
+/** Play the music of the soundtrack this player picked. */
+const applySoundtrack = () => setSoundtrack(look().soundtrack);
 
 const chosenRocket = () => look().rocket;
 
@@ -414,8 +420,10 @@ function addHangarUnlocks(before, after) {
   for (const u of hangar.newUnlocks(before, after)) {
     if (u.kind === 'rank' && u.paint) choose({ paint: u.paint.id });
     if (u.kind === 'trail') choose({ trail: u.item.id });
+    if (u.kind === 'sound') choose({ soundtrack: u.item.id });
     earned.push(u);
   }
+  applySoundtrack();
 }
 
 /** [label, name, extra line, picture URL] for one unlock. */
@@ -427,6 +435,8 @@ function unlockInfo(u) {
       return ['NEW TRAIL!', u.item.name, `${u.item.streak} in a row`, trailIconURL(u.item.id)];
     case 'patch':
       return ['NEW PATCH!', u.item.name, u.level.short || u.level.name, patchURL(u.level.icon, u.tier, false, 2)];
+    case 'sound':
+      return ['NEW MUSIC!', u.item.name, 'Playing now', soundIconURL(u.item.id, 2)];
     default:
       return ['NEW ROCKET!', u.item.name, 'Flies next mission', rocketThumb(u.item.id, look().paint, false)];
   }
@@ -438,6 +448,7 @@ function toastLine(u) {
     case 'rank': return `${u.item.answers} right answers!` + (u.paint ? ` You earned the ${u.paint.name} paint job.` : '');
     case 'trail': return `${u.item.streak} right answers in a row!`;
     case 'patch': return `You flew the ${u.level.name} mission all the way to ${placeName(u.item.milestone)}!`;
+    case 'sound': return `${u.item.patches} mission patches! The ${u.item.name} soundtrack is playing.`;
     default: return `${reachedText(u.idx)} It flies on your next mission.`;
   }
 }
@@ -531,7 +542,7 @@ function lookButton(color, look, selected, label, onPick) {
   b.className = selected ? 'sel' : '';
   b.setAttribute('aria-label', label);
   b.setAttribute('aria-pressed', selected);
-  b.innerHTML = `<img alt="" src="${avatarURL(color, 4, look)}">`;
+  b.innerHTML = `<img alt="" src="${avatarURL(color, 3, look)}">`;
   b.onclick = () => { sfx.key(); onPick(); renderLook(); };
   return b;
 }
@@ -568,6 +579,7 @@ $('np-save').onclick = () => {
     const p = store.addPlayer(name, npColor, { ...npLook });
     selectedPlayer = p.id;
     store.setSetting('lastPlayer', p.id);
+    applySoundtrack();
   }
   $('modal-player').hidden = true;
   sfx.start();
@@ -1002,13 +1014,14 @@ function openHangar() {
 let hangarNew = false;
 let guestHangarSeen = null;
 
-/** Everything earned so far that the hangar shows: rockets, paints, trails, patches and the rank. */
+/** Everything earned so far that the hangar shows: rockets, paints, trails, soundtracks, patches and the rank. */
 function hangarKeys() {
   const c = career();
   return [
     ...ROCKETS.filter((r) => r.unlock != null && isUnlocked(r)).map((r) => 'rocket:' + r.id),
     ...PAINTS.filter((pt) => pt.rank != null && hangar.paintUnlocked(c, pt)).map((pt) => 'paint:' + pt.id),
     ...TRAILS.filter((t) => t.streak != null && hangar.trailUnlocked(c, t)).map((t) => 'trail:' + t.id),
+    ...SOUNDTRACKS.filter((s) => s.patches != null && hangar.soundtrackUnlocked(c, s)).map((s) => 'sound:' + s.id),
     ...LEVELS.flatMap((lv) => Array.from({ length: hangar.patchTier(c, lv.id) + 1 }, (_, i) => `patch:${lv.id}:${i}`)),
     'rank:' + hangar.rankIndex(c),
   ];
@@ -1095,6 +1108,11 @@ function renderHangar() {
     const locked = !hangar.trailUnlocked(c, t);
     return pickTile(trailIconURL(t.id), locked ? `${t.streak} in a row` : t.name, { sel: t.id === lk.trail, locked, dim: true, onPick: () => choose({ trail: t.id }) });
   }));
+  // Picking a soundtrack switches the music at once, so it can be heard before leaving the hangar.
+  $('h-sounds').replaceChildren(...SOUNDTRACKS.map((s) => {
+    const locked = !hangar.soundtrackUnlocked(c, s);
+    return pickTile(soundIconURL(s.id), locked ? `${s.patches} patches` : s.name, { sel: s.id === lk.soundtrack, locked, dim: true, onPick: () => { choose({ soundtrack: s.id }); applySoundtrack(); } });
+  }));
 
   // Mission patches
   const tiers = hangar.PATCH_TIERS;
@@ -1115,6 +1133,7 @@ function renderHangar() {
     return row;
   }));
 
+  applySoundtrack();
   showHomeRocket(lk.rocket);
   if (stopHangarShow) stopHangarShow();
   stopHangarShow = showcase($('h-canvas'), lk);

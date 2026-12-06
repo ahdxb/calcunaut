@@ -1,5 +1,5 @@
 // Small pixel icons (missions, player helmets) rendered to data URLs for use in the HTML UI.
-// Mission icons are 12×12 or 16×16: the home screen draws them 48 px wide, so 4 or 3 screen pixels per pixel.
+// Mission icons and player helmets are 16×16: the home screen draws them 48 px wide, so 3 screen pixels per pixel.
 import { Buf, lerpHex, scaledURL } from './render/pixel.js';
 
 const ICONS = {
@@ -138,6 +138,106 @@ export function iconURL(name, px = 48) {
   return cache.get(k);
 }
 
+// ---------------------------------------------------------------- soundtrack icons
+
+const SOUND_ICONS = {
+  // Chiptune: a gamepad with a plus-shaped d-pad and two buttons.
+  chip: [[
+    '.kkkkkkkkkkkkkk.',
+    'kGGGGGGGGGGGGGGk',
+    'kGGGGkkGGGGGGGGk',
+    'kGGGGkkGGGGRRGGk',
+    'kGGkkkkkkGGRRGGk',
+    'kGGkkkkkkGGGGBBk',
+    'kGGGGkkGGGGGGBBk',
+    'kGGGGkkGGGGGGGGk',
+    'kGGGGGGGGGGGGGGk',
+    'kGGkkGGGGGGkkGGk',
+    '.kkkkkkkkkkkkkk.',
+  ], { k: '#1a1a2a', G: '#b8b8d0', R: '#e8454a', B: '#4a8ae0' }],
+  // Lo-Fi: a cassette tape with its two reels.
+  lofi: [[
+    'kkkkkkkkkkkkkkkk',
+    'kooooooooooooook',
+    'kowwwwwwwwwwwwok',
+    'kowrrrrrrrrrrwok',
+    'kowwwwwwwwwwwwok',
+    'kokkkkkkkkkkkkok',
+    'kokwwkkkkkkwwkok',
+    'kokwwkkkkkkwwkok',
+    'kokkkkkkkkkkkkok',
+    'kooookkkkkkoooak',
+    '.kkkkkkkkkkkkkk.',
+  ], { k: '#2a1a14', o: '#e0a060', w: '#f4ecd8', r: '#e8454a', a: '#c88040' }],
+  // Synthwave: a striped sunset over a neon grid.
+  synth: [[
+    '.....yyyyyy.....',
+    '...yyyyyyyyyy...',
+    '..yyyyyyyyyyyy..',
+    '.yyyyyyyyyyyyyy.',
+    '.oooooooooooooo.',
+    '.oooooooooooooo.',
+    '................',
+    '..pppppppppppp..',
+    '................',
+    '...pppppppppp...',
+    'cccccccccccccccc',
+    '.....c.cc.c.....',
+    'cccccccccccccccc',
+    '..c..c.cc.c..c..',
+    'cccccccccccccccc',
+  ], { y: '#ffe04a', o: '#ff9a3a', p: '#ff5aa8', c: '#4ae0f0' }],
+  // Rock: a lightning bolt.
+  rock: [[
+    '.......kkkkkk...',
+    '......kyyyyyk...',
+    '.....kyyyyyk....',
+    '....kyyyyyyk....',
+    '...kyyyyyyk.....',
+    '..kyyyyyyyyyyk..',
+    '..kyyyyyyyyyk...',
+    '..kkkkkyyyyk....',
+    '......kyyyyk....',
+    '.....kyyyyk.....',
+    '.....kyyyk......',
+    '....kyyyk.......',
+    '....kyyk........',
+    '....kyk.........',
+    '....kk..........',
+  ], { k: '#5a2a0a', y: '#ffd84a' }],
+  // Orchestra: a violin.
+  orch: [[
+    '.......kk.......',
+    '.......kk.......',
+    '.......dd.......',
+    '.......dd.......',
+    '.......dd.......',
+    '....kkkkddkkk...',
+    '...kbbbbbbbbbk..',
+    '...kbbbbbbbbbk..',
+    '....kbbbbbbbk...',
+    '....kbbbbbbbk...',
+    '...kbbbbbbbbbk..',
+    '..kbbbbbbbbbbbk.',
+    '..kbbfbbbbbfbbk.',
+    '..kbbfbwwwbfbbk.',
+    '...kbbbbwbbbbk..',
+    '....kkkkkkkkk...',
+  ], { k: '#3a1a08', d: '#4a2a14', b: '#e08a30', f: '#3a1a08', w: '#f4ecd8' }],
+};
+
+/** A hangar button picture for a soundtrack ('chip', 'lofi', 'synth', 'rock', 'orch'): 16×20 pixels at `scale`. */
+export function soundIconURL(id, scale = 3) {
+  const k = `sound${id}${scale}`;
+  if (!cache.has(k)) {
+    const [art, colors] = SOUND_ICONS[id] || SOUND_ICONS.chip;
+    const pad = Math.floor((20 - art.length) / 2);
+    const rows = [...Array(pad).fill('.'.repeat(16)), ...art, ...Array(20 - pad - art.length).fill('.'.repeat(16))];
+    cache.set(k, toURL(rows, colors, scale));
+  }
+  return cache.get(k);
+}
+
 // ---------------------------------------------------------------- player helmets
 
 /** Parts a player can pick in the astronaut editor, first option = default. */
@@ -156,64 +256,69 @@ export function normLook(look) {
   return out;
 }
 
-// Helmets are 12×14: two spare rows on top for ears and plumes.
+// Helmets are 16×16, like the mission icons: three spare rows on top for ears and plumes.
+// o outline · C c a shell light, mid, shade · f visor frame · v V visor upper, lower · h glint · d D collar · w collar lights.
 const CLASSIC = [
-  '............',
-  '............',
-  '...cccccc...',
-  '..cccccccc..',
-  '.ccvvvvvvcc.',
-  '.cvvhhvvvvc.',
-  'ccvvhvvvvvcc',
-  'ccvvvvvvvvcc',
-  '.cvvvvvvvvc.',
-  '.ccvvvvvvcc.',
-  '..cccccccc..',
-  '.dddddddddd.',
-  'dddwddddwddd',
-  'dddddddddddd',
+  '................',
+  '................',
+  '....oooooooo....',
+  '..ooCCCCcccaoo..',
+  '.oCCCcccccccaao.',
+  'oCCcccccccccccao',
+  'oCcffffffffffcao',
+  'oCcfvvvvvvvvfcao',
+  'oCcfvhhvvvvvfcao',
+  'oCcfvhvvvvvvfcao',
+  'oCcfvvvvvvvvfcao',
+  'oCcfVVVVVVVVfcao',
+  'oCcfVVVVVVVVfcao',
+  'oacffffffffffcao',
+  'oddwddddddddwddo',
+  'oDDDDDDDDDDDDDDo',
 ];
 const DARK = [
-  '............',
-  '............',
-  '...kkkkkk...',
-  '..kkkkkkkk..',
-  '.kkGGkkkkkk.',
-  '.kGkkkkkkkk.',
-  '.kkkkkkkkkk.',
-  '.krrrrrrrrk.', // visor band in the player's colour
-  '.krrrrrrrrk.',
-  '.kkkkkkkkkk.',
-  'kkkkmkkmkkkk',
-  'kkkkmkkmkkkk',
-  'kkkkkkkkkkkk',
-  'kkk......kkk',
+  '................',
+  '................',
+  '....oooooooo....',
+  '..ooGGkkkkkkoo..',
+  '.oGGkkkkkkkkkko.',
+  'oGkkkkkkkkkkkkko',
+  'oGkkkkkkkkkkkkko',
+  'oGkRRRRRRRRRRkko', // visor band in the player's colour, lit on top and shaded below
+  'oGkrrrrrrrrrrkko',
+  'oGkqqqqqqqqqqkko',
+  'okkkkkkkkkkkkkko',
+  'okkkmkkkkkkmkkko',
+  'okkkmkkkkkkmkkko',
+  'okkkkkkkkkkkkkko',
+  'okkkkkkkkkkkkkko',
+  'ooooo......ooooo',
 ];
-// Faces fill the classic visor (rows 4–9, columns 2–9) and stay inside it.
+// Faces fill the classic visor (rows 7–12, columns 4–11) and stay inside it.
 const FACES = {
   frog: [['wwggggww', 'wkggggkw', 'gggggggg', 'gFFFFFFg', 'gggggggg', '.gggggg.'], { g: '#6ad86a', F: '#2a7a3a', k: '#1a1a2a', w: '#ffffff' }],
   penguin: [['kkkkkkkk', 'kwwkkwwk', 'kwkwwkwk', 'kwwaawwk', '.wwwwww.', '..wwww..'], { k: '#2a2a3a', w: '#ffffff', a: '#ffb03a' }],
 };
 const EARS = {
-  cat: [[['S.', 'Se', 'SS'], 0, 2], [['.S', 'eS', 'SS'], 0, 8]],
-  bunny: [[['SS..SS', 'Se..eS', 'Se..eS'], 0, 3]],
+  cat: [[['oo..', 'oeo.', 'oeSo'], 0, 2], [['..oo', '.oeo', 'oSeo'], 0, 10]],
+  bunny: [[['.oo.', 'oSSo', 'oeeo', 'oeeo'], 0, 3], [['.oo.', 'oSSo', 'oeeo', 'oeeo'], 0, 9]],
 };
 
 function stamp(g, art, r0, c0) {
   art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') g[r0 + r][c0 + c] = ch; }));
 }
-function stripe(g, from, to, cell) {
-  for (let r = from; r <= to; r++) for (const c of [5, 6]) if (g[r][c] === cell) g[r][c] = 't';
+function stripe(g, rows, over) {
+  for (const r of rows) for (const c of [7, 8]) if (over.includes(g[r][c])) g[r][c] = 't';
 }
 
 /** Astronaut helmet in the player's colour and look ({ helmet, face, ears, shell }). */
-export function avatarURL(color, scale = 4, look = null) {
+export function avatarURL(color, scale = 3, look = null) {
   const k = 'av' + color + scale + Object.values(normLook(look)).join();
   if (!cache.has(k)) cache.set(k, toURL(...avatarArt(color, look), scale));
   return cache.get(k);
 }
 
-/** The same helmet as a 14×14 array of colours (null = see-through), row by row: for drawing it into the scene. */
+/** The same helmet as a 16×16 array of colours (null = see-through), row by row: for drawing it into the scene. */
 export function avatarPixels(color, look = null) {
   const [rows, colors] = avatarArt(color, look);
   return rows.flatMap((row) => [...row].map((ch) => colors[ch] || null));
@@ -224,36 +329,39 @@ function avatarArt(color, look) {
   let g, colors;
   if (L.helmet === 'dark') {
     g = DARK.map((r) => [...r]);
-    colors = { k: '#22222e', G: '#5a5a70', m: '#8a8aa0', r: color, S: '#22222e', t: '#5a5a70' };
-    if (L.shell === 'two') stripe(g, 2, 6, 'k');
+    colors = { o: '#0a0a12', k: '#22222e', G: '#5a5a70', m: '#8a8aa0', R: lerpHex(color, '#ffffff', 0.35), r: color, q: lerpHex(color, '#000000', 0.4), S: '#22222e', t: '#5a5a70' };
+    if (L.shell === 'two') stripe(g, [3, 4, 5, 6, 10, 11, 12, 13, 14], 'kG');
   } else if (L.helmet === 'knight') {
-    g = CLASSIC.map((r) => [...r].map((ch) => (ch === 'v' || ch === 'h' ? 'c' : ch)));
-    colors = { c: '#b8c4d8', d: '#7a8498', w: '#f4f4fa', k: '#1a1a2a', P: color, S: '#b8c4d8', t: color };
-    if (L.shell === 'two') stripe(g, 2, 10, 'c');
-    stamp(g, ['kkkkkk'], 5, 3); // T-shaped visor slit
-    stamp(g, ['kk', 'kk', 'kk'], 6, 5);
+    g = CLASSIC.map((r) => [...r].map((ch) => ('fvVh'.includes(ch) ? 'c' : ch)));
+    colors = { o: '#3a4254', c: '#b8c4d8', C: '#eef2fa', a: '#8a96ac', d: '#7a8498', D: '#5a6478', w: '#f4f4fa', k: '#1a1a2a', P: color, S: '#b8c4d8', t: color };
+    if (L.shell === 'two') stripe(g, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 'Cca');
+    stamp(g, ['kkkkkkkkkk'], 8, 3); // T-shaped visor slit
+    stamp(g, ['kk', 'kk', 'kk', 'kk'], 9, 7);
   } else {
     g = CLASSIC.map((r) => [...r]);
-    colors = { c: color, d: lerpHex(color, '#000000', 0.35), v: '#1e2448', h: '#c8d8ff', w: '#ffffff', S: color, t: '#f4f4fa' };
-    if (L.shell === 'two') stripe(g, 2, 10, 'c');
+    colors = {
+      o: lerpHex(color, '#000000', 0.6), c: color, C: lerpHex(color, '#ffffff', 0.45), a: lerpHex(color, '#000000', 0.25),
+      f: lerpHex(color, '#000000', 0.45), v: '#1e2448', V: '#324088', h: '#c8d8ff',
+      d: lerpHex(color, '#000000', 0.3), D: lerpHex(color, '#000000', 0.5), w: '#ffffff', S: color, t: '#f4f4fa',
+    };
+    if (L.shell === 'two') stripe(g, [3, 4, 5, 13], 'Cca');
     if (FACES[L.face]) {
       const [face, faceColors] = FACES[L.face];
       face.forEach((row, r) => [...row].forEach((ch, c) => {
-        const cell = g[r + 4][c + 2];
-        if (ch !== '.' && (cell === 'v' || cell === 'h')) g[r + 4][c + 2] = ch;
+        const cell = g[r + 7][c + 4];
+        if (ch !== '.' && 'vVh'.includes(cell)) g[r + 7][c + 4] = ch;
       }));
-      g = g.map((row) => row.map((ch) => (ch === 'h' ? 'v' : ch)));
+      g = g.map((row) => row.map((ch) => ('hV'.includes(ch) ? 'v' : ch)));
       Object.assign(colors, faceColors);
     }
   }
   colors.e = '#ff9ac8'; // inside of the ears
   for (const [art, r, c] of EARS[L.ears] || []) stamp(g, art, r, c);
-  if (L.helmet === 'knight') stamp(g, ['PP', 'PP'], 0, 5); // plume
-  const rows = g.map((row) => '.' + row.join('') + '.'); // pad to 14×14 so the image stays square
-  return [rows, colors];
+  if (L.helmet === 'knight') stamp(g, ['.PP.', 'PPPP', 'PPPP'], 0, 6); // plume
+  return [g.map((row) => row.join('')), colors];
 }
 
-export function guestURL(scale = 4) {
+export function guestURL(scale = 3) {
   return avatarURL('#b8b8c8', scale);
 }
 
