@@ -9,18 +9,19 @@ import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS, pilotPixel, suitColors 
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
- * Unlocks are spread out (every other milestone) so new designs stay a long-term goal.
+ * Unlocks follow the order below, spread over the milestones (every other one, then the last three in a row) so new
+ * designs stay a long-term goal.
  * Order here is the order the home screen cycles through.
  */
 export const ROCKETS = [
   { id: 'classic', name: 'Classic', unlock: null },
   { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
-  { id: 'shuttle', name: 'Space Shuttle', unlock: 1 }, // Space Station (the odd milestones are free, and the Shuttle built the station)
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
-  { id: 'nova', name: 'Nova', unlock: 6 }, // Uranus
+  { id: 'checker', name: 'Checkers', unlock: 6 }, // Uranus
   { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
-  { id: 'checker', name: 'Checkers', unlock: 10 }, // Proxima Centauri
+  { id: 'nova', name: 'Nova', unlock: 9 }, // Voyager 1
+  { id: 'shuttle', name: 'Space Shuttle', unlock: 10 }, // Proxima Centauri
 ];
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
