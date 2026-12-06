@@ -1,11 +1,13 @@
 // World leaderboard: reads the top scores per mission and sends opted-in astronauts' best scores.
 // Sending is idempotent: each sync compares local bests with what was last sent, so offline
 // missions simply go up the next time the app is online. Schema: supabase/leaderboard.sql.
-import { enabled, call, rpc, refused, hex, randomKey } from './api.js';
+import { enabled as connected, call, rpc, refused, hex, randomKey } from './api.js';
+import { LEADERBOARD } from './config.js';
 import { LEVELS } from './exercises.js';
 import * as store from './storage.js';
 
-export { enabled };
+/** The board is shown and scores are sent only while it is switched on in js/config.js. */
+export const enabled = () => LEADERBOARD && connected();
 
 /** Top scores for a mission: [{ pid, name, color, score, updated_at }], best first. */
 export function top(levelId, limit = 25) {
@@ -48,9 +50,9 @@ export function leave(playerId) {
 
 let running = null;
 
-/** Send pending removals and any new personal bests. Never throws. */
+/** Send pending removals and any new personal bests (only removals while the board is off). Never throws. */
 export function sync() {
-  if (!enabled() || running) return running || Promise.resolve();
+  if (!connected() || running) return running || Promise.resolve();
   running = doSync()
     .catch((e) => console.warn('Leaderboard sync stopped:', e.message))
     .finally(() => { running = null; });
@@ -62,6 +64,7 @@ async function doSync() {
     await rpc('forget_player', { p_key: key });
     store.unforget(key);
   }
+  if (!enabled()) return;
   for (const p of store.players()) {
     if (!p.board || !p.boardKey) continue;
     for (const lv of LEVELS) {

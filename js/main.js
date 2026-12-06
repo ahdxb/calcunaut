@@ -267,9 +267,11 @@ function career(id = selectedPlayer) {
 
 const isUnlocked = (r) => r.unlock == null || maxMilestone() >= r.unlock;
 
+const withThe = (n) => (n === 'Space Station' || n === 'Moon' || n === 'Asteroid Belt' ? 'the ' + n : n);
+
 function placeName(idx) {
   const n = MILESTONES[idx].name;
-  return n === 'Space Station' || n === 'Moon' ? 'the ' + n : n;
+  return withThe(n);
 }
 
 function reachedText(idx) {
@@ -993,7 +995,7 @@ function startGame() {
   runNew = [];
   showStory(null);
   game = new Game({
-    levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone,
+    levelId: selectedLevel, playerName: p?.name, scene, ui, onEnd: gameOver, onMilestone: handleMilestone,
     seenStops: p ? Object.keys(store.stamps(p.id)) : [...guestStamps],
     onStamp: (id) => { if (p) store.addStamp(p.id, id); else guestStamps.add(id); },
   });
@@ -1112,7 +1114,7 @@ function gameOver(rec) {
   const [title, sub] = OUTCOME[rec.outcome] || OUTCOME.quit;
   $('o-title').textContent = title;
   let reached = sub;
-  if (rec.milestoneIdx >= 1) reached = `You flew past ${rec.milestone === 'Space Station' ? 'the Space Station' : rec.milestone === 'Moon' ? 'the Moon' : rec.milestone}! ${sub}`;
+  if (rec.milestoneIdx >= 1) reached = `You flew past ${withThe(rec.milestone)}! ${sub}`;
   else if (rec.milestoneIdx === 0) reached = `You made it to space! ${sub}`;
   else if (rec.maxAlt > 0) reached = `You climbed to ${rec.maxAlt} km. ${sub}`;
   $('o-sub').textContent = reached;

@@ -49,9 +49,9 @@ begin
   if p_score is null or p_correct is null or p_duration is null
      or p_score < 0 or p_correct < 0 or p_duration < 1 then raise exception 'bad numbers'; end if;
   -- Ceilings from js/game.js: at most 100 points per right answer (20 s question, fast bonus),
-  -- plus 50 for liftoff, 100 for space and 100 × n for each of the 10 milestones (5500).
+  -- plus 50 for liftoff, 100 for space and 100 × n for each of the 11 milestones (6600).
   -- Nobody answers more than about two questions a second.
-  if p_score > 100 * p_correct + 5650 then raise exception 'score not possible'; end if;
+  if p_score > 100 * p_correct + 6750 then raise exception 'score not possible'; end if;
   if p_correct > 2 * p_duration + 5 then raise exception 'too many answers for the time'; end if;
 
   insert into public.leaderboard as b (player_key, pid, level, name, color, score)

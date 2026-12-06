@@ -40,7 +40,7 @@ Each mission has a world top 25, stored in Supabase. Astronauts only appear once
 2. In Project Settings → API, copy the project URL and the publishable (or anon) key into `js/config.js`.
 3. Bump the version (see Tuning).
 
-With `js/config.js` left empty the WORLD BOARD button stays hidden. The server rejects impossible scores, but scores are worked out on the device, so a determined cheat could still post a fake one; delete it from the Table Editor.
+With `js/config.js` left empty the WORLD BOARD button stays hidden. To switch off just the leaderboard (feedback keeps working), set `LEADERBOARD = false` there: no scores are sent, but astronauts taken off the board or deleted still have their scores removed. It is off for now. The server rejects impossible scores, but scores are worked out on the device, so a determined cheat could still post a fake one; delete it from the Table Editor.
 
 ## Feedback (optional)
 
@@ -56,8 +56,8 @@ Feedback uses the same `js/config.js` connection, so the button is hidden while 
 - Missions, question types and countdown slack: `js/exercises.js`
 - Game balance (thrust, decay, force field, milestones): `TUNING` and `MILESTONES` in `js/game.js`
 - Space facts: `js/trivia.js`
-- The voyage through space: `MILESTONES` in `js/game.js` sets how far apart the places are (`pts`), the mission clock shown at each (`clock`), which ones are stops (`stop`) and which are flown over close up (`flyby`). `approachSecs`, `flybySecs` and the other timings are in `TUNING`
-- Stops (the station where the rocket docks, its story and its untimed problem for each mission, the hints, the logbook stamp, the time-skip card): `STOPS` in `js/stops.js`. The story pictures are painted in `js/render/story.js`; the big Moon and the big station are drawn in `js/render/flyby.js`. `design/voyage.html` plays a stop from any point without flying there
+- The voyage through space: `MILESTONES` in `js/game.js` sets how far apart the places are (`pts`), the mission clock shown at each (`clock`), which ones are stops (`stop`) and which are flown over close up (`flyby`). `approachSecs`, `flybySecs` and the other timings are in `TUNING`. Saves, patches and rocket unlocks store a milestone's position in that list, so inserting one means moving saved numbers up (`MILESTONE_SET` in `js/storage.js`), the `unlock` numbers in `ROCKETS`, `PATCH_TIERS`, and the score ceiling in `supabase/leaderboard.sql`
+- Stops (the station where the rocket docks, its story and its untimed problem for each mission, the hints, the logbook stamp, the time-skip card): `STOPS` in `js/stops.js`. The story pictures are painted in `js/render/story.js`; the big Moon, station, Mars, asteroid belt and Jupiter are drawn in `js/render/flyby.js` (the scene gets the next one ready during the leg before, a few rows each frame). `design/voyage.html` plays a stop from any point without flying there
 - To reach the running game from the browser's console, add `?debug` to the address: `calcunaut.game` is the game in progress
 - Rocket designs and the milestone that unlocks each one: `ROCKETS` in `js/render/rockets.js`
 - How each rocket design fires its engines (flame colours and shape, what the flames throw off, how an engine lights on the pad, the liftoff smoke, the sounds): `FIRES` in `js/render/rockets.js`, with the effects in `drawFlame`, `spit` and `igniteFx` in `js/render/scene.js` and `sfx.ignite` / `sfx.liftoff` in `js/audio.js`. Compare them side by side in `design/fire-styles.html`

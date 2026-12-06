@@ -1,6 +1,6 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Keep the number in step with js/version.js, which players see on the home screen.
-const VERSION = 'calcunaut-v104';
+const VERSION = 'calcunaut-v107';
 const SHELL = [
   './',
   'index.html',
@@ -74,8 +74,13 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== location.origin && !isFont) return;
+  // The design pages are for looking at work in progress: they and everything they load always come fresh
+  const fresh = /\/(design|tests)\//;
+  if (fresh.test(url.pathname)) return;
   e.respondWith(
     caches.open(VERSION).then(async (cache) => {
+      const client = e.clientId && (await self.clients.get(e.clientId));
+      if (client && fresh.test(new URL(client.url).pathname)) return fetch(req, { cache: 'no-cache' });
       const hit = await cache.match(req, { ignoreSearch: !isFont });
       const refresh = fetch(req)
         .then((res) => {

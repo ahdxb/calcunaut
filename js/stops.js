@@ -29,7 +29,7 @@ export const STOPS = {
       { picture: 'face', who: true, text: first ? 'Welcome aboard, Calcunaut! You arrived just in time.' : 'Good to see you again, Calcunaut! We need your help.' },
     ],
     problemPicture: 'cargo',
-    thanks: 'Perfect! Thank you, Calcunaut.',
+    thanks: (name) => `Perfect! Thank you, ${name || 'Calcunaut'}.`,
     skipped: 'Next time, then. Fly safe, Calcunaut!',
     stamp: ['ISS', '400'],
     later: { main: '3 DAYS LATER...', sub: '384 400 KM FROM HOME', clock: 'DAY 3' },

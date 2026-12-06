@@ -20,7 +20,7 @@ export const RANKS = [
 export const PATCH_TIERS = [
   { id: 'bronze', name: 'Bronze', milestone: 1 }, // Space Station
   { id: 'silver', name: 'Silver', milestone: 3 }, // Mars
-  { id: 'gold', name: 'Gold', milestone: 5 }, // Saturn
+  { id: 'gold', name: 'Gold', milestone: 6 }, // Saturn
 ];
 
 /** A new player's (or this visit's guest's) career. */

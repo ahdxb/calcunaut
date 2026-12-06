@@ -11,14 +11,16 @@ const PHASE_MUSIC = { pad: 'countdown', liftoff: null, flight: 'flight', space: 
  * Space milestones. pts = space progress needed; km = real distance shown to the player; clock = how far into the
  * trip the mission clock stands there, going by how long real probes took. stop = a place where the rocket docks
  * and a story plays (STOPS in js/stops.js); flyby = a body the rocket flies over, close enough to fill the pane
- * (js/render/flyby.js). Keep the order: saved scores, patches and rocket unlocks use the index.
+ * (js/render/flyby.js). Keep the order: saved scores, patches and rocket unlocks use the index. The Asteroid Belt
+ * came in at 4 later: saves from before it are moved up one (MILESTONE_SET in js/storage.js).
  */
 export const MILESTONES = [
   { pts: 0, name: 'Space', km: 100, planet: 'earth', clock: 'DAY 1' },
   { pts: 8, name: 'Space Station', km: 400, planet: 'iss', clock: 'DAY 1', stop: 'iss' },
   { pts: 24, name: 'Moon', km: 384400, planet: 'moon', clock: 'DAY 3', flyby: 'moonBig' },
-  { pts: 44, name: 'Mars', km: 225e6, planet: 'mars', clock: 'MONTH 7' },
-  { pts: 66, name: 'Jupiter', km: 630e6, planet: 'jupiter', clock: 'YEAR 2' },
+  { pts: 44, name: 'Mars', km: 225e6, planet: 'mars', clock: 'MONTH 7', flyby: 'marsBig' },
+  { pts: 55, name: 'Asteroid Belt', km: 400e6, planet: 'belt', clock: 'YEAR 1', flyby: 'beltBig' },
+  { pts: 66, name: 'Jupiter', km: 630e6, planet: 'jupiter', clock: 'YEAR 2', flyby: 'jupiterBig' },
   { pts: 90, name: 'Saturn', km: 1.2e9, planet: 'saturn', clock: 'YEAR 4' },
   { pts: 116, name: 'Uranus', km: 2.6e9, planet: 'uranus', clock: 'YEAR 9' },
   { pts: 144, name: 'Neptune', km: 4.3e9, planet: 'neptune', clock: 'YEAR 12' },
@@ -86,8 +88,9 @@ export class Game {
    * story(s, miss): show a stop's story state s (null when it ends); miss = a wrong answer was just given.
    * seenStops = ids of the stops this player has a stamp for; onStamp(id) is called when one is earned.
    */
-  constructor({ levelId, scene, ui, onEnd, onMilestone, seenStops, onStamp }) {
+  constructor({ levelId, scene, ui, onEnd, onMilestone, seenStops, onStamp, playerName }) {
     this.levelId = levelId;
+    this.playerName = playerName;
     this.scene = scene;
     this.ui = ui;
     this.onEnd = onEnd;
@@ -395,7 +398,7 @@ export class Game {
   /** The picture and words showing now: a story picture, then the problem's, then the thanks. */
   storyNow() {
     const s = this.story, stop = s.stop;
-    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks, t0: s.t0 };
+    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks(this.playerName), t0: s.t0 };
     const sc = s.scenes[s.idx];
     if (sc) return { picture: sc.picture, who: sc.who ? stop.who : null, text: sc.text, t0: s.t0 };
     return { picture: stop.problemPicture, art: s.problem.art, who: stop.who, text: s.problem.say, t0: s.t0 };
@@ -654,7 +657,8 @@ export class Game {
     }
     // Milestones
     const next = MILESTONES[this.milestone + 1];
-    if (next && this.points >= next.pts) {
+    // a fast pilot can earn the next place before the last flyby is over: it waits until the pane is clear
+    if (next && this.points >= next.pts && !this.flyby) {
       if (STOPS[next.stop]) return this.startApproach(STOPS[next.stop]);
       this.milestone++;
       this.score += 100 * this.milestone;
@@ -798,6 +802,7 @@ export class Game {
       else if (this.phase === 'docked') v.station = { k: 1, away: 0 };
       else if (this.stationAway != null) v.station = { k: 1, away: this.stationAway };
       if (this.flyby) v.flyby = { key: this.flyby.key, p: this.flyby.t / TUNING.flybySecs };
+      if (this.phase === 'space' && next?.flyby) v.warm = next.flyby; // get the next big body ready on the way
       if (this.phase === 'space' && next && this.milestone >= 0 && !next.stop && !next.flyby) {
         const prev = MILESTONES[this.milestone];
         const f = clamp((this.shownPoints - prev.pts) / (next.pts - prev.pts));

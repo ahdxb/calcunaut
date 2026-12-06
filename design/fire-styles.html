@@ -27,7 +27,7 @@
 <h1>Engine fire styles</h1>
 <p>Each design burns, lights and lifts off in its own way, to match how it drops its boosters. Pick a moment to compare them side by side (all of this is the real game scene).</p>
 <p id="nofile" style="display:none;color:#ff8a8a;font-weight:600">The rockets need a web server (browsers block the game code when a page is opened straight from disk). Run <code>python3 -m http.server 8123</code> in the project folder and open <code>http://localhost:8123/design/fire-styles.html</code>.</p>
-<script>if (location.protocol === 'file:') document.getElementById('nofile').style.display = 'block';</script>
+<script>if (!/^https?:$/.test(location.protocol)) document.getElementById('nofile').style.display = 'block'; // opened from disk</script>
 <div class="bar" id="bar"></div>
 <div class="row" id="row"></div>
 <script type="module">

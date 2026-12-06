@@ -18,14 +18,15 @@ export const ROCKETS = [
   { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'starship', name: 'Starship', unlock: 3 }, // Mars
-  { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
-  { id: 'kraken', name: 'Kraken', unlock: 5 }, // Saturn
-  { id: 'checker', name: 'Checkers', unlock: 6 }, // Uranus
-  { id: 'prism', name: 'Prism', unlock: 7 }, // Neptune
-  { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
-  { id: 'nova', name: 'Nova', unlock: 9 }, // Voyager 1
-  { id: 'shuttle', name: 'Space Shuttle', unlock: 10 }, // Proxima Centauri
-  { id: 'sentinel', name: 'Sentinel', unlock: 10 }, // Proxima Centauri too: the last milestone gives two
+  // (the Asteroid Belt, 4, gives none)
+  { id: 'heavy', name: 'Heavy Lifter', unlock: 5 }, // Jupiter
+  { id: 'kraken', name: 'Kraken', unlock: 6 }, // Saturn
+  { id: 'checker', name: 'Checkers', unlock: 7 }, // Uranus
+  { id: 'prism', name: 'Prism', unlock: 8 }, // Neptune
+  { id: 'apollo', name: 'Saturn V', unlock: 9 }, // Pluto
+  { id: 'nova', name: 'Nova', unlock: 10 }, // Voyager 1
+  { id: 'shuttle', name: 'Space Shuttle', unlock: 11 }, // Proxima Centauri
+  { id: 'sentinel', name: 'Sentinel', unlock: 11 }, // Proxima Centauri too: the last milestone gives two
 ];
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];

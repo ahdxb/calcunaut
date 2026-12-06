@@ -2,9 +2,12 @@
 
 const KEY = 'calcunaut.v1';
 const MAX_RECORDS = 300;
+// Saved milestone numbers index MILESTONES in js/game.js. Set 2 put the Asteroid Belt in at 4, so a save
+// from set 1 moves everything from Jupiter on up one.
+const MILESTONE_SET = 2;
 
 function blank() {
-  return { players: [], records: {}, boardForget: [], feedbackOut: [], feedbackForget: [], settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto', feedback: false, feedbackKey: null } };
+  return { milestoneSet: MILESTONE_SET, players: [], records: {}, boardForget: [], feedbackOut: [], feedbackForget: [], settings: { muted: false, music: true, lastPlayer: 'guest', lastLevel: 'laika', theme: 'auto', feedback: false, feedbackKey: null } };
 }
 
 let state = load();
@@ -14,6 +17,12 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blank();
     const s = JSON.parse(raw);
+    if (!s.milestoneSet) {
+      const up = (i) => (i >= 4 ? i + 1 : i);
+      for (const p of s.players || []) if (p.maxMilestone != null) p.maxMilestone = up(p.maxMilestone);
+      for (const list of Object.values(s.records || {})) for (const r of list) if (r.milestoneIdx != null) r.milestoneIdx = up(r.milestoneIdx);
+      s.milestoneSet = MILESTONE_SET;
+    }
     return { ...blank(), ...s, settings: { ...blank().settings, ...(s.settings || {}) } };
   } catch {
     return blank();
