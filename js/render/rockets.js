@@ -257,7 +257,7 @@ function vtext(b, text, cx, cy, col) {
   if (!CU || S < 2.6) return;
   const x0 = Math.round(cx * S - 2.5), yb = Math.round(cy * S + text.length * 2);
   [...text].forEach((ch, i) => GLYPHS[ch].forEach((row, gy) => [...row].forEach((v, gx) => {
-    if (v === '1') b.px(x0 + gy, yb - i * 4 - (2 - gx) - 1, col);
+    if (v === '1') b.px(x0 + gy, yb - i * 4 - gx - 1, col); // reading upward: a letter's left side is at its bottom
   })));
 }
 
@@ -560,8 +560,8 @@ function tin(T, paint) {
 }
 
 /**
- * Heavy Lifter: a tall orange core with two fat white boosters (parts 0 and 4), strapped on with struts, and a cluster of
- * three main engines (1, 2 and 3) that burn on after the boosters have gone.
+ * Heavy Lifter: a tall orange core with two fat white boosters (parts 0 and 4), braced to it, and a cluster of three main
+ * engines (1, 2 and 3) that burn on after the boosters have gone. The top is a smooth rounded capsule with no tower and no windows.
  */
 function heavy(T, paint) {
   const o = T('#14141e');
@@ -572,66 +572,84 @@ function heavy(T, paint) {
   const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
   const Rd = ['#a02020', '#c83030', '#e84848', '#ff8080'].map(T);
   const c = nb();
-  lathe(c, 19, 0, 8, (r) => (r === 2 || r === 3 ? 4 : 2), (r) => (r === 0 ? Rd : G)); // escape tower
-  lathe(c, 19, 8, 6, (r) => 4 + r * 1.2, () => Wt); // capsule
-  if (!fine()) c.set(17, 11, K[1]);
+  // An engine bell: a grey collar, then a flared steel bell, ribbed, with a dark mouth
+  const bell = (b, cx, y0, h, w0, w1) => {
+    lathe(b, cx, y0, h, (r) => w0 + ((w1 - w0) * r) / Math.max(1, h - 1), (r) => (r < 1 ? G : E));
+    if (CU) {
+      const sh = shifter(E, G);
+      ribs(b, sh, cx, y0 + 1, y0 + h);
+      if (fine()) touch(b, cx - w1 / 2, y0 + h - 1.5, cx + w1 / 2, y0 + h, (gx, gy, X, Yp, v) => (sh.in(v, E) && Math.abs(gx - cx) < (w1 - 1.8) / 2 ? E[0] : null));
+    }
+  };
+  lathe(c, 19, 2, 12, (r) => 10 * Math.pow(Math.sin(((r + 1) / 12) * Math.PI / 2), 0.6), () => Wt); // the capsule: a smooth dome, no tip and no windows
   lathe(c, 19, 14, 2, () => 10, () => K);
-  lathe(c, 19, 16, 6, (r) => 10 + r * 0.4, () => Wt);
-  lathe(c, 19, 22, 14, () => 12, (r, n) => ((r >= 1 && r < 6 && n < 0) || (r >= 6 && r < 11 && n >= 0) ? K : Wt)); // roll pattern
-  lathe(c, 19, 36, 3, () => 12, () => K);
-  lathe(c, 19, 39, 25, () => 12, (r) => (r % 8 === 7 ? [O[0], O[0], O[1], O[2]] : O)); // fuel tank
+  lathe(c, 19, 16, 4, (r) => 10 + r * 0.65, () => Wt);
+  lathe(c, 19, 20, 17, () => 12, (r, n) => ((r >= 1 && r < 8 && n < 0) || (r >= 8 && r < 15 && n >= 0) ? K : Wt)); // roll pattern
+  lathe(c, 19, 37, 3, () => 12, () => K);
+  lathe(c, 19, 40, 24, () => 12, (r) => (r % 8 === 7 ? [O[0], O[0], O[1], O[2]] : O)); // fuel tank
   lathe(c, 19, 64, 4, () => 12, () => K);
-  lathe(c, 15, 68, 5, (r) => 3 + r * 0.4, () => E);
-  lathe(c, 23, 68, 5, (r) => 3 + r * 0.4, () => E);
-  lathe(c, 19, 68, 5, (r) => 4 + r * 0.6, () => E);
-  // A booster: a black-tipped nose, a long white body, a dark skirt and a bell, with two struts to the tank
+  bell(c, 15, 68, 5, 2.6, 3.8);
+  bell(c, 23, 68, 5, 2.6, 3.8);
+  bell(c, 19, 68, 5, 3.4, 4.6);
+  // A booster: a black-tipped nose, a long white body, a dark skirt and a bell, with two braces to the core
   const srb = (cx, d) => {
     const b = nb();
-    lathe(b, cx, 12, 10, (r) => 9 * Math.sqrt(Math.max(0, 1 - ((9.5 - r) / 10.5) ** 2)), (r) => (r < 2 ? K : Wt));
-    lathe(b, cx, 22, 41, () => 9, (r) => (r >= 25 && r < 27 ? K : r >= 36 && r < 38 ? [Rd[0], Rd[1], Rd[2], Rd[3]] : Wt));
-    lathe(b, cx, 63, 3, () => 11, () => K);
-    lathe(b, cx, 66, 3, (r) => 5 + r, () => E);
-    for (const y of [30, 55]) for (const x of d > 0 ? [11, 12] : [25, 26]) { b.set(x, y, K[3]); b.set(x, y + 1, K[1]); b.set(x, y + 2, K[0]); }
+    lathe(b, cx, 16, 10, (r) => 9 * Math.sqrt(Math.max(0, 1 - ((9.5 - r) / 10.5) ** 2)), (r) => (r < 2 ? K : Wt));
+    lathe(b, cx, 26, 37, () => 9, (r) => (r >= 21 && r < 23 ? K : r >= 32 && r < 34 ? [Rd[0], Rd[1], Rd[2], Rd[3]] : Wt));
+    lathe(b, cx, 63, 3, (r) => 9.6 + r * 0.8, () => K);
+    bell(b, cx, 66, 5, 4.6, 7.4);
+    // Two braces to the core: round steel bars with a clamp round the booster; the core end hides under a plate on the core
+    for (const y of [30, 55]) {
+      if (!fine()) { for (const x of d > 0 ? [11, 12] : [25, 26]) { b.set(x, y, K[3]); b.set(x, y + 1, K[1]); b.set(x, y + 2, K[0]); } continue; }
+      const xa = cx + d * 4.3, xb = d > 0 ? 14 : 24, yc = y + 1.2;
+      area(b, Math.min(xa, xb), yc - 1, Math.max(xa, xb), yc + 1, (gx, gy) => {
+        const t = (gy - yc) / 0.9;
+        return Math.abs(t) > 1 ? null : t < -0.5 ? G[3] : t < 0.1 ? G[2] : t < 0.6 ? G[1] : G[0];
+      });
+      area(b, cx + d * 3.6 - 0.7, yc - 1.5, cx + d * 3.6 + 0.7, yc + 1.5, (gx, gy) => ((gy - yc) < -0.6 ? E[3] : (gy - yc) < 0.4 ? E[2] : E[1])); // the clamp
+    }
     if (CU) {
       const sh = shifter(Wt, K, E, Rd);
       seams(b, sh, 0, W, [36, 44, 51], [Wt]);
       rivets(b, sh, 0, W, [26.7, 37.7, 44.7]);
       stringers(b, sh, 0, 63, W, 66, 0.8);
-      ribs(b, sh, cx, 66, 69);
       frost(b, T, sh, 0, 40, W, 62, 5 + cx, [Wt], 0.66);
     }
     return b;
   };
   if (CU) {
     const sh = shifter(Wt, K, O, G, E, Rd);
-    // Two little windows on the capsule
-    if (fine()) for (const wx of [17.3, 19.9])
-      touch(c, wx - 0.6, 10.2, wx + 0.6, 11.4, (gx, gy) => (gx < wx - 0.25 && gy < 10.6 ? K[3] : K[1]));
-    // A lattice escape tower
-    if (fine()) touch(c, 0, 4, W, 8, (gx, gy, X, Yp, v) => (sh.in(v, G) && (X + Yp) % 3 && (X - Yp + 999) % 3 ? sh(v, -1) : null));
-    seams(c, sh, 0, W, [19], [Wt]);
-    rivets(c, sh, 0, W, [16.7, 21.4, 22.6, 35.4]);
-    stringers(c, sh, 0, 36, W, 39, 0.8);
+    // The plates where the booster braces are bolted on
+    if (fine()) {
+      for (const px of [13, 25]) for (const py of [31.2, 56.2]) area(c, px - 0.8, py - 1.8, px + 0.8, py + 1.8, (gx, gy) => {
+        const lx = gx - (px - 0.8), ly = gy - (py - 1.8), e = 1 / S;
+        if ((lx < e || lx > 1.6 - e) && (ly < e || ly > 3.6 - e)) return null;
+        if (lx < e || lx > 1.6 - e || ly < e || ly > 3.6 - e) return E[0];
+        if (Math.hypot(gx - px, Math.abs(gy - py) - 1.1) < 0.28) return G[3];
+        return ly < 1 ? G[3] : ly < 2.4 ? G[2] : G[1];
+      });
+    }
+    seams(c, sh, 0, W, [8, 19], [Wt]);
+    rivets(c, sh, 0, W, [16.7, 19.4, 20.6, 36.4]);
+    stringers(c, sh, 0, 37, W, 40, 0.8);
     stringers(c, sh, 0, 64, W, 68, 0.8);
     // The tank's foam, mottled, with frost on it, a feed line down its side and the game's name
-    if (fine()) touch(c, 0, 39, W, 64, (gx, gy, X, Yp, v) => {
-      if (!sh.in(v, O) || Math.floor(gy - 39) % 8 === 7) return null; // not on the ribs
+    if (fine()) touch(c, 0, 40, W, 64, (gx, gy, X, Yp, v) => {
+      if (!sh.in(v, O) || Math.floor(gy - 40) % 8 === 7) return null; // not on the ribs
       const f = fbm(gx * 1.4, gy * 0.9, 11, 2);
       return f > 0.64 ? sh(v, 1) : f < 0.36 ? sh(v, -1) : null;
     });
-    frost(c, T, sh, 0, 40, W, 63, 13, [O], 0.6);
+    frost(c, T, sh, 0, 41, W, 63, 13, [O], 0.6);
     if (fine()) {
-      touch(c, 23.3, 39.4, 24.5, 64, (gx) => (gx < 23.7 ? O[3] : gx < 24.1 ? O[2] : O[0]));
+      touch(c, 23.3, 40.4, 24.5, 64, (gx) => (gx < 23.7 ? O[3] : gx < 24.1 ? O[2] : O[0]));
       for (const by of [44, 50, 56]) touch(c, 22.9, by, 24.9, by + 0.5, () => K[2]);
     }
     vtext(c, 'CALCUNAUT', 18.4, 51.5, O[0]);
-    for (const cx of [15, 19, 23]) ribs(c, sh, cx, 68, 73);
   }
   return {
     parts: [srb(6, 1), nb(), c, nb(), srb(32, -1)],
     nozzles: [{ x: 6, y: 70, w: 5 }, { x: 15, y: 73, w: 3 }, { x: 19, y: 73, w: 5 }, { x: 23, y: 73, w: 3 }, { x: 32, y: 70, w: 5 }],
     sep: 'chute',
-    tower: 8,
     o,
   };
 }

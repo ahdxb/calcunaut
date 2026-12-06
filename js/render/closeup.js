@@ -209,7 +209,7 @@ export function classicCloseup(R, s, frost, helmet) {
   if (s >= 2.6) {
     const x0 = Math.floor((19 + OX) * s - 2.5), yb = Math.round((35.6 + OY) * s) + 18;
     [...'CALCUNAUT'].forEach((ch, i) => GLYPHS[ch].forEach((row, gy) => [...row].forEach((v, gx) => {
-      if (v === '1') core.set(x0 + gy, yb - i * 4 - (2 - gx) - 1, R.accSh);
+      if (v === '1') core.set(x0 + gy, yb - i * 4 - gx - 1, R.accSh); // reading upward: a letter's left side is at its bottom
     })));
   }
 
