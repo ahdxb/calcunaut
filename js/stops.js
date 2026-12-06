@@ -23,21 +23,21 @@ export const STOPS = {
     name: 'Special delivery',
     hint: 'Dock at the Space Station and help its crew.',
     fact: 'The International Space Station flies about 400 km above the Earth. Cargo ships bring its crew air, water and food.',
-    who: 'COMMANDER MAYA',
+    who: 'Commander Maya',
     story: (first) => [
-      ...(first ? [{ picture: 'hatch', text: 'DOCKING COMPLETE. THE HATCH SWINGS OPEN. SOMEONE IS WAITING...' }] : []),
-      { picture: 'face', who: true, text: first ? 'WELCOME ABOARD CALCUNAUT! YOU ARRIVE JUST IN TIME.' : 'GOOD TO SEE YOU AGAIN CALCUNAUT! WE NEED YOUR HELP.' },
+      ...(first ? [{ picture: 'hatch', text: 'Docking complete. The hatch swings open. Someone is waiting...' }] : []),
+      { picture: 'face', who: true, text: first ? 'Welcome aboard, Calcunaut! You arrived just in time.' : 'Good to see you again, Calcunaut! We need your help.' },
     ],
     problemPicture: 'cargo',
-    thanks: 'PERFECT! THANK YOU CALCUNAUT!',
-    skipped: 'NEXT TIME THEN. FLY SAFE CALCUNAUT!',
+    thanks: 'Perfect! Thank you, Calcunaut.',
+    skipped: 'Next time, then. Fly safe, Calcunaut!',
     stamp: ['ISS', '400'],
     later: { main: '3 DAYS LATER...', sub: '384 400 KM FROM HOME', clock: 'DAY 3' },
     problems: {
       laika() {
         const need = R(6, 10), have = R(2, need - 2);
         return {
-          say: `WE NEED ${need} AIR TANKS. WE ONLY HAVE ${have}!`,
+          say: `We need ${need} air tanks. We only have ${have}!`,
           text: `The station needs ${need} air tanks. It has ${have}. How many more tanks must you unload?`,
           answer: need - have,
           hints: ['Count the empty places on the rack.', `${have} + ? = ${need}`],
@@ -48,7 +48,7 @@ export const STOPS = {
       gagarin() {
         const have = R(6, 11), bring = R(5, 9), used = R(3, 6);
         return {
-          say: `YOU BRING ${bring} TANKS? GOOD. WE USE ${used} TODAY.`,
+          say: `You brought ${bring} tanks? Good. We use ${used} today.`,
           text: `The station has ${have} air tanks. You unload ${bring} more. Then the crew uses ${used}. How many tanks are left?`,
           answer: have + bring - used,
           hints: ['Do it in two steps. First add the new tanks.', `${have} + ${bring} = ${have + bring}. Now take away ${used}.`],
@@ -59,7 +59,7 @@ export const STOPS = {
       tereshkova() {
         const crates = R(3, 6), per = pick([4, 5, 6, 8]), have = R(5, 12);
         return {
-          say: `${crates} CRATES OF ${per}! AND ${have} ON OUR RACK.`,
+          say: `${crates} crates of ${per}! And ${have} on our rack.`,
           text: `You bring ${crates} crates. Each crate holds ${per} air tanks. The station already has ${have}. How many tanks does it have now?`,
           answer: crates * per + have,
           hints: ['First find how many tanks are in the crates.', `${crates} × ${per} = ${crates * per}. Now add the ${have} on the rack.`],
@@ -70,7 +70,7 @@ export const STOPS = {
       armstrong() {
         const crew = pick([4, 6, 8]), days = pick([12, 15, 18, 24, 30]);
         return {
-          say: 'HOW MANY TANKS FOR THE NEXT CREW? HELP US PLAN!',
+          say: 'How many tanks for the next crew? Help us plan!',
           text: `One air tank lasts one astronaut 3 days. ${crew} astronauts will stay ${days} days. How many tanks do they need?`,
           answer: (crew * days) / 3,
           hints: [`How many tanks does one astronaut need for ${days} days?`, `${days} ÷ 3 = ${days / 3} tanks each. Now multiply by ${crew} astronauts.`],
@@ -81,7 +81,7 @@ export const STOPS = {
       musk() {
         const [crew, d] = pick([[6, 4], [3, 2]]), tanks = 4 * R(6, 12), kept = (tanks * 3) / 4;
         return {
-          say: 'WE KEEP A QUARTER IN RESERVE. HOW LONG WILL THE REST LAST?',
+          say: 'We keep a quarter in reserve. How long will the rest last?',
           text: `You deliver ${tanks} air tanks. The crew keeps 25% in reserve. One tank lasts one astronaut ${d} days. For how many days can the other tanks supply a crew of ${crew}?`,
           answer: (kept * d) / crew,
           hints: ['First take away the reserve: 25% is one quarter.', `${kept} tanks × ${d} days = ${kept * d} days for one astronaut. Share them between ${crew}.`],
@@ -92,7 +92,7 @@ export const STOPS = {
       quill() {
         const crates = pick([12, 14, 15, 16]), per = pick([12, 15, 18]), total = crates * per;
         return {
-          say: 'WE USE 3 TANKS EVERY 2 DAYS. HOW LONG WILL THIS LAST?',
+          say: 'We use 3 tanks every 2 days. How long will this last?',
           text: `You deliver ${crates} crates of ${per} air tanks. The crew uses 3 tanks every 2 days. How many days will the delivery last?`,
           answer: (total * 2) / 3,
           hints: [`First the total: ${crates} × ${per}.`, `${total} tanks. Every 3 tanks give 2 days: divide by 3, then double.`],

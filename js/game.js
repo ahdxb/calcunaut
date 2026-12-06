@@ -121,6 +121,7 @@ export class Game {
     this.stop = null; // the stop being approached or visited
     this.story = null; // its story: { stop, scenes, idx, t0, state: 'story' | 'problem' | 'solved', problem, tries, hints, ... }
     this.stationAway = null; // how far the station has drifted off since leaving a stop, in pixels
+    this.spaceAt = null;
     this.flyby = null; // { key, t } while flying over a big body
     this.speedBoost = 0;
     this.stops = 0; // time stops held
@@ -340,6 +341,7 @@ export class Game {
   }
 
   startSpace() {
+    this.spaceAt = this.time;
     this.setPhase('space');
     this.field = 1;
     this.locked = false;
@@ -393,7 +395,7 @@ export class Game {
   /** The picture and words showing now: a story picture, then the problem's, then the thanks. */
   storyNow() {
     const s = this.story, stop = s.stop;
-    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks, t0: s.solvedAt };
+    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks, t0: s.t0 };
     const sc = s.scenes[s.idx];
     if (sc) return { picture: sc.picture, who: sc.who ? stop.who : null, text: sc.text, t0: s.t0 };
     return { picture: stop.problemPicture, art: s.problem.art, who: stop.who, text: s.problem.say, t0: s.t0 };
@@ -403,10 +405,10 @@ export class Game {
   storyTap() {
     const s = this.story;
     if (this.phase !== 'story' || this.paused || !s) return;
-    if (s.state === 'solved') { if (this.time - s.solvedAt > 0.6) this.endStory(); return; }
-    if (s.state !== 'story') return;
+    if (s.state === 'problem') return;
     const now = this.storyNow();
     if (this.time - now.t0 < now.text.length / CPS + TUNING.storyLead) { s.t0 = this.time - 60; return; }
+    if (s.state === 'solved') { this.endStory(); return; }
     if (s.idx < s.scenes.length) { s.idx++; s.t0 = this.time; sfx.key(); }
   }
 
@@ -443,7 +445,7 @@ export class Game {
     const s = this.story;
     s.state = 'solved';
     s.skipped = skipped;
-    s.solvedAt = this.time;
+    s.solvedAt = s.t0 = this.time;
     if (skipped) sfx.key();
     else {
       sfx.unlock();
@@ -780,7 +782,8 @@ export class Game {
       v.boosters = this.sputter.map((s, i) => !(s > 0 && ((this.time * 12) | 0) % 2 === 0) || i === 2);
       v.crashT = this.phase === 'crash' ? this.phaseT : 0;
     } else {
-      v.sepT = this.phase === 'separation' ? this.phaseT / this.separationSecs : 1;
+      v.spaceAge = this.spaceAt == null ? undefined : this.time - this.spaceAt;
+      v.sepT = this.phase === 'separation' ? this.phaseT / this.separationSecs : 1 + (v.spaceAge ?? 0) / this.separationSecs;
       v.towerT = this.towerAt === null ? -1 : this.time - this.towerAt;
       v.field = this.field;
       v.fieldFlash = this.fieldFlash;

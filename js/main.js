@@ -15,7 +15,7 @@ import { scaledURL } from './render/pixel.js';
 import * as hangar from './hangar.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
-import { STOP_LIST } from './stops.js';
+import { CPS, STOP_LIST } from './stops.js';
 import { stampURL } from './render/story.js';
 import * as board from './leaderboard.js';
 import * as feedback from './feedback.js';
@@ -90,6 +90,7 @@ new ResizeObserver(() => {
 
 function show(v) {
   view = v;
+  if (v !== 'game') $('app').classList.remove('time-skip');
   for (const id of ['view-home', 'view-game', 'view-progress', 'view-board', 'view-hangar']) $(id).hidden = id !== 'view-' + v;
   $('trivia').hidden = v !== 'home';
   if (v !== 'hangar' && stopHangarShow) { stopHangarShow(); stopHangarShow = null; }
@@ -683,44 +684,68 @@ const ui = {
  * hints and a way to skip. s = the game's story state (null once the stop is over); miss = a wrong answer just now.
  */
 function showStory(s, miss) {
-  const on = !!s, prob = on && s.state !== 'story', solved = on && s.state === 'solved';
+  const on = !!s, prob = s?.state === 'problem', solved = s?.state === 'solved';
+  const cinematic = on && !prob;
+  const entered = cinematic && !$('app').classList.contains('cinematic');
+  $('app').classList.toggle('cinematic', cinematic);
+  $('dialogue').hidden = !on;
+  $('dialogue-pause').hidden = !cinematic;
+  $('dialogue-next').hidden = !cinematic;
+  $('dialogue-next').textContent = solved ? 'FLY ON ▸' : 'CONTINUE ▸';
+  $('dialogue-reward').hidden = !solved;
+  if (solved) {
+    $('dialogue-reward').textContent = s.skipped ? 'Shield full · No logbook stamp' :
+      `Shield full · +${s.bonus} points${s.newStamp ? ' · New logbook stamp!' : ''}`;
+  }
+  if (entered) $('dialogue-next').focus({ preventScroll: true });
+  if (!on) $('dialogue-announce').textContent = '';
   $('g-time').hidden = on;
-  $('g-calm').hidden = !on;
+  $('g-calm').hidden = !prob;
+  $('g-card').hidden = cinematic;
+  keypad.hidden = cinematic;
   $('g-card').classList.toggle('story', on);
-  $('s-label').hidden = $('s-problem').hidden = !on;
+  $('s-label').hidden = $('s-problem').hidden = !prob;
   $('g-qline').hidden = fbEl.hidden = on;
   $('s-hint').hidden = $('s-row').hidden = !prob;
-  ansEl.classList.toggle('dim', on && !prob);
   ansEl.classList.remove('ok', 'bad');
   if (!on) { setInput(''); return; }
-  keypad.classList.toggle('locked', s.state !== 'problem');
+  keypad.classList.toggle('locked', !prob);
   const [label, note] = $('s-label').children;
-  label.textContent = prob ? 'MISSION PROBLEM' : 'STORY';
-  note.textContent = prob ? 'NO TIMER' : '';
-  $('s-problem').textContent = prob ? s.problem.text : 'Tap the picture to read on.';
-  if (!prob || miss || (solved && s.skipped)) setInput('');
+  label.textContent = 'MISSION PROBLEM';
+  note.textContent = 'NO TIMER';
+  $('s-problem').textContent = s.problem.text;
+  if (!prob || miss) setInput('');
   if (miss) {
     ansEl.classList.add('bad');
     setTimeout(() => ansEl.classList.remove('bad'), 320);
   }
   if (!prob) return;
-  ansEl.classList.toggle('ok', solved && !s.skipped);
   const h = $('s-hint');
-  h.className = 'hint' + (solved ? ' ok' : '');
   h.replaceChildren();
   const say = (lead, strong, tail = '') => { const b = document.createElement('b'); b.textContent = strong; h.append(lead, b, tail); };
-  if (solved) h.textContent = s.skipped ? 'Skipped. No stamp this time.' : `Shield full · +${s.bonus} points${s.newStamp ? ' · new logbook stamp!' : ''}`;
-  else if (s.hints >= 3) say('', s.problem.solution, ' Type the answer to fly on.');
+  if (s.hints >= 3) say('', s.problem.solution, ' Type the answer to fly on.');
   else if (s.hints > 0) say('Hint: ', s.problem.hints[s.hints - 1]);
   else if (s.tries) h.textContent = 'Not quite. Try again, or ask for a hint.';
-  $('btn-hint').hidden = solved || s.hints >= 3;
+  $('btn-hint').hidden = s.hints >= 3;
   $('btn-hint').textContent = s.hints >= 2 ? 'SHOW ME' : s.hints ? 'ANOTHER HINT' : 'HINT';
-  $('btn-skip').hidden = solved;
-  $('btn-fly').hidden = !solved;
 }
+
+function updateDialogue(s) {
+  const speaker = $('dialogue-speaker');
+  speaker.hidden = !s.who;
+  if (s.who && speaker.textContent !== s.who) speaker.textContent = s.who;
+  const announcement = s.who ? `${s.who}. ${s.text}` : s.text;
+  const live = $('dialogue-announce');
+  if (live.textContent !== announcement) live.textContent = announcement;
+  const line = $('dialogue-line');
+  const typed = s.text.slice(0, Math.floor(Math.max(0, s.age) * CPS));
+  if (line.textContent !== typed) line.textContent = typed;
+}
+
 $('btn-hint').onclick = () => game && game.storyHint();
 $('btn-skip').onclick = () => game && game.storySkip();
-$('btn-fly').onclick = () => game && game.storyTap();
+$('dialogue-next').onclick = () => game && game.storyTap();
+$('dialogue-pause').onclick = () => togglePause(true);
 // At a stop, a tap on the picture reads on
 canvas.addEventListener('pointerdown', () => { if (view === 'game' && game) game.storyTap(); });
 
@@ -857,6 +882,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) keypad.addEvent
 document.addEventListener('keydown', (e) => {
   if (!$('modal-player').hidden || !$('modal-feedback').hidden) return;
   if (view !== 'game' || !game) return;
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('#dialogue-next, #dialogue-pause, #overlay-pause button')) return;
   if (/^[0-9]$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('del');
   else if (e.key === 'Enter') { if (game.phase === 'story' && game.story?.state !== 'problem') game.storyTap(); else press('go'); }
@@ -1033,6 +1059,9 @@ function togglePause(on) {
   if (!game || game.over) return;
   game.paused = on;
   setPauseOverlay(on);
+  if (!$('dialogue-pause').hidden) {
+    $(on ? 'btn-resume' : $('dialogue-next').hidden ? 'dialogue-pause' : 'dialogue-next').focus({ preventScroll: true });
+  }
   engine(on ? 0 : 0.4);
 }
 
@@ -1586,15 +1615,31 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 if (new URLSearchParams(location.search).has('debug')) window.calcunaut = { get game() { return game; }, scene };
 
 let last = performance.now();
+let fullStoryStage = false;
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
   if (scene.padBack) {
     if (game && view === 'game') {
       game.update(dt);
-      scene.render(t, game.view());
+      const state = game.view();
+      const timeSkip = state.phase === 'later';
+      $('app').classList.toggle('time-skip', timeSkip);
+      const fullStage = timeSkip || $('app').classList.contains('cinematic');
+      if ($('dialogue-pause').hidden === fullStage) $('dialogue-pause').hidden = !fullStage;
+      if (fullStoryStage !== fullStage) {
+        fullStoryStage = fullStage;
+        fitStage();
+        if (!fullStage) fitQuestion();
+      }
+      if (state.story) {
+        updateDialogue(state.story);
+        state.story.externalCaption = true;
+      }
+      scene.render(t, state);
       updateStatus();
     } else {
+      if (fullStoryStage) { fullStoryStage = false; fitStage(); }
       scene.render(t, { phase: 'home', boosters: [false, false, false, false, false], rocket: view === 'home' ? homeInfo : null, hangarNew: view === 'home' && hangarNew });
     }
   }

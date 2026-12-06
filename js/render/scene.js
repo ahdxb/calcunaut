@@ -32,6 +32,8 @@ const PUFF_R = [3, 4, 5, 6, 7, 9];
 const DARK_R = [4, 6, 8, 10];
 const DARK_SMOKE = ['#8a8a96', '#5a5a66', '#3a3a44'];
 const TOWER_SECS = 1.4; // how long the escape tower takes to fly away once jettisoned
+const SPACE_ENTRY_SECS = 1.1;
+const DEPARTURE_SECS = 2.2;
 // Pixel offsets of a small (r=1) and a larger (r=2) bubble outline
 const BUBBLE_RINGS = [1, 2].reduce((m, r) => {
   m[r] = [];
@@ -113,6 +115,8 @@ export class Scene {
     this.H = canvas.height;
     this.particles = [];
     this.sepDone = {}; // one-off effects already fired during this separation
+    this.flightView = null;
+    this.spaceScroll = 0;
     this.banners = [];
     this.flashA = 0;
     this.flashColor = '#ffffff';
@@ -138,6 +142,7 @@ export class Scene {
     this.hangarOpen = 0; // how far the hangar's doors are open (0..1) on the home screen
     this.hangarTarget = 0;
     this.skyVariant = -1; // the sky behind the hangar doors (see drawHangar)
+    Story.preloadPictures();
   }
 
   resize(w, h) {
@@ -1314,6 +1319,13 @@ export class Scene {
     switch (v.phase) {
       case 'home':
       case 'pad':
+        if (this.flightView) {
+          this.flightView = null;
+          this.sepDone = {};
+          this.spaceScroll = 0;
+        }
+        this.drawPadPhase(t, v);
+        break;
       case 'liftoff':
       case 'abort':
         this.drawPadPhase(t, v);
@@ -1351,8 +1363,14 @@ export class Scene {
       this.drawLamps(v.boosters, t, true);
     } else if (v.phase === 'flight') {
       this.drawAltGauge(v.alt, t);
+    } else if (v.phase === 'separation' && this.flightView && v.sepT < 0.3) {
+      c.globalAlpha = 1 - ease(clamp(v.sepT / 0.3));
+      this.drawAltGauge(this.flightView.alt, t);
+      c.globalAlpha = 1;
     } else if (v.phase === 'space' || v.phase === 'approach') {
+      c.globalAlpha = ease(clamp((v.spaceAge ?? SPACE_ENTRY_SECS) / SPACE_ENTRY_SECS));
       this.drawShieldBar(v.field, t);
+      c.globalAlpha = 1;
     }
     this.drawBanners(t);
     if (this.flashA > 0.01) {
@@ -1672,7 +1690,7 @@ export class Scene {
    * Everything in the world scrolls from the one camera altitude, each layer at its own depth, so
    * the scenery always moves the way the rocket really goes: down while climbing, up while falling.
    */
-  drawFlightPhase(t, v) {
+  drawFlightBackground(t, v) {
     const { ctx: c, W, H, P } = this;
     const alt = clamp(v.alt);
     const pxPerKm = (H * 1.05) / 28; // ground depth: the ground has dropped off screen by 28 km
@@ -1730,6 +1748,13 @@ export class Scene {
       const y = ((((i * 53 + cam * 3) % (H + 30)) + H + 30) % (H + 30)) - 15;
       c.fillRect(x, Math.round(y), 1, len);
     }
+    return drop;
+  }
+
+  drawFlightPhase(t, v) {
+    const { W, H, ctx: c } = this;
+    if (v.phase === 'flight') this.flightView = v;
+    const drop = this.drawFlightBackground(t, v);
     const sway = Math.round(Math.sin(t / 500) * 2);
     let rx = W / 2 - 19 + sway;
     let ry = this.flightY - (v.climb || 0) * H * 0.1;
@@ -1754,43 +1779,66 @@ export class Scene {
     this.drawRocket(rx, ry, v.boosters, t, 12 + Math.round((v.speed ?? 0.5) * 10), false, true);
   }
 
-  /** v: { sepT 0..1 (separation), field 0..1, boosters, meteors, planets, speed } */
+  /** sepT grows past 1 after separation so the detached parts can continue moving. */
   drawSpacePhase(t, v) {
     const { ctx: c, W, H } = this;
     const sep = v.phase === 'separation';
     const sepT = sep ? clamp(v.sepT) : 1;
-    if (sep && sepT < 1) {
-      c.drawImage(this.skyForAltitude(1), 0, 0);
-      c.globalAlpha = ease(sepT);
+    const flight = this.flightView;
+    const skyMix = sep ? ease(clamp(sepT / 0.65)) : 1;
+    if (skyMix < 1) {
+      if (flight) {
+        this.drawFlightBackground(t, { ...flight, phase: 'separation',
+          alt: flight.alt + (1 - flight.alt) * skyMix,
+          altKm: flight.altKm + (100 - flight.altKm) * skyMix,
+        });
+      } else c.drawImage(this.skyForAltitude(1), 0, 0);
     }
+    c.globalAlpha = skyMix;
     c.drawImage(this.spaceLayer, 0, 0);
-    c.globalAlpha = 1;
     const spd = 0.5 + (v.speed ?? 0.5);
     this.spd = v.speed ?? 0.5;
+    this.spaceScroll += this.dt * 1000 * spd;
     this.starLayers.forEach((L, i) => {
-      const off = Math.round((t * [0.004, 0.01, 0.022][i] * spd) % H);
+      const off = Math.round((this.spaceScroll * [0.004, 0.01, 0.022][i]) % H);
       c.drawImage(L, 0, off - H);
       c.drawImage(L, 0, off);
     });
+    c.globalAlpha = 1;
+    const entry = ease(clamp((v.spaceAge ?? SPACE_ENTRY_SECS) / SPACE_ENTRY_SECS));
     if (v.phase === 'space') this.spawnVisitors(t, v);
     this.drawVisitors(t, 'back');
     for (const p of v.planets || []) {
       const cv = this.planet(p.key);
-      c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
+      const y = p.key === 'earth' && entry < 1 ? H + (p.y - cv.height / 2 - H) * entry : p.y - cv.height / 2;
+      c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(y));
     }
-    const sway = Math.round(Math.sin(t / 600) * 2);
+    const settle = sep ? ease(clamp(sepT / 0.45)) : 1;
+    const sway = Math.round((Math.sin(t / 500) * (1 - settle) + Math.sin(t / 600) * settle) * 2);
     if (v.flyby) this.drawFlyby(v.flyby);
     if (v.station) this.drawStation(v.station, sway);
     this.drawVisitors(t, 'front');
-    const rx = W / 2 - 19 + sway, ry = this.flightY;
+    const rx = W / 2 - 19 + sway;
+    const ry = this.flightY - (flight?.climb || 0) * H * 0.1 * (1 - settle);
     this.towerGone = false;
     if (sep) {
+      if (sepT > 0.6) this.planet('earth');
+      if (sepT === 0 && flight) {
+        this.drawRocket(rx, ry, flight.boosters, t, 12 + Math.round(flight.speed * 10), false, true);
+        return;
+      }
       if (this.unfold) { this.drawUnfold(rx, ry, sepT, t); return; }
       this.drawSeparation(rx, ry, sepT, t);
       this.drawRocket(rx, ry, [false, false, true, false, false], t, 16, true, true);
       return;
     }
-    this.sepDone = {};
+    if (v.spaceAge != null && v.spaceAge < DEPARTURE_SECS) {
+      const departure = clamp(v.spaceAge / DEPARTURE_SECS);
+      c.globalAlpha = 1 - ease(clamp((departure - 0.75) / 0.25));
+      if (this.unfold) this.drawUnfoldPieces(rx, ry + H * departure ** 2, 1);
+      else this.drawSeparation(rx, ry, v.sepT, t, H * departure ** 2);
+      c.globalAlpha = 1;
+    } else this.sepDone = {};
     // Once in space, a rocket with an escape tower jettisons it
     const towerT = this.tower && v.towerT >= 0 ? v.towerT : -1;
     this.towerGone = towerT >= 0;
@@ -1808,7 +1856,7 @@ export class Scene {
       this.boom = false;
       this.drawRocket(rx, ry, [false, false, true, false, false], t, 18 + (v.speed ?? 0.5) * 8, true, true);
       if (towerT >= 0 && towerT < TOWER_SECS) this.drawTower(rx, ry, towerT / TOWER_SECS, t);
-      this.drawField(rx + 19, ry + 34, v.field, t, v.fieldFlash || 0);
+      this.drawField(rx + 19, ry + 34, v.field, t, v.fieldFlash || 0, entry);
     }
     for (const m of v.meteors || []) this.drawMeteor(m);
   }
@@ -1845,43 +1893,39 @@ export class Scene {
     c.drawImage(cv, Math.round(W / 2 + R * (0.6 - 0.22 * p) - cv.width / 2), Math.round(-R - 10 + p * (H + 2 * R + 20) - cv.height / 2));
   }
 
-  /**
-   * A stop's story: a painted picture filling the pane, its words typed in a box along the bottom.
-   * s: { seq, picture, mood, art, who, text, age, prompt, stamp } from the game.
-   */
+  /** A brief fade carries one ISS shot into the next. */
   drawStory(t, s) {
     const { ctx: c, W, H } = this;
     this.particles = [];
-    const lines = Story.wrap(s.text, Story.boxChars(W));
-    const typing = s.age > 0 && s.age < Story.typeSecs(lines);
-    let key = s.picture, opts = {};
-    if (s.picture === 'face') {
-      // she blinks now and then, and her mouth moves while her words are typed
-      opts = s.mood === 'joy' ? { eyes: 'joy', mouth: 'grin' } : { eyes: t % 3700 < 140 ? 'closed' : 'open', mouth: typing && ((t / 150) | 0) % 2 ? 'talk' : 'smile' };
-      key = `face:${opts.eyes}:${opts.mouth}`;
-    }
+    const key = s.mood === 'joy' ? 'joy' : s.picture;
     let cv;
     if (s.art) {
-      if (this.storyArt !== s.art) { this.storyArt = s.art; this.storyArtPic = Story.paintPicture(W, H, s.picture, { art: s.art }); }
+      if (this.storyArt !== s.art) {
+        this.storyArtPic = Story.paintPicture(W, H, s.picture, { art: s.art });
+        if (this.storyArtPic) this.storyArt = s.art;
+      }
       cv = this.storyArtPic;
-    } else cv = this.storyPics[key] ||= Story.paintPicture(W, H, s.picture, opts);
-    // a new picture comes in like a blind opening
-    const kind = `${s.seq}:${s.picture}:${s.mood || ''}`;
-    if (!this.storyShown || this.storyShown.kind !== kind) this.storyWipe = { from: this.storyShown && this.storyShown.seq === s.seq ? this.storyShown.cv : null, t0: t };
-    this.storyShown = { kind, seq: s.seq, cv };
-    const q = clamp((t - this.storyWipe.t0) / 380);
-    if (q < 1) {
-      if (this.storyWipe.from) c.drawImage(this.storyWipe.from, 0, 0);
-      else { c.fillStyle = '#0a0818'; c.fillRect(0, 0, W, H); }
-      const hh = Math.ceil(q * 8);
-      for (let y = 0; y < H; y += 8) { const h = Math.min(hh, H - y); c.drawImage(cv, 0, y, W, h, 0, y, W, h); }
-    } else {
-      c.drawImage(cv, 0, 0);
-      Story.drawLabels(c, cv);
-      if (s.stamp) Story.drawStamp(c, 30, 32, s.stamp.age, s.stamp.lines);
+    } else cv = this.storyPics[key] ||= Story.paintPicture(W, H, s.picture, { mood: s.mood });
+    const kind = `${s.seq}:${key}`;
+    if (cv && this.storyShown?.kind !== kind) {
+      this.storyWipe = { from: this.storyShown?.seq === s.seq ? this.storyShown.cv : null, t0: t };
+      this.storyShown = { kind, seq: s.seq, cv };
     }
-    const done = s.age > Story.typeSecs(lines) + 0.4;
-    Story.drawTextBox(c, W, H, s.who, lines, s.age, done ? s.prompt : '', t);
+    if (cv) {
+      const q = ease(clamp((t - this.storyWipe.t0) / 230));
+      if (q < 1 && this.storyWipe.from) c.drawImage(this.storyWipe.from, 0, 0);
+      c.globalAlpha = q;
+      c.drawImage(cv, 0, 0);
+      c.globalAlpha = 1;
+    } else if (this.storyShown?.seq === s.seq) {
+      c.drawImage(this.storyShown.cv, 0, 0);
+    }
+    if (s.stamp) Story.drawStamp(c, 30, 32, s.stamp.age, s.stamp.lines);
+    if (!s.externalCaption) {
+      const lines = Story.wrap(s.text, Story.boxChars(W));
+      const done = s.age > Story.typeSecs(lines) + 0.4;
+      Story.drawTextBox(c, W, H, s.who, lines, s.age, done ? s.prompt : '', t);
+    }
   }
 
   /** Draw side part i centred on (cx, cy), turned by ang, or stretched by (sx, sy) when not turned. */
@@ -1907,7 +1951,7 @@ export class Scene {
    * The side parts leaving the core, k = 0..1 through the separation, in the design's own style (SEP_STYLES
    * in rockets.js). The core itself is drawn afterwards by the caller.
    */
-  drawSeparation(rx, ry, k, t) {
+  drawSeparation(rx, ry, k, t, chaseDrop = 0) {
     const c = this.ctx, style = this.sepStyle;
     const home = (i) => {
       const p = this.parts[i];
@@ -1992,7 +2036,7 @@ export class Scene {
       if (style === 'shuttle' && has(1)) {
         const [tx, ty, , th] = home(1), q = Math.max(0, (k - 0.15) / 0.85);
         if (k > 0.15) this.sepOnce('tankpuff', () => { this.puff(tx - 4, ty + th / 2 - 6, 2); this.puff(tx + 4, ty + th / 2 - 6, 2); });
-        this.drawPart(1, tx + q * q * 14, ty + q * 10 + q * q * 170, q * q * 0.9);
+        this.drawPart(1, tx + q * q * 14, ty + q * 10 + q * q * 170 + chaseDrop, q * q * 0.9);
       }
       if (k > 0.02) this.sepOnce('puff', () => list.forEach((i) => {
         const [hx, hy, , h] = home(i);
@@ -2006,7 +2050,7 @@ export class Scene {
         if (k > kc) {
           const q = (k - kc) / (1 - kc);
           dx += dir * q * 6;
-          dy += q * 30;
+          dy += q * 30 + chaseDrop;
           ang *= Math.max(0, 1 - q * 2.5); // swings upright under the canopy
           this.drawChute(hx + dx, hy + dy - h / 2, Math.min(1, q * 5));
         }
@@ -2019,6 +2063,7 @@ export class Scene {
     if (style === 'drones') {
       // Boosters stay lit and peel off in formation, leaving neon streaks
       const [bright, main, accent] = this.glow || ['#e8ffff', '#6afcff', '#ff5ae0'];
+      const alpha = c.globalAlpha;
       for (const i of order) {
         const [hx, hy, , h] = home(i), dir = side(i), outer = isOuter(i);
         const at = (kk) => {
@@ -2030,12 +2075,12 @@ export class Scene {
           const kk = k - j * 0.02;
           if (kk < 0) continue;
           const [, , , tx, ty] = at(kk);
-          c.globalAlpha = (1 - j / 12) * 0.9;
+          c.globalAlpha = alpha * (1 - j / 12) * 0.9;
           c.fillStyle = j < 4 ? bright : main;
           c.fillRect(Math.round(tx), Math.round(ty), 1, 1);
           if (j % 3 === 0) { c.fillStyle = accent; c.fillRect(Math.round(tx) + dir, Math.round(ty), 1, 1); }
         }
-        c.globalAlpha = 1;
+        c.globalAlpha = alpha;
         const [x, y, ang, tx, ty] = at(k);
         this.drawFlame(tx, ty, 3, 5, t, i);
         this.drawPart(i, x, y, ang);
@@ -2046,6 +2091,7 @@ export class Scene {
     if (style === 'swim') {
       // The arms let go and swim away, wriggling and trailing glowing motes (the outer pair first)
       const [bright, main, accent] = this.glow || ['#f4fff8', '#6afce0', '#f0a0e8'];
+      const alpha = c.globalAlpha;
       if (k > 0.02) this.sepOnce('ink', () => { // a cloud of glowing bubbles where the arms were
         this.sparks(rx + 19, ry + 54, main, 8);
         for (let j = 0; j < 12; j++) this.particles.push({ kind: 'bubble', x: rx + 19 + (Math.random() - 0.5) * 12, y: ry + 56, vx: (Math.random() - 0.5) * 30, vy: 6 + Math.random() * 22, life: 1 + Math.random() * 0.8, max: 1.8, r: j % 4 === 0 ? 2 : 1, c: j % 2 ? main : accent, up: 1 });
@@ -2060,11 +2106,11 @@ export class Scene {
           const kk = k - j * 0.025;
           if (kk <= 0.02) continue;
           const [x, y] = at(kk);
-          c.globalAlpha = (1 - j / 10) * 0.8;
+          c.globalAlpha = alpha * (1 - j / 10) * 0.8;
           c.fillStyle = j % 3 ? main : bright;
           c.fillRect(Math.round(x), Math.round(y), 1, 1);
         }
-        c.globalAlpha = 1;
+        c.globalAlpha = alpha;
         const [x, y, ang] = at(k);
         this.drawPart(i, x, y, ang);
       }
@@ -2138,12 +2184,7 @@ export class Scene {
       if (keeps(i)) this.spit(rx + n.x, ry + n.y + len * this.fire.len * 0.8, i, this.dt);
     }
     c.drawImage(u.frame(k).canvas, rx, ry);
-    // Pieces that have come off it (the halves of the shell) swing apart and tumble away
-    for (const p of u.pieces ? u.pieces(k) : []) {
-      const cv = p.ang === 0 ? p.part.buf.canvas : this.rotated(p.key, p.part.buf, p.ang);
-      const cx = rx + p.part.ox + p.part.buf.w / 2 + p.dx, cy = ry + p.part.oy + p.part.buf.h / 2 + p.dy;
-      c.drawImage(cv, Math.round(cx - cv.width / 2), Math.round(cy - cv.height / 2));
-    }
+    this.drawUnfoldPieces(rx, ry, k);
     const [bright, main] = this.glow || ['#ffffff', '#fff46a'];
     for (const [at, fx, x, y] of u.cues) {
       if (k < at) continue;
@@ -2161,6 +2202,14 @@ export class Scene {
           if (u.banner) this.banner(u.banner, t, 'good', 2000);
         }
       });
+    }
+  }
+
+  drawUnfoldPieces(rx, ry, k) {
+    for (const p of this.unfold.pieces?.(k) ?? []) {
+      const cv = p.ang === 0 ? p.part.buf.canvas : this.rotated(p.key, p.part.buf, p.ang);
+      const cx = rx + p.part.ox + p.part.buf.w / 2 + p.dx, cy = ry + p.part.oy + p.part.buf.h / 2 + p.dy;
+      this.ctx.drawImage(cv, Math.round(cx - cv.width / 2), Math.round(cy - cv.height / 2));
     }
   }
 
@@ -2229,14 +2278,14 @@ export class Scene {
     c.drawImage(cv, Math.round(m.x - cv.width / 2), Math.round(m.y - cv.height / 2));
   }
 
-  drawField(cx, cy, strength, t, flashK) {
+  drawField(cx, cy, strength, t, flashK, visibility = 1) {
     const c = this.ctx, F = SPACE.field;
-    if (strength <= 0.01) return;
+    if (strength <= 0.01 || visibility <= 0) return;
     const level = strength > 0.66 ? 0 : strength > 0.45 ? 1 : strength > 0.3 ? 2 : 3;
     if (level === 3 && Math.random() < 0.3) return; // flicker when weak
     const spr = this.fields[level];
     const pulse = 0.85 + 0.15 * Math.sin(t / 260);
-    c.globalAlpha = clamp((0.45 + 0.55 * strength) * pulse);
+    c.globalAlpha = visibility * clamp((0.45 + 0.55 * strength) * pulse);
     c.drawImage(spr.canvas, Math.round(cx - spr.cx), Math.round(cy - spr.cy));
     c.globalAlpha = 1;
     // Glints racing round the rim
@@ -2245,14 +2294,14 @@ export class Scene {
       for (let k = 0; k < 14; k++) {
         const a = a0 - k * 0.035;
         c.fillStyle = k < 3 ? F[0] : F[1];
-        c.globalAlpha = (1 - k / 14) * clamp(strength + 0.2);
+        c.globalAlpha = visibility * (1 - k / 14) * clamp(strength + 0.2);
         c.fillRect(Math.round(cx + Math.cos(a) * 25), Math.round(cy + Math.sin(a) * 49), 1 + (k < 2 ? 1 : 0), 1 + (k < 2 ? 1 : 0));
       }
     }
     c.globalAlpha = 1;
     if (flashK > 0) {
       c.globalCompositeOperation = 'lighter';
-      c.globalAlpha = clamp(flashK);
+      c.globalAlpha = visibility * clamp(flashK);
       c.drawImage(spr.canvas, Math.round(cx - spr.cx), Math.round(cy - spr.cy));
       c.globalCompositeOperation = 'source-over';
       c.globalAlpha = 1;
