@@ -251,44 +251,72 @@ export const BIRD_FRAMES = [
   ['.....', 'xx.xx', '..x..'],
 ];
 
+/**
+ * Mission control, 48 x 30, symmetric around x = 23.5: a tall control room in the middle (wide window strip, radar
+ * dome, canopy over the door) between two low wings with two floors of windows. The door glass must stay at x 22..25,
+ * y 23..29: Ground.openDoor() lights it, and the doorstep in the scene sits under it.
+ */
 export function buildingSprite(P, seed = 3) {
-  const B = P.building;
+  const B = P.building, T = P.tower;
   const W = 48, H = 30;
   const b = new Buf(W, H);
   const r = rng(seed);
-  // Roof slab
-  b.rect(0, 7, W, 2, B[2]);
-  b.rect(1, 6, W - 2, 1, B[1]);
-  // Wall
-  b.rect(1, 9, W - 2, H - 9, B[1]);
-  b.rect(1, 9, W - 2, 1, B[0]);
-  b.rect(W - 3, 9, 2, H - 9, B[2]);
-  b.rect(1, 9, 1, H - 9, B[0]);
-  // Windows
-  for (const wy of [12, 19]) {
-    for (let wx = 4; wx < W - 8; wx += 7) {
-      if (wx >= 20 && wx <= 27 && wy === 19) continue;
-      b.rect(wx, wy, 5, 4, B[2]);
-      const lit = P.windowLit ? r() > 0.35 : true;
-      const glass = lit ? P.window[0] : P.window[1];
-      b.rect(wx + 1, wy + 1, 3, 2, glass);
-      if (!P.windowLit) b.set(wx + 1, wy + 1, '#ffffff');
-    }
+  const win = (x, y, lit) => {
+    b.rect(x, y, 4, 4, B[2]);
+    b.rect(x + 1, y + 1, 2, 2, lit ? P.window[0] : P.window[1]);
+    if (!P.windowLit) b.set(x + 1, y + 1, '#ffffff');
+  };
+  // Wings: roof slab, wall, lit from the left
+  for (const x0 of [0, 34]) {
+    b.rect(x0, 14, 14, 2, B[2]);
+    b.rect(x0 + 1, 13, 12, 1, B[1]);
+    b.rect(x0 + 1, 16, 13, H - 16, B[1]);
   }
-  // Door
+  b.rect(1, 16, 1, H - 16, B[0]);
+  b.rect(W - 3, 16, 2, H - 16, B[2]);
+  // Control room, a lighter block standing in front
+  b.rect(13, 8, 22, 2, B[2]);
+  b.rect(14, 7, 20, 1, B[1]);
+  b.rect(14, 10, 20, H - 10, B[0]);
+  b.rect(32, 10, 2, H - 10, B[1]);
+  // A stripe in the launch tower's colour all the way across
+  b.rect(1, 16, W - 2, 1, T[1]);
+  // Window wall of the control room: three big panes, always lit
+  b.rect(16, 11, 16, 5, B[2]);
+  for (const x of [17, 22, 27]) {
+    b.rect(x, 12, 4, 3, P.window[0]);
+    if (!P.windowLit) b.set(x, 12, '#ffffff');
+  }
+  // Wing windows, two floors
+  for (const y of [18, 24]) {
+    for (const x of [3, 8, 36, 41]) win(x, y, P.windowLit ? r() > 0.35 : true);
+  }
+  // Ground floor windows beside the door
+  win(16, 24, P.windowLit ? r() > 0.35 : true);
+  win(28, 24, P.windowLit ? r() > 0.35 : true);
+  // Canopy and door
+  b.rect(18, 20, 12, 2, T[1]);
+  b.rect(18, 20, 12, 1, T[0]);
   b.rect(21, 22, 6, 8, B[2]);
   b.rect(22, 23, 4, 7, P.windowLit ? P.window[0] : P.window[1]);
-  // Dish antenna
-  b.rect(38, 2, 1, 5, B[2]);
+  // Radar dome on the control room roof
+  b.map([
+    '..oooo..',
+    '.ohhhbo.',
+    'ohhbbbbo',
+    'oooooooo',
+  ], { o: B[2], h: B[0], b: B[1] }, 20, 4);
+  // Antenna mast with a crossbar and a beacon on the left wing
+  b.rect(5, 3, 1, 11, B[2]);
+  b.rect(3, 6, 5, 1, B[2]);
+  b.set(5, 2, P.windowLit ? '#ff4040' : B[2]);
+  // Dish antenna on the right wing
+  b.rect(42, 11, 1, 3, B[2]);
   b.map([
     'aaaaaaa',
     '.abbbb.',
     '..bbb..',
-  ], { a: B[0], b: B[2] }, 35, 0);
-  b.set(38, 0, B[2]);
-  // Antenna mast
-  b.rect(8, 0, 1, 6, B[2]);
-  b.set(8, 0, P.windowLit ? '#ff4040' : B[2]);
+  ], { a: B[0], b: B[2] }, 39, 8);
   return b;
 }
 
