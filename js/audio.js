@@ -93,6 +93,17 @@ export const sfx = {
       noise(0, 0.15, { vol: 0.1, freq: 3000 });
     } else if (kind === 'tin') { // put-put
       [0, 0.1].forEach((s, i) => { noise(s, 0.05, { vol: 0.3, freq: 1800 }); tone(i ? 190 : 140, s, 0.07, { vol: 0.14, slide: -60 }); });
+    } else if (kind === 'odyssey') { // a rising hum as the engine charges
+      tone(90, 0, 0.55, { type: 'sine', vol: 0.2, slide: 260 });
+      tone(360, 0.15, 0.4, { type: 'triangle', vol: 0.1, slide: 200 });
+      noise(0, 0.25, { vol: 0.15, freq: 2500, sweepTo: 900 });
+    } else if (kind === 'kraken') { // a deep blorp, like something large breathing out
+      tone(110, 0, 0.45, { type: 'sine', vol: 0.24, slide: 190 });
+      tone(320, 0.1, 0.3, { type: 'triangle', vol: 0.12, slide: -160 });
+      noise(0, 0.3, { vol: 0.16, freq: 900, sweepTo: 300 });
+    } else if (kind === 'prism') { // a glassy chime rising as the crystal charges
+      [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, i * 0.07, 0.3, { vol: 0.1 }));
+      noise(0, 0.25, { vol: 0.08, freq: 5000, sweepTo: 8000 });
     } else if (kind === 'starship') { // a huge, slow rumble
       noise(0, 0.8, { vol: 0.55, freq: 380, sweepTo: 90 });
       tone(45, 0, 0.8, { type: 'sawtooth', vol: 0.2, slide: -8 });
@@ -123,6 +134,9 @@ export const sfx = {
   boosterOff() { tone(400, 0, 0.3, { type: 'triangle', vol: 0.2, slide: -300 }); noise(0, 0.2, { vol: 0.15, freq: 600 }); },
   liftoff(kind = 'classic') {
     if (kind === 'starship') { noise(0, 3.4, { vol: 0.65, freq: 140, sweepTo: 700 }); tone(48, 0, 3, { type: 'sawtooth', vol: 0.12, slide: 40 }); }
+    else if (kind === 'odyssey') { noise(0, 3, { vol: 0.3, freq: 600, sweepTo: 2600 }); tone(80, 0, 2.8, { type: 'sine', vol: 0.14, slide: 600 }); }
+    else if (kind === 'kraken') { noise(0, 3, { vol: 0.35, freq: 300, sweepTo: 900 }); for (let i = 0; i < 8; i++) tone(110, i * 0.36, 0.26, { type: 'sine', vol: 0.14, slide: 120 }); }
+    else if (kind === 'prism') { noise(0, 3, { vol: 0.2, freq: 2000, sweepTo: 6000 }); tone(300, 0, 2.8, { type: 'sine', vol: 0.1, slide: 1500 }); for (let i = 0; i < 9; i++) tone(1600 + (i % 4) * 330, 0.3 + i * 0.28, 0.1, { vol: 0.07, slide: -500 }); }
     else if (kind === 'shuttle') { noise(0, 3.3, { vol: 0.62, freq: 220, sweepTo: 1000 }); for (let i = 0; i < 14; i++) noise(i * 0.2, 0.05, { vol: 0.12, freq: 3000, sweepTo: 500 }); }
     else if (kind === 'heavy') noise(0, 3.2, { vol: 0.6, freq: 200, sweepTo: 900 });
     else if (kind === 'apollo') noise(0, 3.2, { vol: 0.6, freq: 160, sweepTo: 800 });
@@ -160,6 +174,20 @@ export const sfx = {
     duck(0.3, 1.2);
     noise(0, 0.9, { vol: 0.28, freq: 400, sweepTo: 4000 });
     tone(300, 0, 0.8, { type: 'triangle', vol: 0.12, slide: 900 });
+  },
+  sepSwim() { // the arms let go with a push of water, then a swish and a second swish
+    duck(0.3, 1.4);
+    noise(0, 0.5, { vol: 0.3, freq: 600, sweepTo: 200 });
+    tone(200, 0, 0.5, { type: 'sine', vol: 0.2, slide: 500 });
+    tone(260, 0.25, 0.5, { type: 'sine', vol: 0.14, slide: 400 });
+  },
+  sepShatter() { // a buzz as the shards shake, then two bursts of glass (inner shards, then outer)
+    duck(0.3, 1.3);
+    tone(900, 0, 0.75, { type: 'square', vol: 0.05, slide: 250 });
+    [0.78, 1.09].forEach((s) => {
+      noise(s, 0.14, { vol: 0.25, freq: 7000, sweepTo: 2000 });
+      for (let j = 0; j < 6; j++) tone(2000 + j * 300, s + j * 0.03, 0.14, { vol: 0.09, slide: -800 });
+    });
   },
   towerOff() { noise(0, 0.5, { vol: 0.25, freq: 2500, sweepTo: 400 }); tone(600, 0, 0.3, { type: 'triangle', vol: 0.1, slide: 400 }); },
   milestone() { duck(0.3, 0.9); [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.1, 0.18, { vol: 0.18 })); },

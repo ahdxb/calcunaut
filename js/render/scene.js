@@ -1947,6 +1947,67 @@ export class Scene {
       return;
     }
 
+    if (style === 'swim') {
+      // The arms let go and swim away, wriggling and trailing glowing motes (the outer pair first)
+      const [bright, main, accent] = this.glow || ['#f4fff8', '#6afce0', '#f0a0e8'];
+      if (k > 0.02) this.sepOnce('ink', () => { // a cloud of glowing bubbles where the arms were
+        this.sparks(rx + 19, ry + 54, main, 8);
+        for (let j = 0; j < 12; j++) this.particles.push({ kind: 'bubble', x: rx + 19 + (Math.random() - 0.5) * 12, y: ry + 56, vx: (Math.random() - 0.5) * 30, vy: 6 + Math.random() * 22, life: 1 + Math.random() * 0.8, max: 1.8, r: j % 4 === 0 ? 2 : 1, c: j % 2 ? main : accent, up: 1 });
+      });
+      for (const i of order) {
+        const [hx, hy] = home(i), dir = side(i), outer = isOuter(i);
+        const at = (kk) => {
+          const q = Math.max(0, (kk - (outer ? 0 : 0.1)) / (outer ? 1 : 0.9));
+          return [hx + dir * (q * 8 + q * q * (outer ? 52 : 40)), hy + q * 10 + q * q * 60, dir * q * 0.5 + Math.sin(kk * 24 + i * 1.7) * 0.34 * Math.min(1, q * 5)];
+        };
+        for (let j = 10; j >= 1; j--) {
+          const kk = k - j * 0.025;
+          if (kk <= 0.02) continue;
+          const [x, y] = at(kk);
+          c.globalAlpha = (1 - j / 10) * 0.8;
+          c.fillStyle = j % 3 ? main : bright;
+          c.fillRect(Math.round(x), Math.round(y), 1, 1);
+        }
+        c.globalAlpha = 1;
+        const [x, y, ang] = at(k);
+        this.drawPart(i, x, y, ang);
+      }
+      return;
+    }
+
+    if (style === 'shatter') {
+      // The shards shake, flash white, then burst into glitter (the small inner ones first)
+      const [white, main, accent] = this.glow || ['#ffffff', '#f0a0ff', '#8ad8ff'];
+      for (const i of order) {
+        const [hx, hy] = home(i), dir = side(i), pk = isOuter(i) ? 0.42 : 0.3;
+        if (k < pk) {
+          const a = k / pk, jit = Math.floor(k * 90) % 2 ? 1 : -1;
+          const cx = hx + (a > 0.25 ? jit * 0.9 * a : 0), cy = hy - a * 2;
+          this.drawPart(i, cx, cy);
+          if (a > 0.65 && Math.floor(k * 30) % 2) { // a white flash, flickering
+            c.globalCompositeOperation = 'lighter';
+            c.globalAlpha = 0.8;
+            this.drawPart(i, cx, cy);
+            c.globalAlpha = 1;
+            c.globalCompositeOperation = 'source-over';
+          }
+        } else {
+          const cx = hx, cy = hy - 2;
+          this.sepOnce('shatter' + i, () => {
+            this.particles.push({ kind: 'ring', x: cx, y: cy, life: 0.35, max: 0.35, r: 5 });
+            this.sparks(cx, cy, white, 10); this.sparks(cx, cy, main, 10); this.sparks(cx, cy, accent, 10);
+            for (let j = 0; j < 7; j++) {
+              const an = (j / 7) * Math.PI * 2 + i, sp = 20 + Math.random() * 26;
+              this.particles.push({ kind: 'debris', x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 14, life: 0.9 + Math.random() * 0.7, max: 1.6, c: [main, accent, white][j % 3], g: 1 });
+            }
+          });
+          if (k - pk < 0.3 && Math.random() < 0.6) // a shower of glitter drifts down after the burst
+            this.particles.push({ kind: 'spark', x: cx + (Math.random() - 0.5) * 14, y: cy + (Math.random() - 0.5) * 24, vx: (Math.random() - 0.5) * 10, vy: 8 + Math.random() * 14, life: 0.5 + Math.random() * 0.5, max: 1, c: [white, main, accent][(Math.random() * 3) | 0] });
+        }
+      }
+      return;
+    }
+
     // spread (the Classic): side boosters tumble outward
     if (k > 0.02) this.sepOnce('puff', () => { this.puff(rx + 8, ry + 34, 4); this.puff(rx + 30, ry + 34, 4); });
     for (const i of [0, 1, 3, 4].filter(has)) {

@@ -287,15 +287,22 @@ export class Game {
     this.locked = true;
     this.ui.lock(true);
     // A rocket with no side boosters (Apollo 11) drops its whole first stage instead
-    const stage = this.scene.sepStyle === 'drop', stay = this.scene.sepStyle === 'stay', tank = this.scene.sepStyle === 'shuttle';
-    this.ui.showMessage(stage ? 'STAGE ONE AWAY!' : stay ? 'SIDE ENGINES OFF!' : tank ? 'TANK & BOOSTERS AWAY!' : 'BOOSTERS AWAY!');
+    const style = this.scene.sepStyle;
+    const [say, banner] = {
+      drop: ['STAGE ONE AWAY!', 'STAGE ONE\nAWAY!'],
+      stay: ['SIDE ENGINES OFF!', 'SIDE ENGINES\nOFF!'],
+      shuttle: ['TANK & BOOSTERS AWAY!', 'BOOSTERS &\nTANK AWAY!'],
+      swim: ['ARMS AWAY!', 'ARMS\nAWAY!'],
+      shatter: ['SHARDS AWAY!', 'SHARDS\nAWAY!'],
+    }[style] || ['BOOSTERS AWAY!', 'BOOSTERS\nAWAY!'];
+    this.ui.showMessage(say);
     this.alt = TUNING.flightTargetKm;
     this.maxAlt = this.alt;
     // Each design lets go of its boosters in its own way (SEP_STYLES in render/rockets.js), with a sound to match
-    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, shuttle: sfx.sepChute, drones: sfx.sepDrones, stay: sfx.sepOff }[this.scene.sepStyle];
+    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, shuttle: sfx.sepChute, drones: sfx.sepDrones, stay: sfx.sepOff, swim: sfx.sepSwim, shatter: sfx.sepShatter }[style];
     (sound || sfx.separation)();
     engine(0.5);
-    this.scene.banner(stage ? 'STAGE ONE\nAWAY!' : stay ? 'SIDE ENGINES\nOFF!' : tank ? 'BOOSTERS &\nTANK AWAY!' : 'BOOSTERS\nAWAY!', performance.now(), 'info', 2000);
+    this.scene.banner(banner, performance.now(), 'info', 2000);
   }
 
   startSpace() {

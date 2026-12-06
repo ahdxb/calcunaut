@@ -9,16 +9,19 @@ import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS, pilotPixel, suitColors 
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
- * Unlocks follow the order below, spread over the milestones, so new designs stay a long-term goal.
+ * Unlocks follow the order below, one per milestone where there is room, so new designs stay a long-term goal.
  * Order here is the order the home screen cycles through.
  */
 export const ROCKETS = [
   { id: 'classic', name: 'Classic', unlock: null },
   { id: 'bubble', name: 'Bubble Buddy', unlock: 0 }, // Space
+  { id: 'odyssey', name: 'Odyssey', unlock: 1 }, // the Space Station
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'starship', name: 'Starship', unlock: 3 }, // Mars
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
+  { id: 'kraken', name: 'Kraken', unlock: 5 }, // Saturn
   { id: 'checker', name: 'Checkers', unlock: 6 }, // Uranus
+  { id: 'prism', name: 'Prism', unlock: 7 }, // Neptune
   { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
   { id: 'nova', name: 'Nova', unlock: 9 }, // Voyager 1
   { id: 'shuttle', name: 'Space Shuttle', unlock: 10 }, // Proxima Centauri
@@ -300,8 +303,10 @@ function star(b, cx, cy, r, col) {
  * chute: boosters peel away and drift down on parachutes (Heavy Lifter). drones: boosters fly off lit (Nova).
  * stay: nothing is let go; the side parts stay on the rocket and their engines just shut off (Checkers).
  * shuttle: the boosters peel away on parachutes (parts 0 and 4), then the big tank behind the orbiter (part 1) falls away.
+ * swim: the long arms let go and swim off, wriggling and trailing glowing motes (Kraken).
+ * shatter: the hovering shards shake, flash white and burst into glitter, inner ones first (Prism).
  */
-export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones', 'stay', 'shuttle'];
+export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones', 'stay', 'shuttle', 'swim', 'shatter'];
 
 /**
  * How each design fires its engines, to go with the way it lets go of them (SEP_STYLES). Used for every flame (pad, climb,
@@ -327,6 +332,12 @@ export const FIRES = {
   nova: { core: [2], ramp: ['#ffffff', '#b8ffff', '#6afcff', '#ff5ae0'], coreRamp: null, len: 1.25, fat: 0.7, mode: 'beam', spit: 'neon', ignite: 'charge', plume: 0.35, snd: 'nova' },
   // Five sooty F-1s: long, with embers, lighting in a billow of smoke along the ground
   apollo: { core: [2], ramp: ['#ffffff', '#ffe8a0', '#ff9a30', '#c03c1a'], coreRamp: null, len: 1.2, fat: 1, mode: 'plain', spit: 'embers', ignite: 'billow', plume: 1.3, snd: 'apollo' },
+  // An ion drive: a long, thin, steady blue-white flame; the engine charges up with a ring of light
+  odyssey: { core: [2], ramp: ['#ffffff', '#d8fbff', '#7ad8ff', '#3a7aff'], coreRamp: null, len: 1.4, fat: 0.8, mode: 'plain', spit: 'embers', ignite: 'charge', plume: 0.6, snd: 'odyssey' },
+  // A jet of violet plasma that sheds glowing bubbles, like ink; lit with a blub and a ring of light
+  kraken: { core: [2], ramp: ['#ffffff', '#f0a0ff', '#a050e0', '#5a2a90'], coreRamp: null, len: 1, fat: 1.1, mode: 'bubbly', spit: 'bubbles', ignite: 'bubbles', plume: 0.7, snd: 'kraken' },
+  // A thin white beam that splits into pink, cyan and violet, throwing off glitter; the crystal charges up with a ring of light
+  prism: { core: [2], ramp: ['#ffffff', '#ffd0f4', '#8cf0ff', '#b090ff'], coreRamp: null, len: 1.3, fat: 0.8, mode: 'beam', spit: 'neon', ignite: 'charge', plume: 0.4, snd: 'prism' },
   // Thirty-odd pale blue-white methane flames: huge, in a vast billow of smoke along the ground
   starship: { core: [2], ramp: ['#ffffff', '#e4f0ff', '#98c0ff', '#e0884a'], coreRamp: null, len: 1.3, fat: 1.35, mode: 'roar', spit: 'smoke', ignite: 'billow', plume: 2, snd: 'starship' },
   // Two fat solid-booster flames in a column of white smoke, and three pale blue-white main engines; lit in a billow of smoke
@@ -557,6 +568,77 @@ function shuttle(T, paint) {
     nozzles: [{ x: 11, y: 70, w: 4 }, { x: 17, y: 69, w: 2 }, { x: 19, y: 69, w: 3 }, { x: 21, y: 69, w: 2 }, { x: 27, y: 70, w: 4 }],
     sep: 'shuttle',
     o,
+  };
+}
+
+/**
+ * Odyssey: a slim industrial ship in bone white and graphite with orange hazard markings, circled at the middle by a big steel
+ * ring like a gyroscope. The ring is in three pieces: the two halves out at the sides (parts 0 and 4, with the spokes that
+ * hold them) and a short front arc across the hull (part 2). At separation the halves peel away. A cyan-lit ion engine
+ * under the tail.
+ */
+function odyssey(T, paint) {
+  const o = T('#10121a');
+  const Hb = ['#6a6860', '#a8a498', '#d8d4c8', '#f4f0e4'].map(T); // bone-white plating
+  const Gr = ['#14161c', '#242830', '#3a404c', '#5a6272'].map(T); // graphite
+  const Or = (paint || ['#a04010', '#e0701c', '#ff9a30', '#ffd080']).map(T); // hazard orange
+  const Rg = ['#2a2e36', '#4a505e', '#8a94a8', '#c8d0e0'].map(T); // the ring's steel
+  const Cp = ['#0a1830', '#143a6a', '#2a78c0', '#8ae0ff'].map(T); // cockpit glass
+  // Glowing colours are not tinted: they light themselves.
+  const cy = '#7ad8ff', cyD = '#3a9aff', hi = '#e8ffff', amb = '#ffb43a';
+  const HW = 7.2, RY = 34, RX = 15.5, RY2 = 3.4; // hull width, and the ring's centre height and radii
+  const c = nb();
+  lathe(c, 19, 0, 14, (r) => 1.2 + (HW - 1.2) * Math.pow((r + 1) / 14, 0.7), (r) => (r < 3 ? Gr : Hb)); // nose
+  lathe(c, 19, 14, 5, () => HW, (r, n) => (r >= 1 && r < 4 && Math.abs(n) < 0.85 ? Cp : Gr)); // the cockpit band
+  lathe(c, 19, 19, 39, () => HW, (r, n) => (r >= 31 && r < 35 ? ((Math.floor((n + 1) * 2.5) + r) % 2 ? Or : Gr) : r % 13 === 12 ? Gr : Hb)); // body, with a hazard band
+  lathe(c, 19, 58, 3, () => HW + 0.2, () => Gr);
+  // The engine: a steel bell with a glowing mouth
+  lathe(c, 19, 61, 8, (r) => 3.6 + r * 0.5, (r) => (r < 1 ? Gr : Rg));
+  const mouth = (gx, gy) => ((gx - 19) / 2.9) ** 2 + ((gy - 68.4) / 1.1) ** 2 < 1;
+  if (fine()) area(c, 15.5, 66.5, 22.5, 69.6, (gx, gy) => (mouth(gx, gy) ? (Math.hypot(gx - 19, gy - 68.4) < 1.0 ? hi : cy) : null));
+  else { c.set(18, 68, cy); c.set(19, 68, cy); }
+  // Stabiliser fins at the tail, with an orange tip
+  for (const d of [-1, 1]) {
+    const m = (x) => (d < 0 ? x : W - x);
+    poly(c, [[16, 48], [11, 57.2], [11, 60.8], [16, 59.6]].map(([x, y]) => [m(x), y]), Gr[2]);
+    poly(c, [[12, 55.4], [11, 57.2], [11, 60.8], [13, 59.8]].map(([x, y]) => [m(x), y]), Or[2]);
+  }
+  // The ring: an ellipse of steel tube. Each half out at the side, with a spoke to the hull; the front arc crosses the hull.
+  const tube = (b, keep) => {
+    for (let i = 0; i < 180; i++) {
+      const th = (i / 180) * Math.PI * 2, x = 19 + RX * Math.cos(th), y = RY + RY2 * Math.sin(th);
+      if (!keep(x, th)) continue;
+      const front = Math.max(0, Math.sin(th)), lit = -Math.cos(th) * 0.8 - Math.sin(th) * 0.35;
+      disc(b, x, y, 0.95 + 0.3 * front, Rg[Math.max(0, Math.min(3, Math.floor(1.6 + 1.5 * lit)))]);
+    }
+  };
+  const half = (d) => {
+    const b = nb(), m = (x) => (d < 0 ? x : W - x);
+    tube(b, (x) => (d < 0 ? x < 15.7 : x > 22.3));
+    // the spoke from the hull out to the ring
+    area(b, d < 0 ? 5.2 : 21.4, RY - 0.7, d < 0 ? 16.6 : 32.8, RY + 0.7, (gx, gy) => (gy < RY - 0.25 ? Rg[3] : gy < RY + 0.3 ? Rg[2] : Rg[1]));
+    // amber lights on the ring's inner edge
+    if (fine()) for (const t of [0.35, 0.6, 0.85]) disc(b, 19 + (d < 0 ? -1 : 1) * (RX - 2.2 - t * 5.2), RY + 0.2, 0.34, amb);
+    return b;
+  };
+  tube(c, (x, th) => x >= 15.7 && x <= 22.3 && Math.sin(th) > 0); // the front arc, across the hull
+  if (CU) {
+    const sh = shifter(Hb, Gr, Or, Rg);
+    seams(c, sh, 0, W, [24, 30, 41, 48], [Hb]);
+    rivets(c, sh, 0, W, [21, 27, 44]);
+    // a panel vent and a small light strip
+    if (fine()) {
+      touch(c, 17, 38, 21, 40.4, (gx, gy, X, Yp, v) => (sh.in(v, Hb) && (gy % 0.8) < 0.4 ? sh(v, -1) : null));
+      area(c, 18.6, 45.5, 19.4, 46.6, (gx, gy) => amb);
+    }
+  }
+  return {
+    parts: [half(-1), nb(), c, nb(), half(1)],
+    nozzles: [{ x: 18, y: 69, w: 3 }, { x: 18, y: 69, w: 3 }, { x: 19, y: 69, w: 4 }, { x: 20, y: 69, w: 3 }, { x: 20, y: 69, w: 3 }],
+    sep: 'spread',
+    glow: [hi, cy, amb],
+    o,
+    keep: [cy, cyD, hi, amb],
   };
 }
 
@@ -1083,7 +1165,120 @@ function checker(T, paint) {
   };
 }
 
-const BUILDERS = { bubble, starship, shuttle, tin, heavy, nova, apollo, checker };
+/**
+ * Kraken: a star squid in violet, with big fins, glowing teal spots and two round eyes, seen from the front. The core is its
+ * body, head and a short fringe of arms (and its jet); the four long arms are the side parts (0 and 4 the long outer pair, 1 and
+ * 3 the inner pair), each glowing at the tip. At separation they let go and swim away.
+ */
+function kraken(T, paint) {
+  const o = T('#12081e');
+  const K = (paint || ['#3a1450', '#7a2a90', '#c050c8', '#f0a0e8']).map(T); // the skin
+  // Glowing colours are not tinted: they light themselves.
+  const te = '#6afce0', wh = '#f4fff8', ink = '#14102a';
+  const c = nb();
+  const half = (r) => 1.2 + 7.8 * Math.sqrt(Math.max(0, r) / 29);
+  // Fins first, so the mantle covers where they join it
+  poly(c, [[13.5, 8], [5, 12.5], [4, 16.5], [13, 22]], K[2]);
+  poly(c, [[24.5, 8], [33, 12.5], [34, 16.5], [25, 22]], K[1]);
+  // Mantle, widest near the head, and the head under it
+  lathe(c, 19, 3, 30, (r) => 2 * half(r), () => K);
+  lathe(c, 19, 33, 10, (r) => 2 * (9 - r * 0.3), () => K);
+  lathe(c, 19, 43, 8, () => 12, () => K);
+  [[16, 14], [21, 18], [14, 24], [23, 27], [18, 31], [12, 32], [25, 35], [19, 38], [20, 9]].forEach(([x, y]) => disc(c, x + 0.5, y + 0.5, 0.6, te));
+  // A tapering curl of discs hanging from the head, glowing at its tip. m = -1 curls out to the left, 1 to the right.
+  const arm = (b, x0, y0, out, len, ph, m, glow) => {
+    const n = Math.round(len * 2);
+    let ex = x0, ey = y0;
+    for (let s = 0; s <= n; s++) {
+      const tn = s / n, x = x0 + m * (out * tn + Math.sin(tn * 5 + ph) * 1.4 * tn), y = y0 + len * tn, r = (glow ? 1.75 : 1.4) - (glow ? 0.8 : 0.6) * tn;
+      disc(b, x + 0.3, y + 0.3, r, K[1]);
+      disc(b, x, y, r, glow && tn > 0.85 ? te : K[2]);
+      if (tn < 0.7) disc(b, x - r * 0.35, y - 0.25, r * 0.3, K[3]);
+      ex = x; ey = y;
+    }
+    return [ex, ey];
+  };
+  // The short fringe the squid keeps
+  for (let i = 0; i < 4; i++) arm(c, 15.4 + i * 2.4, 50.5, (i - 1.5) * 0.9, 7, i * 1.3, 1, false);
+  // Two big round eyes, looking a little down
+  for (const ex of [15.6, 22.4]) {
+    disc(c, ex, 47, 2.4, wh);
+    disc(c, ex + 0.1, 47.5, 1.25, ink);
+    disc(c, ex - 0.5, 46.7, 0.45, wh);
+  }
+  const a0 = nb(), a1 = nb(), a3 = nb(), a4 = nb();
+  const t0 = arm(a0, 14.6, 51, 9.6, 21, 0.3, -1, true), t1 = arm(a1, 16.9, 51, 5.8, 16, 1.9, -1, true);
+  const t3 = arm(a3, 21.1, 51, 5.8, 16, 3.5, 1, true), t4 = arm(a4, 23.4, 51, 9.6, 21, 5.1, 1, true);
+  if (CU) {
+    const sh = shifter(K);
+    // Mottled skin, and a pale line down the mantle
+    if (fine()) touch(c, 8, 3, 30, 52, (gx, gy, X, Y, v) => (sh.in(v, K) && fbm(gx * 0.5, gy * 0.35, 5, 3) > 0.64 ? sh(v, -1) : null));
+    if (fine()) touch(c, 18.7, 3, 19.3, 43, (gx, gy, X, Y, v) => (sh.in(v, K) ? sh(v, 1) : null));
+  }
+  const at = (t) => ({ x: Math.round(t[0]), y: Math.round(t[1]) + 1, w: 3 });
+  return {
+    parts: [a0, a1, c, a3, a4],
+    nozzles: [at(t0), at(t1), { x: 19, y: 56, w: 5 }, at(t3), at(t4)],
+    sep: 'swim',
+    glow: [wh, te, K[3]],
+    o,
+    keep: [te],
+  };
+}
+
+/**
+ * Prism: a ship grown from one tall blue crystal, with four smaller shards hovering beside it that never touch the hull
+ * (parts 0 and 4 the big violet pair, 1 and 3 the small blue pair). At separation the shards shake, flash and burst into glitter.
+ * A thin beam of light comes from the crystal's tip, and from the foot of each shard.
+ */
+function prism(T, paint) {
+  const o = T('#0c1030');
+  const C = (paint || ['#2a3a8a', '#4a8ae0', '#8ad8ff', '#e8ffff']).map(T); // the crystal
+  const Pu = ['#6a2a8a', '#c05ae0', '#f0a0ff', '#fff0ff'].map(T); // the big shards
+  // Glowing colours are not tinted: they light themselves.
+  const cy = '#8ad8ff', wh = '#ffffff', sp = '#b8d8ff';
+  // A crystal: a pointed top, a straight middle in three faces and a pointed bottom, drawn as flat facets
+  const crystal = (b, cx, y0, ht, hm, hb, hw, R) => {
+    const y1 = y0 + ht, y2 = y1 + hm, y3 = y2 + hb, t3 = hw / 3;
+    poly(b, [[cx, y0], [cx - hw, y1], [cx, y1]], R[3]);
+    poly(b, [[cx, y0], [cx, y1], [cx + hw, y1]], R[2]);
+    poly(b, [[cx - hw, y1], [cx - t3, y1], [cx - t3, y2], [cx - hw, y2]], R[2]);
+    poly(b, [[cx - t3, y1], [cx + t3, y1], [cx + t3, y2], [cx - t3, y2]], R[3]);
+    poly(b, [[cx + t3, y1], [cx + hw, y1], [cx + hw, y2], [cx + t3, y2]], R[1]);
+    poly(b, [[cx - hw, y2], [cx, y2], [cx, y3]], R[1]);
+    poly(b, [[cx, y2], [cx + hw, y2], [cx, y3]], R[0]);
+  };
+  // A four-pointed glint
+  const glint = (b, x, y) => {
+    if (S === 1) { b.set(x, y, wh); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => b.set(x + dx, y + dy, sp)); return; }
+    const X = x + 0.5, Y = y + 0.5, r = 1.7, q = 0.5;
+    poly(b, [[X, Y - r], [X + q, Y - q], [X + r, Y], [X + q, Y + q], [X, Y + r], [X - q, Y + q], [X - r, Y], [X - q, Y - q]], wh);
+  };
+  const c = nb();
+  crystal(c, 19, 2, 30, 18, 16, 6.5, C);
+  // Beads of light that hold each shard beside the hull
+  for (const [x, y] of [[9, 42], [10.5, 42], [12, 42], [13.4, 56], [14.4, 56], [24.6, 56], [25.6, 56], [26, 42], [27.5, 42], [29, 42]]) disc(c, x + 0.5, y + 0.5, 0.45, cy);
+  glint(c, 24, 9); glint(c, 12, 26); glint(c, 22, 44);
+  const mk = (cx, y0, ht, hm, hb, hw, R) => { const b = nb(); crystal(b, cx, y0, ht, hm, hb, hw, R); return b; };
+  const sh0 = mk(5.5, 30, 9, 6, 9, 2.5, Pu), sh4 = mk(32.5, 30, 9, 6, 9, 2.5, Pu);
+  const sh1 = mk(10.5, 48, 6, 4, 7, 2, C), sh3 = mk(27.5, 48, 6, 4, 7, 2, C);
+  if (CU) {
+    const sh = shifter(C, Pu);
+    // A pale ridge down the crystal's axis and a bright edge on each shard's lit side
+    if (fine()) touch(c, 18.7, 2, 19.3, 66, (gx, gy, X, Y, v) => (sh.in(v, C) ? sh(v, 1) : null));
+    if (fine()) for (const b of [sh0, sh4, sh1, sh3]) touch(b, 0, 0, W, H, (gx, gy, X, Y, v) => (sh.level(v) === 0 && bayer(X, Y) > 0.7 ? sh(v, 1) : null));
+  }
+  return {
+    parts: [sh0, sh1, c, sh3, sh4],
+    nozzles: [{ x: 6, y: 54, w: 3 }, { x: 11, y: 65, w: 3 }, { x: 19, y: 66, w: 5 }, { x: 27, y: 65, w: 3 }, { x: 32, y: 54, w: 3 }],
+    sep: 'shatter',
+    glow: [wh, Pu[2], cy],
+    o,
+    keep: [cy, wh, sp],
+  };
+}
+
+const BUILDERS = { bubble, odyssey, starship, shuttle, tin, heavy, nova, apollo, checker, kraken, prism };
 
 // Time-of-day tint, matched to how the classic rocket's colours shift in each palette.
 const TINTS = {
