@@ -195,6 +195,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: #ffd58d; background: transparent; font: 10px/1.4 var(--pixel);
 }
 .dialogue-actions button:hover, .dialogue-actions button:focus-visible { color: #fff5dd; outline: 2px solid #edb464; }
+@media (orientation: landscape) {
+  .dialogue.hatch-caption { max-width: min(44%, 520px); margin-left: 0; }
+}
 #app:not(.cinematic) .dialogue { padding-block: 9px; }
 #app:not(.cinematic) .dialogue p { font-size: clamp(22px, 2.5vw, 28px); min-height: 0; }
 .calm { display: flex; align-items: center; gap: 10px; min-height: 36px; font-family: var(--pixel); font-size: 9px; color: var(--ice); }

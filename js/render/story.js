@@ -158,7 +158,8 @@ export function paintPicture(W, H, kind, o = {}) {
     drawLabels(g, cv);
   } else if (img.naturalWidth) {
     const side = Math.max(W, H);
-    const top = (side - H) * 0.42;
+    // Frame the deck in landscape without cutting off the top of Maya's head.
+    const top = kind === 'hatch' ? Math.min((side - H) * 0.58, side * 0.24) : (side - H) * 0.42;
     const overhang = side - W;
     // Bias the hatch crop toward Maya so her raised hand stays visible in portrait.
     const left = kind === 'hatch' ? Math.min(overhang, Math.max(overhang * 0.6, side * 0.88 - W)) : overhang * 0.5;

@@ -731,6 +731,7 @@ function showStory(s, miss) {
 }
 
 function updateDialogue(s) {
+  $('dialogue').classList.toggle('hatch-caption', s.picture === 'hatch');
   const speaker = $('dialogue-speaker');
   speaker.hidden = !s.who;
   if (s.who && speaker.textContent !== s.who) speaker.textContent = s.who;
