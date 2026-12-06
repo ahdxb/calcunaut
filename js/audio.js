@@ -325,7 +325,7 @@ function nextSection(tr) {
   if (next !== tr.section) {
     if (tr.section) retire(tr.section);
     // Filters and distortion are only built for the section that is playing
-    for (const p of next.parts) if ((p.lp || p.drive) && !p.bus) p.bus = makeBus(p, tr.out, next.fx);
+    for (const p of next.parts) if ((p.lp || p.drive || p.pump) && !p.bus) p.bus = makeBus(p, tr.out, next.fx);
   }
   tr.section = next;
   tr.step = 0;
@@ -335,7 +335,7 @@ function nextSection(tr) {
 function retire(sec) {
   const nodes = sec.fx;
   sec.fx = [];
-  for (const p of sec.parts) p.bus = null;
+  for (const p of sec.parts) p.bus = p.busLevel = null;
   setTimeout(() => nodes.forEach((n) => n.disconnect()), 4000);
 }
 
@@ -364,12 +364,21 @@ function pump() {
     // Swing: the off-beat 16ths come a little late
     const at = tr.next + (tr.step % 2 ? (tr.def.swing || 0) * dt : 0);
     for (const p of tr.section.parts) {
+      if (p.pump && p.busLevel && tr.step % 4 === 0) pumpPart(p, at);
       const ev = p.events[tr.step % p.length];
       if (ev) playEvent(tr, p, ev, at, dt);
     }
     tr.next += dt;
     if (++tr.step >= tr.section.length) nextSection(tr);
   }
+}
+
+/** Sidechain pump: a part with `pump` (0 to 1) dips on every beat and swells back, the way a kick ducks a pad. */
+function pumpPart(p, t) {
+  const g = p.busLevel.gain;
+  const v = p.vol ?? 0.1;
+  g.setValueAtTime(v * (1 - p.pump), t);
+  g.setTargetAtTime(v, t + 0.03, 0.1);
 }
 
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -382,7 +391,7 @@ function noteFreq(name) {
 
 /**
  * Turns "E5 - - - . . G5 -" into step events. "." is a rest, "-" holds the
- * previous note, anything else is a note name (or a drum letter: k s h o c t T x).
+ * previous note, anything else is a note name (or a drum letter: k s g h o c t T x).
  * Notes joined with + ("C4+E4+G4") sound together as a chord.
  */
 function parsePart(part) {
@@ -435,6 +444,7 @@ function makeBus(part, out, fx) {
   level.gain.value = part.vol ?? 0.1;
   node.connect(level).connect(out);
   fx.push(input, level);
+  part.busLevel = level;
   return input;
 }
 
@@ -509,6 +519,7 @@ function drum(out, kind, t, vol) {
     h: { type: 'highpass', freq: 7000, len: 0.035, vol: 0.35 },
     o: { type: 'highpass', freq: 6000, len: 0.16, vol: 0.3 },
     c: { type: 'bandpass', freq: 1400, len: 0.16, vol: 0.8, clap: true },
+    g: { type: 'bandpass', freq: 2000, len: 0.32, vol: 0.75, gated: true }, // 80s gated-reverb snare
     x: { type: 'highpass', freq: 5000, len: 0.8, vol: 0.4 }, // crash cymbal
   }[kind];
   if (!spec) return;
@@ -526,24 +537,29 @@ function drum(out, kind, t, vol) {
       g.gain.exponentialRampToValueAtTime(peak * 0.25, t + d + 0.011);
     }
     g.gain.setValueAtTime(peak, t + 0.036);
+  } else if (spec.gated) {
+    // The reverb tail hangs on and is then cut off short
+    g.gain.setValueAtTime(peak, t);
+    g.gain.linearRampToValueAtTime(peak * 0.5, t + spec.len - 0.04);
   } else {
     g.gain.setValueAtTime(peak, t);
   }
   g.gain.exponentialRampToValueAtTime(0.001, t + spec.len);
   src.connect(f).connect(g).connect(out);
   src.start(t, Math.random() * Math.min(0.5, 0.95 - spec.len), spec.len + 0.02);
-  if (kind === 's') {
+  if (kind === 's' || kind === 'g') {
     // A little tonal body under the snare noise
+    const body = kind === 'g' ? 0.14 : 0.1;
     const o = ctx.createOscillator();
     const og = ctx.createGain();
     o.type = 'triangle';
     o.frequency.setValueAtTime(190, t);
     o.frequency.exponentialRampToValueAtTime(120, t + 0.08);
     og.gain.setValueAtTime(vol * 0.5, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    og.gain.exponentialRampToValueAtTime(0.001, t + body);
     o.connect(og).connect(out);
     o.start(t);
-    o.stop(t + 0.12);
+    o.stop(t + body + 0.02);
   }
 }
 

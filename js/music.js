@@ -13,9 +13,11 @@
 // gate (fraction of the note length that sounds), sustain, decay, vibrato (depth),
 // attack and release (seconds, for slow strings and pads), unison (cents: doubles
 // each note a little sharp and flat), lp (low-pass cutoff in Hz) and drive
-// (distortion). Notes joined with + sound together as a chord ("C4+E4+G4").
+// (distortion), and pump (0 to 1: the part dips on every beat and swells back, like a
+// pad ducked by the kick; needs no other option). Notes joined with + sound
+// together as a chord ("C4+E4+G4").
 // Track options: bpm, echo, swing (how late the off-beat 16ths come, 0 to 0.5).
-// More drums: c (clap), t (tom), T (low tom), x (crash).
+// More drums: c (clap), g (gated-reverb snare), t (tom), T (low tom), x (crash).
 //
 // These are the chiptune tracks. The other soundtracks (js/soundtracks.js) keep
 // theirs in js/soundtracks/ and replace them by name: 'flight' becomes 'rock/flight'.

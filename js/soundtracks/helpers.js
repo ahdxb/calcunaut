@@ -64,20 +64,21 @@ export const transposeSeq = (seq, semitones) => seq.replace(/[A-G][#b]?-?\d/g, (
 export const up = (parts, semitones) => parts.map((p) => (p.drums ? p : { ...p, seq: transposeSeq(p.seq, semitones) }));
 
 /**
- * The notes of a major or minor triad from its symbol ('Fm', 'Db', 'C#'). Each register is where the root sits:
- * the root falls in the octave starting at that MIDI number (48 = C3). Returns the chord as { pad, arp4, arp5, bass }:
- * pad = the three notes together, arp4 = root, third, fifth and the root above (for arp8), arp5 = those and the third above (for arp),
- * bass = the root.
+ * The notes of a major or minor triad from its symbol ('Fm', 'Db', 'C#', or with a seventh: 'Am7', 'Fmaj7', 'G7').
+ * Each register is where the root sits: the root falls in the octave starting at that MIDI number (48 = C3).
+ * Returns the chord as { pad, arp4, arp5, bass }: pad = the notes together (the seventh too),
+ * arp4 = root, third, fifth and the root above (for arp8), arp5 = those and the third above (for arp), bass = the root.
  */
 export function chord(symbol, { pad = 48, arp = 48, bass = 36 } = {}) {
-  const m = /^([A-G][#b]?)(m)?$/.exec(symbol);
+  const m = /^([A-G][#b]?)(m)?(maj7|7)?$/.exec(symbol);
   if (!m) throw new Error(`Bad chord: ${symbol}`);
   const pc = midi(`${m[1]}4`) % 12;
   const third = m[2] ? 3 : 4;
+  const seventh = m[3] === 'maj7' ? [11] : m[3] ? [10] : [];
   const root = (base) => base + ((pc - (base % 12) + 12) % 12);
   const r = root(pad), a = root(arp);
   return {
-    pad: [r, r + third, r + 7].map(noteName).join('+'),
+    pad: [r, r + third, r + 7, ...seventh.map((s) => r + s)].map(noteName).join('+'),
     arp4: [a, a + third, a + 7, a + 12].map(noteName),
     arp5: [a, a + third, a + 7, a + 12, a + 12 + third].map(noteName),
     bass: noteName(root(bass)),
