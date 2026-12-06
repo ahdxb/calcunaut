@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcunaut · A stop on the voyage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  /* Prototype controls: a strip above the game, so nothing covers the scene */
+  #proto { position: fixed; left: 0; right: 0; top: 0; height: 44px; z-index: 40; display: flex; gap: 6px; align-items: center; padding: 0 10px; background: #111; color: #aaa; font: 600 12px system-ui, sans-serif; overflow-x: auto; white-space: nowrap; }
+  #proto button, #proto select { font: 600 12px system-ui, sans-serif; background: #2a2a34; color: #eee; border: 0; border-radius: 6px; padding: 7px 10px; }
+  #proto button.on { background: #ffd84a; color: #1a1a24; }
+  #proto .sep { width: 1px; height: 22px; background: #333; margin: 0 4px; flex: none; }
+  #app { top: 44px; }
+  #scene { cursor: pointer; }
+  #nofile { position: fixed; inset: 44px 0 0; z-index: 50; background: #111; color: #ff8a8a; font: 600 14px/1.5 system-ui, sans-serif; padding: 24px; display: none; }
+
+  /* The calm strip that takes the pace meter's place during a stop */
+  .calm { display: flex; align-items: center; gap: 10px; min-height: 36px; font-family: var(--pixel); font-size: 9px; color: var(--ice); }
+  .calm i { width: 12px; height: 12px; background: var(--ice); box-shadow: inset 0 0 0 2px var(--ice-sh); }
+  /* The untimed problem card */
+  .plabel { font-family: var(--pixel); font-size: 10px; color: var(--acc); display: flex; justify-content: space-between; gap: 8px; }
+  .plabel span:last-child { color: var(--muted); }
+  .problem { font-family: var(--read); font-size: clamp(24px, 2.7vw, 32px); line-height: 1.06; margin: 0; white-space: normal; }
+  .qcard.story .answer { font-size: 30px; min-height: 58px; padding: 12px 8px 8px; }
+  .hint { font-family: var(--read); font-size: 22px; line-height: 1.05; min-height: 46px; color: var(--muted); }
+  .hint.bad { color: var(--bad); } .hint.ok { color: var(--good); }
+  .hint b { color: var(--fg); font-weight: 400; }
+  .prow { display: flex; gap: 10px; align-items: center; }
+  .prow .spacer { flex: 1; }
+  .dim { opacity: .45; }
+</style>
+</head>
+<body>
+<div id="nofile">This page needs a web server (browsers block the game code when a page is opened straight from disk). Run <code>python3 -m http.server 8123</code> in the project folder and open <code>http://localhost:8123/design/voyage.html</code>.</div>
+<script>if (location.protocol === 'file:') document.getElementById('nofile').style.display = 'block';</script>
+
+<div id="proto">
+  <span>PLAY FROM</span>
+  <button data-beat="leg">Whole stop</button>
+  <button data-beat="approach">Station approach</button>
+  <button data-beat="comic">Story + problem</button>
+  <button data-beat="later">Time skip</button>
+  <button data-beat="moon">Moon flyby</button>
+  <span class="sep"></span>
+  <span>MISSION</span>
+  <select id="p-level"></select>
+</div>
+
+<div id="app">
+  <div id="stage"><canvas id="scene"></canvas></div>
+  <div id="side">
+    <section id="view-game" class="view">
+      <div class="game-top">
+        <span class="chip">PILOT</span>
+        <span id="g-mission" class="chip ghost"></span>
+        <span class="spacer"></span>
+        <span class="score">SCORE <b id="g-score">1240</b></span>
+      </div>
+      <div id="g-status" class="status"></div>
+
+      <!-- flying: the pace meter, as today -->
+      <div id="g-time" class="timebar">
+        <button class="btn stop" disabled></button>
+        <span class="pips" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+        <span class="meter"><b style="width:40%"></b></span>
+        <span class="tlabel">PACE</span>
+      </div>
+      <!-- at a stop: no timer -->
+      <div id="g-calm" class="calm" hidden><i></i><span>NO TIMER · SHIELD RESTING · TAKE YOUR TIME</span></div>
+
+      <div id="card" class="qcard">
+        <div id="c-label" class="plabel" hidden><span></span><span></span></div>
+        <div id="c-qline" class="qline"><div id="g-question" class="question"></div></div>
+        <p id="c-problem" class="problem" hidden></p>
+        <div id="g-answer" class="answer"><span id="g-answer-text"></span><span class="caret">_</span></div>
+        <div id="g-feedback" class="feedback"></div>
+        <div id="c-hint" class="hint" hidden></div>
+      </div>
+      <div id="c-row" class="prow" hidden>
+        <button id="btn-hint" class="btn small">HINT</button>
+        <span class="spacer"></span>
+        <button id="btn-skip" class="btn small">SKIP</button>
+        <button id="btn-next" class="btn btn-go small" hidden>FLY ON &gt;</button>
+      </div>
+      <div id="keypad" class="keypad">
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="del" class="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="go" class="go">GO</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+// One stop on the voyage, playable from any point without flying there: fly a leg, fly along the Space Station,
+// dock, see the story, solve the untimed problem, skip three days, then fly over the Moon. Everything drawn here
+// is the game's own: the scene (js/render/scene.js), the stop (js/stops.js), the story pictures
+// (js/render/story.js) and the big Moon and station (js/render/flyby.js). Only the beats are scripted.
+import { Scene } from '../js/render/scene.js';
+import { PALETTES } from '../js/render/palettes.js';
+import { LEVELS } from '../js/exercises.js';
+import { STOPS, CPS, STOP_BONUS } from '../js/stops.js';
+import { TUNING } from '../js/game.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const params = new URLSearchParams(location.search);
+const STOP = STOPS.iss;
+
+// ------------------------------------------------------------------ set up
+
+const canvas = $('scene'), stage = $('stage');
+const scene = new Scene(canvas);
+
+function fitStage() {
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = window.devicePixelRatio || 1;
+  const devW = Math.round(r.width * dpr), devH = Math.round(r.height * dpr);
+  const scale = Math.max(1, Math.round(Math.min(devW, devH * 0.72) / 240));
+  const w = Math.ceil(devW / scale), h = Math.ceil(devH / scale);
+  canvas.style.width = (w * scale) / dpr + 'px';
+  canvas.style.height = (h * scale) / dpr + 'px';
+  if (w !== scene.W || h !== scene.H || !scene.padBack) {
+    scene.cv.width = scene.W = w;
+    scene.cv.height = scene.H = h;
+    scene.setPalette(PALETTES.night);
+    scene.setRocket('classic', false, {});
+  }
+}
+
+let levelId = params.get('level') || 'laika';
+let problem = STOP.problems[levelId]();
+const sel = $('p-level');
+LEVELS.forEach((lv) => sel.add(new Option(lv.name, lv.id)));
+sel.value = levelId;
+sel.onchange = () => { levelId = sel.value; newProblem(); showMission(); };
+function showMission() { $('g-mission').textContent = LEVELS.find((l) => l.id === levelId).name.toUpperCase(); }
+showMission();
+
+// ------------------------------------------------------------------ the beats of a stop
+
+const DUR = { leg: 5, approach: TUNING.approachSecs, docked: TUNING.dockedSecs, later: TUNING.laterSecs, moon: TUNING.flybySecs };
+let beat = 'leg', t0 = performance.now();
+const frozen = params.has('at') ? Number(params.get('at')) : null; // ?beat=moon&at=14 holds one moment, for looking closely
+let scenes = STOP.story(true), idx = 0, sceneT0 = 0; // which story picture is showing, and when it came up
+let state = 'story'; // at the stop: story -> problem -> solved
+let tries = 0, hintsShown = 0, entered = '', solvedAt = 0, skipped = false, bannered = false, seq = 0;
+
+function go(b) {
+  beat = b;
+  t0 = performance.now();
+  bannered = false;
+  document.querySelectorAll('#proto button').forEach((x) => x.classList.toggle('on', x.dataset.beat === b));
+  if (b === 'comic') {
+    seq++; idx = 0; sceneT0 = t0;
+    state = 'story'; tries = 0; hintsShown = 0; entered = ''; skipped = false;
+    newProblem();
+  }
+  if (b === 'docked') scene.banner('DOCKED!', t0, 'info', 1500);
+  side();
+}
+document.querySelectorAll('#proto button').forEach((b) => (b.onclick = () => go(b.dataset.beat)));
+
+function newProblem() {
+  problem = STOP.problems[levelId]();
+  if (beat === 'comic' && state !== 'story') { state = 'problem'; tries = 0; hintsShown = 0; entered = ''; side(); }
+}
+
+/** The picture and the words on screen at this point of the story. */
+function storyNow() {
+  if (state === 'solved') return { picture: 'face', mood: skipped ? '' : 'joy', who: STOP.who, text: skipped ? STOP.skipped : STOP.thanks, t0: solvedAt };
+  const sc = scenes[idx];
+  if (sc) return { picture: sc.picture, who: sc.who ? STOP.who : null, text: sc.text, t0: sceneT0 };
+  return { picture: STOP.problemPicture, art: problem.art, who: STOP.who, text: problem.say, t0: sceneT0 };
+}
+
+/** A tap on the picture: finish the text being typed, show the next picture, or fly on. */
+function advance() {
+  if (beat !== 'comic') return;
+  const now = performance.now();
+  if (state === 'solved') return go('later');
+  if (state !== 'story') return;
+  const v = storyNow();
+  if ((now - v.t0) / 1000 < v.text.length / CPS + TUNING.storyLead) { sceneT0 = now - 60000; return; }
+  if (idx < scenes.length) { idx++; sceneT0 = now; }
+}
+canvas.onclick = advance;
+
+// ------------------------------------------------------------------ the side panel
+
+function side() {
+  const stop = beat === 'docked' || beat === 'comic' || beat === 'later';
+  const prob = beat === 'comic' && state !== 'story';
+  $('g-time').hidden = stop;
+  $('g-calm').hidden = !stop;
+  $('card').classList.toggle('story', stop);
+  $('c-label').hidden = !stop;
+  $('c-qline').hidden = stop;
+  $('c-problem').hidden = !stop;
+  $('g-feedback').hidden = stop;
+  $('c-hint').hidden = !prob;
+  $('c-row').hidden = !prob;
+  $('g-answer').classList.toggle('dim', !prob && stop);
+  $('keypad').classList.toggle('locked', !(prob && state === 'problem'));
+  const [lab, lab2] = $('c-label').children;
+  if (!stop) {
+    $('g-question').innerHTML = '7 + 5 = <span class="gap">?</span>';
+    $('g-answer-text').textContent = '';
+    $('g-feedback').textContent = 'TIMED SUMS GO ON HERE, AS TODAY';
+  } else if (!prob) {
+    lab.textContent = beat === 'later' ? 'BACK TO SPACE' : 'STORY';
+    lab2.textContent = '';
+    $('c-problem').textContent = beat === 'later' ? 'Shield full. Engines on!' : 'Tap the picture to read on.';
+    $('g-answer-text').textContent = '';
+  } else {
+    lab.textContent = 'MISSION PROBLEM';
+    lab2.textContent = 'NO TIMER';
+    $('c-problem').textContent = problem.text;
+    $('g-answer-text').textContent = entered;
+    $('g-answer').classList.toggle('ok', state === 'solved' && !skipped);
+    const h = $('c-hint');
+    h.className = 'hint';
+    if (state === 'solved') {
+      h.classList.add('ok');
+      h.textContent = skipped ? 'Skipped. No stamp this time.' : `Shield full · +${STOP_BONUS[Math.min(2, tries + hintsShown)]} points · new logbook stamp!`;
+    } else if (hintsShown >= 3) h.innerHTML = `<b>${problem.solution}</b> Type the answer to fly on.`;
+    else if (hintsShown > 0) h.innerHTML = `Hint: <b>${problem.hints[hintsShown - 1]}</b>`;
+    else h.textContent = tries ? 'Not quite. Try again, or ask for a hint.' : '';
+    $('btn-hint').hidden = state === 'solved' || hintsShown >= 3;
+    $('btn-hint').textContent = hintsShown >= 2 ? 'SHOW ME' : hintsShown ? 'ANOTHER HINT' : 'HINT';
+    $('btn-skip').hidden = state === 'solved';
+    $('btn-next').hidden = state !== 'solved';
+  }
+  status();
+}
+let lastStatus = '';
+function status(el = 0) {
+  let left = 'DAY 1', right = '';
+  if (beat === 'leg') right = `SPACE STATION <b class="hl">${Math.round(300 - 180 * clamp(el / DUR.leg))} KM</b>`;
+  else if (beat === 'approach') right = '<span class="hl">SPACE STATION AHEAD!</span>';
+  else if (beat === 'docked' || beat === 'comic') right = '<span class="hl">DOCKED</span>';
+  else if (beat === 'later') left = 'DAY 3';
+  else { left = 'DAY 3'; right = beat === 'moon' ? '384,400 KM' : '1 MILLION KM'; }
+  const html = `<span>${left}</span><span class="dist">${right}</span>`;
+  if (html !== lastStatus) $('g-status').innerHTML = lastStatus = html;
+}
+
+function key(k) {
+  if (beat !== 'comic' || state !== 'problem') return;
+  if (k === 'del') entered = entered.slice(0, -1);
+  else if (k === 'go') {
+    if (entered === '') return;
+    if (Number(entered) === problem.answer) { state = 'solved'; solvedAt = performance.now(); }
+    else {
+      tries++; entered = '';
+      $('g-answer').classList.add('bad');
+      setTimeout(() => $('g-answer').classList.remove('bad'), 320);
+      if (tries >= 2 && hintsShown < 3) hintsShown = Math.min(3, hintsShown + 1); // a second miss brings a hint by itself
+    }
+  } else if (entered.length < 5) entered += k;
+  side();
+}
+$('keypad').onclick = (e) => { const k = e.target.dataset?.k; if (k) key(k); };
+$('btn-hint').onclick = () => { hintsShown = Math.min(3, hintsShown + 1); side(); };
+$('btn-skip').onclick = () => { skipped = true; state = 'solved'; solvedAt = performance.now(); entered = ''; side(); };
+$('btn-next').onclick = () => go('later');
+addEventListener('keydown', (e) => {
+  if (/^[0-9]$/.test(e.key)) key(e.key);
+  else if (e.key === 'Backspace') key('del');
+  else if (e.key === 'Enter') (beat === 'comic' && state === 'problem' ? key('go') : advance());
+  else if (e.key === ' ') advance();
+});
+
+// ------------------------------------------------------------------ drawing: the views the game would send
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!scene.W) return;
+  let el = frozen ?? (now - t0) / 1000;
+  if (frozen == null && DUR[beat] && el >= DUR[beat]) {
+    go({ leg: 'approach', approach: 'docked', docked: 'comic', later: 'moon', moon: 'cruise' }[beat]);
+    el = 0;
+  }
+  const { W, H } = scene;
+  const earth = { key: 'earth', x: W / 2, y: H + W * 0.75 * 0.62 };
+  const flying = { phase: 'space', sepT: 1, towerT: 99, field: 1, fieldFlash: 0, speed: 0.4, meteors: [], streak: 0, milestone: 2, planets: [] };
+  status(el);
+
+  if (beat === 'leg') scene.render(now, { ...flying, planets: [earth] });
+  else if (beat === 'approach') scene.render(now, { ...flying, phase: 'approach', planets: [earth], station: { k: 1 - Math.pow(1 - clamp(el / DUR.approach), 2.2), away: 0 } });
+  else if (beat === 'docked') scene.render(now, { ...flying, phase: 'docked', planets: [earth], station: { k: 1, away: 0 } });
+  else if (beat === 'comic') {
+    const v = storyNow(), age = (now - v.t0) / 1000 - TUNING.storyLead;
+    // once the problem's picture has had its say, the problem card opens
+    if (state === 'story' && idx >= scenes.length && age > v.text.length / CPS + 0.4) { state = 'problem'; side(); }
+    scene.render(now, { phase: 'story', story: {
+      seq, picture: v.picture, mood: v.mood, art: v.art, who: v.who, text: v.text, age,
+      prompt: state === 'story' ? 'TAP >' : state === 'solved' ? 'FLY ON >' : '',
+      stamp: state === 'solved' && !skipped ? { lines: STOP.stamp, age: (now - solvedAt) / 1000 } : null,
+    } });
+  } else if (beat === 'later') scene.render(now, { phase: 'later', later: { el, main: STOP.later.main, sub: STOP.later.sub, warm: 'moonBig' } });
+  else if (beat === 'moon') {
+    if (!bannered && el > 0.3) { bannered = true; scene.banner('MOON!', now, 'good', 2200); }
+    scene.render(now, { ...flying, flyby: { key: 'moonBig', p: el / DUR.moon } });
+  } else scene.render(now, flying);
+}
+
+addEventListener('resize', fitStage);
+fitStage();
+const first = params.get('beat') || 'leg';
+go(first);
+if (first === 'comic' && params.has('panel')) {
+  // ?beat=comic&panel=3 opens on that picture with its words shown; &solved=1 shows the reward
+  idx = Math.min(scenes.length, Number(params.get('panel')) - 1);
+  sceneT0 = t0 - 60000;
+  if (params.has('solved')) { state = 'solved'; solvedAt = t0 - 60000; entered = String(problem.answer); side(); }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

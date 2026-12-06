@@ -2,29 +2,40 @@
 import { QuestionPicker, countdownSeconds, expectedTime, LEVELS, levelIndex } from './exercises.js';
 import { sfx, engine, playMusic } from './audio.js';
 import { TRACKS } from './music.js';
+import { STOPS, CPS, STOP_BONUS } from './stops.js';
 
 // Soundtrack for each phase; phases not listed keep whatever is playing.
-const PHASE_MUSIC = { pad: 'countdown', liftoff: null, flight: 'flight', space: 'space', abort: null, crash: null, destroyed: null };
+const PHASE_MUSIC = { pad: 'countdown', liftoff: null, flight: 'flight', space: 'space', story: 'home', abort: null, crash: null, destroyed: null };
 
-/** Space milestones. pts = space progress needed; km = real distance shown to the player. */
+/**
+ * Space milestones. pts = space progress needed; km = real distance shown to the player; clock = how far into the
+ * trip the mission clock stands there, going by how long real probes took. stop = a place where the rocket docks
+ * and a story plays (STOPS in js/stops.js); flyby = a body the rocket flies over, close enough to fill the pane
+ * (js/render/flyby.js). Keep the order: saved scores, patches and rocket unlocks use the index.
+ */
 export const MILESTONES = [
-  { pts: 0, name: 'Space', km: 100, planet: 'earth' },
-  { pts: 3, name: 'Space Station', km: 400, planet: 'iss' },
-  { pts: 8, name: 'Moon', km: 384400, planet: 'moon' },
-  { pts: 15, name: 'Mars', km: 225e6, planet: 'mars' },
-  { pts: 23, name: 'Jupiter', km: 630e6, planet: 'jupiter' },
-  { pts: 32, name: 'Saturn', km: 1.2e9, planet: 'saturn' },
-  { pts: 42, name: 'Uranus', km: 2.6e9, planet: 'uranus' },
-  { pts: 53, name: 'Neptune', km: 4.3e9, planet: 'neptune' },
-  { pts: 65, name: 'Pluto', km: 5e9, planet: 'pluto' },
-  { pts: 78, name: 'Voyager 1', km: 25e9, planet: 'iss' },
-  { pts: 95, name: 'Proxima Centauri', km: 4e13, planet: 'star' },
+  { pts: 0, name: 'Space', km: 100, planet: 'earth', clock: 'DAY 1' },
+  { pts: 8, name: 'Space Station', km: 400, planet: 'iss', clock: 'DAY 1', stop: 'iss' },
+  { pts: 24, name: 'Moon', km: 384400, planet: 'moon', clock: 'DAY 3', flyby: 'moonBig' },
+  { pts: 44, name: 'Mars', km: 225e6, planet: 'mars', clock: 'MONTH 7' },
+  { pts: 66, name: 'Jupiter', km: 630e6, planet: 'jupiter', clock: 'YEAR 2' },
+  { pts: 90, name: 'Saturn', km: 1.2e9, planet: 'saturn', clock: 'YEAR 4' },
+  { pts: 116, name: 'Uranus', km: 2.6e9, planet: 'uranus', clock: 'YEAR 9' },
+  { pts: 144, name: 'Neptune', km: 4.3e9, planet: 'neptune', clock: 'YEAR 12' },
+  { pts: 174, name: 'Pluto', km: 5e9, planet: 'pluto', clock: 'YEAR 15' },
+  { pts: 206, name: 'Voyager 1', km: 25e9, planet: 'iss', clock: 'YEAR 49' },
+  { pts: 240, name: 'Proxima Centauri', km: 4e13, planet: 'star', clock: 'YEAR 75 000' },
 ];
 
 export const TUNING = {
   lightOrder: [2, 1, 3, 0, 4], // boosters light from the centre outward
   liftoffSecs: 4, // long enough for the launch pad camera to pull back from its close-up
   separationSecs: 2.6,
+  approachSecs: 20, // a stop's station slides down to the rocket: no meteors, the shield rests, sums go on for points
+  dockedSecs: 1.9,
+  laterSecs: 3.6, // the time-skip card after a stop
+  flybySecs: 34, // flying over a big body: the same calm, and the timed sums go on
+  storyLead: 0.35, // seconds before a story picture's words start typing
   towerSecs: 1.2, // a rocket with an escape tower jettisons it this long after reaching space
   endSecs: 3.2,
   flightStartKm: 20,
@@ -51,6 +62,9 @@ export const TUNING = {
 };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+/** Phases in which timed sums are asked. */
+const asks = (p) => p === 'pad' || p === 'flight' || p === 'space' || p === 'approach';
+let storySeq = 0;
 
 export function distanceKm(pts) {
   const M = MILESTONES;
@@ -67,13 +81,19 @@ export function distanceKm(pts) {
 }
 
 export class Game {
-  /** ui must implement showQuestion(q), showMessage(text), feedback(ok, q, info), lock(bool), message(text) */
-  constructor({ levelId, scene, ui, onEnd, onMilestone }) {
+  /**
+   * ui must implement showQuestion(q), showMessage(text), feedback(ok, q, info), lock(bool), message(text) and
+   * story(s, miss): show a stop's story state s (null when it ends); miss = a wrong answer was just given.
+   * seenStops = ids of the stops this player has a stamp for; onStamp(id) is called when one is earned.
+   */
+  constructor({ levelId, scene, ui, onEnd, onMilestone, seenStops, onStamp }) {
     this.levelId = levelId;
     this.scene = scene;
     this.ui = ui;
     this.onEnd = onEnd;
     this.onMilestone = onMilestone || (() => {});
+    this.seenStops = new Set(seenStops || []);
+    this.onStamp = onStamp || (() => {});
     this.picker = new QuestionPicker(levelId);
     this.thrust = LEVELS[levelIndex(levelId)].thrust || 1;
     this.flightSlack = LEVELS[levelIndex(levelId)].flightSlack || TUNING.flightDecaySlack;
@@ -97,6 +117,11 @@ export class Game {
     this.points = 0;
     this.shownPoints = 0;
     this.milestone = -1;
+    this.clock = ''; // the mission clock shown in space (DAY 1, DAY 3, MONTH 7...)
+    this.stop = null; // the stop being approached or visited
+    this.story = null; // its story: { stop, scenes, idx, t0, state: 'story' | 'problem' | 'solved', problem, tries, hints, ... }
+    this.stationAway = null; // how far the station has drifted off since leaving a stop, in pixels
+    this.flyby = null; // { key, t } while flying over a big body
     this.speedBoost = 0;
     this.stops = 0; // time stops held
     this.pace = 0; // pace meter, 0..1
@@ -149,7 +174,7 @@ export class Game {
   }
 
   get answering() {
-    return !this.over && !this.paused && !this.locked && (this.phase === 'pad' || this.phase === 'flight' || this.phase === 'space');
+    return !this.over && !this.paused && !this.locked && asks(this.phase);
   }
 
   submit(value) {
@@ -171,7 +196,7 @@ export class Game {
       sfx.correct();
       this.ui.feedback(true, q, { fast, pts });
       this.onCorrect(fast);
-      if (!this.over && (this.phase === 'pad' || this.phase === 'flight' || this.phase === 'space')) this.newQuestion();
+      if (!this.over && asks(this.phase)) this.newQuestion();
     } else {
       st.w++;
       this.wrong++;
@@ -185,7 +210,7 @@ export class Game {
       this.after(1.3, () => {
         this.locked = false;
         this.ui.lock(false);
-        if (!this.over && (this.phase === 'pad' || this.phase === 'flight' || this.phase === 'space')) this.newQuestion();
+        if (!this.over && asks(this.phase)) this.newQuestion();
       });
     }
   }
@@ -238,6 +263,8 @@ export class Game {
       this.points += fast ? 1.5 : 1;
       this.speedBoost = 1;
       this.fieldFlash = Math.max(this.fieldFlash, 0.5);
+    } else if (this.phase === 'approach') {
+      this.speedBoost = 1;
     }
   }
 
@@ -257,6 +284,8 @@ export class Game {
       sc.shake(1, 300, performance.now());
     } else if (this.phase === 'space') {
       this.field = Math.max(0, this.field - T.fieldPerWrong);
+      sc.shake(1, 300, performance.now());
+    } else if (this.phase === 'approach') {
       sc.shake(1, 300, performance.now());
     }
   }
@@ -313,12 +342,138 @@ export class Game {
     this.milestone = 0;
     this.score += 100;
     const sc = this.scene;
-    this.passing = [{ key: 'earth', x: sc.W / 2, y: sc.H + sc.W * 0.75 * 0.5, vy: 5 }];
+    this.clock = MILESTONES[0].clock;
+    // The Earth sinks a little, then stays below the rocket until the first milestone is behind it
+    this.passing = [{ key: 'earth', x: sc.W / 2, y: sc.H + sc.W * 0.75 * 0.5, vy: 5, hold: sc.H + sc.W * 0.75 * 0.62 }];
     sfx.milestone();
     sc.banner('SPACE!', performance.now(), 'good', 2000);
     if (sc.tower) this.after(TUNING.towerSecs, () => { this.towerAt = this.time; sfx.towerOff(); });
     this.newQuestion();
     this.onMilestone(0);
+  }
+
+  // ---------------------------------------------------------------- stops
+
+  /** A stop is next: its station slides down to the rocket. No meteors, the shield rests, sums go on for points. */
+  startApproach(stop) {
+    this.stop = stop;
+    this.setPhase('approach');
+    this.meteors = this.meteors.filter((m) => !m.targeted || m.resolved);
+    this.ui.message(`${MILESTONES[this.milestone + 1].name} ahead!`);
+  }
+
+  dock() {
+    this.setPhase('docked');
+    this.locked = true;
+    this.ui.lock(true);
+    this.ui.showMessage('DOCKED!');
+    this.milestone++;
+    this.score += 100 * this.milestone;
+    this.clock = MILESTONES[this.milestone].clock;
+    this.meteors = [];
+    sfx.milestone();
+    engine(0);
+    this.scene.banner('DOCKED!', performance.now(), 'info', 1500);
+  }
+
+  startStory() {
+    const stop = this.stop;
+    this.setPhase('story');
+    this.field = 1;
+    const make = stop.problems[this.levelId] || Object.values(stop.problems)[0];
+    this.story = { seq: ++storySeq, stop, scenes: stop.story(!this.seenStops.has(stop.id)), idx: 0, t0: this.time, state: 'story', problem: make(), tries: 0, hints: 0, solvedAt: 0, skipped: false, bonus: 0 };
+    this.ui.story(this.story);
+  }
+
+  /** The picture and words showing now: a story picture, then the problem's, then the thanks. */
+  storyNow() {
+    const s = this.story, stop = s.stop;
+    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks, t0: s.solvedAt };
+    const sc = s.scenes[s.idx];
+    if (sc) return { picture: sc.picture, who: sc.who ? stop.who : null, text: sc.text, t0: s.t0 };
+    return { picture: stop.problemPicture, art: s.problem.art, who: stop.who, text: s.problem.say, t0: s.t0 };
+  }
+
+  /** A tap on the picture: finish the words being typed, show the next picture, or fly on once it is over. */
+  storyTap() {
+    const s = this.story;
+    if (this.phase !== 'story' || this.paused || !s) return;
+    if (s.state === 'solved') { if (this.time - s.solvedAt > 0.6) this.endStory(); return; }
+    if (s.state !== 'story') return;
+    const now = this.storyNow();
+    if (this.time - now.t0 < now.text.length / CPS + TUNING.storyLead) { s.t0 = this.time - 60; return; }
+    if (s.idx < s.scenes.length) { s.idx++; s.t0 = this.time; sfx.key(); }
+  }
+
+  /** An answer to the stop's problem. There is no timer and a miss costs nothing: it brings a hint. */
+  storySubmit(value) {
+    const s = this.story;
+    if (this.phase !== 'story' || this.paused || !s || s.state !== 'problem' || value === '' || value == null) return;
+    if (Number(value) === s.problem.answer) {
+      s.bonus = STOP_BONUS[Math.min(STOP_BONUS.length - 1, s.tries + s.hints)];
+      this.score += s.bonus;
+      this.closeStory(false);
+    } else {
+      s.tries++;
+      if (s.tries >= 2) s.hints = Math.min(3, s.hints + 1); // a second miss brings the next hint by itself
+      sfx.wrong();
+      this.ui.story(s, true);
+    }
+  }
+
+  /** The next hint: a nudge, then the way in, then the worked answer. */
+  storyHint() {
+    const s = this.story;
+    if (this.phase !== 'story' || !s || s.state !== 'problem' || s.hints >= 3) return;
+    s.hints++;
+    sfx.key();
+    this.ui.story(s);
+  }
+
+  storySkip() {
+    if (this.phase === 'story' && this.story && this.story.state !== 'solved') this.closeStory(true);
+  }
+
+  closeStory(skipped) {
+    const s = this.story;
+    s.state = 'solved';
+    s.skipped = skipped;
+    s.solvedAt = this.time;
+    if (skipped) sfx.key();
+    else {
+      sfx.unlock();
+      s.newStamp = !this.seenStops.has(s.stop.id);
+      this.seenStops.add(s.stop.id);
+      this.onStamp(s.stop.id);
+    }
+    this.ui.story(s);
+  }
+
+  endStory() {
+    this.story = null;
+    this.ui.story(null);
+    this.ui.showMessage('');
+    if (this.stop.later) {
+      this.setPhase('later');
+      this.clock = this.stop.later.clock || this.clock;
+    } else this.resumeSpace();
+  }
+
+  /** Back to the timed flight after a stop, with a full shield. */
+  resumeSpace() {
+    const idx = this.milestone;
+    this.stop = null;
+    this.setPhase('space');
+    this.field = 1;
+    this.locked = false;
+    this.ui.lock(false);
+    this.nextMeteor = 3;
+    this.nextTargeted = 12;
+    this.stationAway = 0;
+    for (const p of this.passing) p.hold = null;
+    engine(0.4);
+    this.newQuestion();
+    this.onMilestone(idx);
   }
 
   end(outcome) {
@@ -347,6 +502,7 @@ export class Game {
   finish(outcome = this.outcome) {
     if (this.over) return;
     this.over = true;
+    if (this.story) { this.story = null; this.ui.story(null); }
     this.freeze = 0;
     engine(0);
     const reached = this.milestone >= 0 ? MILESTONES[this.milestone] : null;
@@ -384,7 +540,7 @@ export class Game {
     this.timers = this.timers.filter((x) => x.at > this.time);
     due.forEach((x) => x.fn());
     // A time stop only holds while questions are being asked; the world dt is 0 while it does
-    if (this.freeze > 0 && !(this.phase === 'pad' || this.phase === 'flight' || this.phase === 'space')) this.freeze = 0;
+    if (this.freeze > 0 && !asks(this.phase)) this.freeze = 0;
     let sdt = dt;
     if (this.freeze > 0) {
       sdt = 0;
@@ -436,6 +592,27 @@ export class Game {
       case 'space':
         this.updateSpace(dt, sdt);
         break;
+      case 'approach':
+        this.shownPoints += (this.points - this.shownPoints) * Math.min(1, dt * 1.5);
+        engine(sdt ? 0.3 + 0.3 * this.speedBoost : 0.08);
+        this.moveMeteors(sdt);
+        if (this.phaseT > T.approachSecs) this.dock();
+        break;
+      case 'docked':
+        if (this.phaseT > T.dockedSecs) this.startStory();
+        break;
+      case 'story': {
+        // once the problem's picture has had its say, the problem card opens
+        const s = this.story;
+        if (s.state === 'story' && s.idx >= s.scenes.length && this.time - s.t0 > s.problem.say.length / CPS + T.storyLead + 0.4) {
+          s.state = 'problem';
+          this.ui.story(s);
+        }
+        break;
+      }
+      case 'later':
+        if (this.phaseT > T.laterSecs) this.resumeSpace();
+        break;
       case 'abort':
       case 'crash':
       case 'destroyed':
@@ -444,14 +621,24 @@ export class Game {
     }
     if (this.phase === 'flight' || this.phase === 'crash') this.shownAlt += (this.alt - this.shownAlt) * Math.min(1, dt * 4);
     // Planets that already went by keep drifting down
-    for (const p of this.passing) p.y += p.vy * sdt * (1 + this.speedBoost);
+    for (const p of this.passing) if (p.hold == null || p.y < p.hold) p.y += p.vy * sdt * (1 + this.speedBoost);
+    if (this.stationAway != null) {
+      this.stationAway += 26 * sdt * (1 + this.speedBoost);
+      if (this.stationAway > this.scene.H + 420) this.stationAway = null;
+    }
     this.passing = this.passing.filter((p) => p.y < this.scene.H + 260);
     if (this.phase === 'destroyed') this.moveMeteors(dt);
   }
 
   updateSpace(dt, sdt) {
     const T = TUNING;
-    this.field = Math.max(0, this.field - (T.fieldPerCorrect / (T.fieldDecaySlack * this.q.t)) * sdt);
+    // Flying over a big body is a calm stretch: the shield rests and no new meteors come
+    const calm = !!this.flyby;
+    if (calm) {
+      this.flyby.t += sdt;
+      if (this.flyby.t >= T.flybySecs) this.flyby = null;
+    }
+    if (!calm) this.field = Math.max(0, this.field - (T.fieldPerCorrect / (T.fieldDecaySlack * this.q.t)) * sdt);
     this.shownPoints += (this.points - this.shownPoints) * Math.min(1, dt * 1.5);
     engine(sdt ? 0.3 + 0.3 * this.speedBoost : 0.08);
     if (this.field < T.fieldDanger) {
@@ -461,29 +648,35 @@ export class Game {
     // Milestones
     const next = MILESTONES[this.milestone + 1];
     if (next && this.points >= next.pts) {
+      if (STOPS[next.stop]) return this.startApproach(STOPS[next.stop]);
       this.milestone++;
       this.score += 100 * this.milestone;
+      this.clock = next.clock || this.clock;
       sfx.milestone();
       const name = next.name.toUpperCase();
       this.scene.banner(name.length > 9 ? name.replace(' ', '\n') + '!' : name + '!', performance.now(), 'good', 2200);
       this.ui.message(`${next.name} reached!`);
       const sc = this.scene;
-      this.passing.push({ key: next.planet, x: this.planetX(this.milestone), y: sc.H * 0.36, vy: 16 });
+      for (const p of this.passing) p.hold = null;
+      if (next.flyby) {
+        this.flyby = { key: next.flyby, t: 0 };
+        this.meteors = this.meteors.filter((m) => !m.targeted || m.resolved);
+      } else this.passing.push({ key: next.planet, x: this.planetX(this.milestone), y: sc.H * 0.36, vy: 16 });
       this.onMilestone(this.milestone);
     }
     // Meteors
     const sc = this.scene;
-    this.nextMeteor -= sdt;
+    if (!calm) this.nextMeteor -= sdt;
     if (this.nextMeteor <= 0) {
       this.spawnMeteor(false);
       this.nextMeteor = 1.4 + Math.random() * 2.2;
     }
-    this.nextTargeted -= sdt;
+    if (!calm) this.nextTargeted -= sdt;
     const targetedActive = this.meteors.some((m) => m.targeted && !m.resolved);
     if (this.nextTargeted <= 0 && !targetedActive) {
       this.spawnMeteor(true);
       this.nextTargeted = this.field < T.fieldDanger ? 2.5 : 8 + Math.random() * 6;
-    } else if (this.field < T.fieldDanger && !targetedActive && this.nextTargeted > 3) {
+    } else if (!calm && this.field < T.fieldDanger && !targetedActive && this.nextTargeted > 3) {
       this.nextTargeted = 1.5;
     }
     this.moveMeteors(sdt);
@@ -549,6 +742,20 @@ export class Game {
   view() {
     const sc = this.scene;
     const v = { phase: this.phase };
+    if (this.phase === 'story') {
+      const s = this.story, now = this.storyNow();
+      v.story = {
+        seq: s.seq, picture: now.picture, mood: now.mood, art: now.art, who: now.who, text: now.text,
+        age: this.time - now.t0 - TUNING.storyLead,
+        prompt: s.state === 'story' ? 'TAP >' : s.state === 'solved' ? 'FLY ON >' : '',
+        stamp: s.state === 'solved' && !s.skipped ? { lines: s.stop.stamp, age: this.time - s.solvedAt } : null,
+      };
+      return v;
+    }
+    if (this.phase === 'later') {
+      v.later = { el: this.phaseT, main: this.stop.later.main, sub: this.stop.later.sub, warm: MILESTONES[this.milestone + 1]?.flyby };
+      return v;
+    }
     if (this.phase === 'pad' || this.phase === 'abort') {
       v.padT = this.time; // the camera zooms in on the rocket as the mission starts
       v.boosters = this.boosters;
@@ -578,7 +785,12 @@ export class Game {
       v.milestone = this.milestone;
       const planets = this.passing.map((p) => ({ key: p.key, x: p.x, y: p.y }));
       const next = MILESTONES[this.milestone + 1];
-      if (this.phase === 'space' && next && this.milestone >= 0) {
+      // the station of a stop: sliding down to the rocket, docked, then left behind
+      if (this.phase === 'approach') v.station = { k: 1 - Math.pow(1 - clamp(this.phaseT / TUNING.approachSecs), 2.2), away: 0 };
+      else if (this.phase === 'docked') v.station = { k: 1, away: 0 };
+      else if (this.stationAway != null) v.station = { k: 1, away: this.stationAway };
+      if (this.flyby) v.flyby = { key: this.flyby.key, p: this.flyby.t / TUNING.flybySecs };
+      if (this.phase === 'space' && next && this.milestone >= 0 && !next.stop && !next.flyby) {
         const prev = MILESTONES[this.milestone];
         const f = clamp((this.shownPoints - prev.pts) / (next.pts - prev.pts));
         if (f > 0.25) planets.push({ key: next.planet, x: this.planetX(this.milestone + 1), y: -40 + ((f - 0.25) / 0.75) * (sc.H * 0.36 + 40) });
@@ -601,6 +813,8 @@ export class Game {
       lowField: this.phase === 'space' && this.field < TUNING.fieldDanger,
       distanceKm: distanceKm(this.shownPoints),
       next: next ? next.name : null,
+      clock: this.clock,
+      flyby: !!this.flyby,
       score: this.score,
       streak: this.streak,
       stops: this.stops,

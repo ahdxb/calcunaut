@@ -9,6 +9,8 @@ import * as V from './visitors.js';
 import { PadLevels, DEPTHS } from './padzoom.js';
 import { GroundLife } from './ground.js';
 import { season, today } from '../sightings.js';
+import { moonBig, stationBig, STATION, PORT } from './flyby.js';
+import * as Story from './story.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -118,6 +120,7 @@ export class Scene {
     this.shakeUntil = 0;
     this.lastT = 0;
     this.rotCache = new Map();
+    this.noseRows = new WeakMap(); // how far down each rocket picture its tip is
     this.rocketId = 'classic';
     this.fire = FIRES.classic; // how this design's engines burn (FIRES in rockets.js)
     this.spitAcc = [0, 0, 0, 0, 0];
@@ -412,6 +415,8 @@ export class Scene {
       return s.canvas;
     });
     this.planetCache = {};
+    this.storyPics = {}; // story pictures, painted for this pane size the first time each is shown
+    this.storyArt = this.storyShown = this.storyWipe = null;
     this.rocks = [3, 5, 7].map((r, i) => S.rockSprite(r, SPACE.rock, 30 + i).canvas);
     this.fields = [0, 1, 2, 3].map((k) => S.fieldSprite(25, 49, SPACE.field, k));
   }
@@ -420,6 +425,9 @@ export class Scene {
     if (!this.planetCache[key]) {
       if (key === 'earth') this.planetCache[key] = earthSprite(Math.round(this.W * 0.75)).canvas;
       else if (key === 'iss') this.planetCache[key] = this.satellite;
+      else if (key === 'moonBig') this.planetCache[key] = moonBig(Math.round(this.W * 1.15)); // it fills the pane
+      else if (key === 'stationBig') this.planetCache[key] = stationBig();
+      else if (key === 'earthFar') this.planetCache[key] = S.planetSprite(6, ['#bfe8ff', '#3a8ae0', '#1e5ab0', '#123a78'], { mottled: true }).canvas;
       else {
         const [r, cols, opts] = PLANET_DEFS[key] || PLANET_DEFS.moon;
         this.planetCache[key] = S.planetSprite(r, cols, opts).canvas;
@@ -1290,7 +1298,7 @@ export class Scene {
     const dt = Math.min(0.05, Math.max(0, (t - this.lastT) / 1000));
     this.lastT = t;
     this.dt = dt;
-    this.enterZone({ flight: 'flight', crash: 'flight', separation: 'space', space: 'space', destroyed: 'space' }[v.phase] || 'pad');
+    this.enterZone({ flight: 'flight', crash: 'flight', separation: 'space', space: 'space', destroyed: 'space', approach: 'space', docked: 'space', story: 'space', later: 'space' }[v.phase] || 'pad');
     const c = this.ctx;
     c.save();
     c.fillStyle = '#000';
@@ -1314,7 +1322,16 @@ export class Scene {
       case 'separation':
       case 'space':
       case 'destroyed':
+      case 'approach':
+      case 'docked':
         this.drawSpacePhase(t, v);
+        break;
+      case 'story':
+        this.drawStory(t, v.story);
+        break;
+      case 'later':
+        Story.drawLaterCard(c, this.W, this.H, v.later.el, v.later.main, v.later.sub);
+        if (v.later.warm) this.planet(v.later.warm); // nothing moves on the card: a good moment to draw the next big body
         break;
     }
     this.updateAndDrawParticles(dt);
@@ -1331,7 +1348,7 @@ export class Scene {
       this.drawLamps(v.boosters, t, true);
     } else if (v.phase === 'flight') {
       this.drawAltGauge(v.alt, t);
-    } else if (v.phase === 'space') {
+    } else if (v.phase === 'space' || v.phase === 'approach') {
       this.drawShieldBar(v.field, t);
     }
     this.drawBanners(t);
@@ -1758,8 +1775,10 @@ export class Scene {
       const cv = this.planet(p.key);
       c.drawImage(cv, Math.round(p.x - cv.width / 2), Math.round(p.y - cv.height / 2));
     }
-    this.drawVisitors(t, 'front');
     const sway = Math.round(Math.sin(t / 600) * 2);
+    if (v.flyby) this.drawFlyby(v.flyby);
+    if (v.station) this.drawStation(v.station, sway);
+    this.drawVisitors(t, 'front');
     const rx = W / 2 - 19 + sway, ry = this.flightY;
     this.towerGone = false;
     if (sep) {
@@ -1779,6 +1798,8 @@ export class Scene {
         this.flash('#ffffff', 0.9);
         this.shake(4, 700, t);
       }
+    } else if (v.phase === 'docked') {
+      this.drawRocket(rx, ry, NONE, t, 0, true, false); // engines off: it hangs from the docking ring
     } else {
       this.boom = false;
       this.drawRocket(rx, ry, [false, false, true, false, false], t, 18 + (v.speed ?? 0.5) * 8, true, true);
@@ -1786,6 +1807,77 @@ export class Scene {
       this.drawField(rx + 19, ry + 34, v.field, t, v.fieldFlash || 0);
     }
     for (const m of v.meteors || []) this.drawMeteor(m);
+  }
+
+  /** How many rows down its picture the flying rocket's tip is. */
+  noseRow() {
+    const cv = (this.tower && this.coreBare) || this.coreRocket;
+    let n = this.noseRows.get(cv);
+    if (n === undefined) {
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      n = 0;
+      while (n < cv.height - 1 && !d.subarray(n * cv.width * 4, (n + 1) * cv.width * 4).some((a, i) => i % 4 === 3 && a)) n++;
+      this.noseRows.set(cv, n);
+    }
+    return n;
+  }
+
+  /**
+   * A stop's station, far bigger than the pane, with its truss running up it. st.k (0..1) brings it down from above
+   * until its docking ring sits on the rocket's nose; st.away then lets it drift off below.
+   */
+  drawStation(st, sway) {
+    const cv = this.planet('stationBig');
+    const docked = this.flightY + this.noseRow() - PORT.y, above = -STATION.h - 10;
+    const x = this.W / 2 - PORT.x + sway * ease(clamp((st.k - 0.7) / 0.3));
+    this.ctx.drawImage(cv, Math.round(x), Math.round(above + (docked - above) * st.k + st.away));
+  }
+
+  /** A big body sliding under the rocket: f.p goes 0..1 as it crosses the pane, drifting a little sideways. */
+  drawFlyby(f) {
+    const { ctx: c, W, H } = this, cv = this.planet(f.key), R = (cv.width - 1) / 2, p = clamp(f.p);
+    const far = this.planet('earthFar'); // home, small and far behind
+    c.drawImage(far, Math.round(W * 0.2 - far.width / 2), Math.round(H * 0.16 + p * 68));
+    c.drawImage(cv, Math.round(W / 2 + R * (0.6 - 0.22 * p) - cv.width / 2), Math.round(-R - 10 + p * (H + 2 * R + 20) - cv.height / 2));
+  }
+
+  /**
+   * A stop's story: a painted picture filling the pane, its words typed in a box along the bottom.
+   * s: { seq, picture, mood, art, who, text, age, prompt, stamp } from the game.
+   */
+  drawStory(t, s) {
+    const { ctx: c, W, H } = this;
+    this.particles = [];
+    const lines = Story.wrap(s.text, Story.boxChars(W));
+    const typing = s.age > 0 && s.age < Story.typeSecs(lines);
+    let key = s.picture, opts = {};
+    if (s.picture === 'face') {
+      // she blinks now and then, and her mouth moves while her words are typed
+      opts = s.mood === 'joy' ? { eyes: 'joy', mouth: 'grin' } : { eyes: t % 3700 < 140 ? 'closed' : 'open', mouth: typing && ((t / 150) | 0) % 2 ? 'talk' : 'smile' };
+      key = `face:${opts.eyes}:${opts.mouth}`;
+    }
+    let cv;
+    if (s.art) {
+      if (this.storyArt !== s.art) { this.storyArt = s.art; this.storyArtPic = Story.paintPicture(W, H, s.picture, { art: s.art }); }
+      cv = this.storyArtPic;
+    } else cv = this.storyPics[key] ||= Story.paintPicture(W, H, s.picture, opts);
+    // a new picture comes in like a blind opening
+    const kind = `${s.seq}:${s.picture}:${s.mood || ''}`;
+    if (!this.storyShown || this.storyShown.kind !== kind) this.storyWipe = { from: this.storyShown && this.storyShown.seq === s.seq ? this.storyShown.cv : null, t0: t };
+    this.storyShown = { kind, seq: s.seq, cv };
+    const q = clamp((t - this.storyWipe.t0) / 380);
+    if (q < 1) {
+      if (this.storyWipe.from) c.drawImage(this.storyWipe.from, 0, 0);
+      else { c.fillStyle = '#0a0818'; c.fillRect(0, 0, W, H); }
+      const hh = Math.ceil(q * 8);
+      for (let y = 0; y < H; y += 8) { const h = Math.min(hh, H - y); c.drawImage(cv, 0, y, W, h, 0, y, W, h); }
+    } else {
+      c.drawImage(cv, 0, 0);
+      Story.drawLabels(c, cv);
+      if (s.stamp) Story.drawStamp(c, 30, 32, s.stamp.age, s.stamp.lines);
+    }
+    const done = s.age > Story.typeSecs(lines) + 0.4;
+    Story.drawTextBox(c, W, H, s.who, lines, s.age, done ? s.prompt : '', t);
   }
 
   /** Draw side part i centred on (cx, cy), turned by ang, or stretched by (sx, sy) when not turned. */

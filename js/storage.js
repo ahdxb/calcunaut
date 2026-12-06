@@ -71,6 +71,22 @@ export function addSighting(id, sightingId) {
   return true;
 }
 
+/** The player's logbook: { stopId: when its stamp was earned }. */
+export function stamps(id) {
+  return { ...(getPlayer(id)?.stamps || {}) };
+}
+
+/** Stamp a saved player's logbook for a stop. Returns true the first time. */
+export function addStamp(id, stopId) {
+  const p = getPlayer(id);
+  if (!p) return false;
+  p.stamps ||= {};
+  if (p.stamps[stopId]) return false;
+  p.stamps[stopId] = Date.now();
+  persist();
+  return true;
+}
+
 export function removePlayer(id) {
   state.players = state.players.filter((p) => p.id !== id);
   delete state.records[id];

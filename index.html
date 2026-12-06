@@ -76,10 +76,20 @@
         <span class="meter"><b id="g-meter"></b></span>
         <span id="g-tlabel" class="tlabel">PACE</span>
       </div>
-      <div class="qcard">
-        <div class="qline"><div id="g-question" class="question"></div></div>
+      <div id="g-calm" class="calm" hidden><i></i><span>NO TIMER · SHIELD RESTING · TAKE YOUR TIME</span></div>
+      <div id="g-card" class="qcard">
+        <div id="s-label" class="plabel" hidden><span></span><span></span></div>
+        <div id="g-qline" class="qline"><div id="g-question" class="question"></div></div>
+        <p id="s-problem" class="problem" hidden></p>
         <div id="g-answer" class="answer"><span id="g-answer-text"></span><span class="caret">_</span></div>
         <div id="g-feedback" class="feedback"></div>
+        <div id="s-hint" class="hint" hidden></div>
+      </div>
+      <div id="s-row" class="srow" hidden>
+        <button id="btn-hint" class="btn small">HINT</button>
+        <span class="spacer"></span>
+        <button id="btn-skip" class="btn small">SKIP</button>
+        <button id="btn-fly" class="btn btn-go small" hidden>FLY ON &gt;</button>
       </div>
       <div id="keypad" class="keypad">
         <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>

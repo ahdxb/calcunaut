@@ -164,6 +164,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .question.garbled { opacity: .6; animation: none; } /* the sum is replaced by alien runes while paused */
 .rune { display: inline-block; width: 1em; height: 1em; vertical-align: -.125em; fill: currentColor; }
 
+/* ---------- Stops: a story and one problem with no timer ---------- */
+.calm { display: flex; align-items: center; gap: 10px; min-height: 36px; font-family: var(--pixel); font-size: 9px; color: var(--ice); }
+.calm i { width: 12px; height: 12px; flex: none; background: var(--ice); box-shadow: inset 0 0 0 2px var(--ice-sh); }
+.plabel { font-family: var(--pixel); font-size: 10px; color: var(--acc); display: flex; justify-content: space-between; gap: 8px; }
+.plabel span:last-child { color: var(--muted); }
+.problem { font-family: var(--read); font-size: clamp(24px, 2.7vw, 32px); line-height: 1.06; margin: 0; }
+.qcard.story .answer { font-size: 30px; min-height: 58px; padding: 12px 8px 8px; }
+.qcard.story .answer.dim { opacity: .45; }
+.hint { font-family: var(--read); font-size: 22px; line-height: 1.05; min-height: 46px; color: var(--muted); }
+.hint.ok { color: var(--good); }
+.hint b { color: var(--fg); font-weight: 400; }
+.srow { display: flex; gap: 10px; align-items: center; }
+.spot img.stamp { width: 80px; height: 80px; }
+
 /* ---------- Time stops ---------- */
 :root { --ice: #8fe3ff; --ice-sh: #2f8fb8; }
 .timebar { display: flex; align-items: center; gap: 12px; }

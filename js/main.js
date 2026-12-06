@@ -15,6 +15,8 @@ import { scaledURL } from './render/pixel.js';
 import * as hangar from './hangar.js';
 import { SIGHTINGS, sightingById } from './sightings.js';
 import { sightingIconURL } from './render/visitors.js';
+import { STOP_LIST } from './stops.js';
+import { stampURL } from './render/story.js';
 import * as board from './leaderboard.js';
 import * as feedback from './feedback.js';
 import { VERSION } from './version.js';
@@ -670,7 +672,54 @@ const ui = {
   message(text) {
     setFeedback(text.toUpperCase(), 'ok', 2200);
   },
+  story: showStory,
 };
+
+/**
+ * At a stop the card changes: no pace meter, and once the story has been read, one problem with no timer, with
+ * hints and a way to skip. s = the game's story state (null once the stop is over); miss = a wrong answer just now.
+ */
+function showStory(s, miss) {
+  const on = !!s, prob = on && s.state !== 'story', solved = on && s.state === 'solved';
+  $('g-time').hidden = on;
+  $('g-calm').hidden = !on;
+  $('g-card').classList.toggle('story', on);
+  $('s-label').hidden = $('s-problem').hidden = !on;
+  $('g-qline').hidden = fbEl.hidden = on;
+  $('s-hint').hidden = $('s-row').hidden = !prob;
+  ansEl.classList.toggle('dim', on && !prob);
+  ansEl.classList.remove('ok', 'bad');
+  if (!on) { setInput(''); return; }
+  keypad.classList.toggle('locked', s.state !== 'problem');
+  const [label, note] = $('s-label').children;
+  label.textContent = prob ? 'MISSION PROBLEM' : 'STORY';
+  note.textContent = prob ? 'NO TIMER' : '';
+  $('s-problem').textContent = prob ? s.problem.text : 'Tap the picture to read on.';
+  if (!prob || miss || (solved && s.skipped)) setInput('');
+  if (miss) {
+    ansEl.classList.add('bad');
+    setTimeout(() => ansEl.classList.remove('bad'), 320);
+  }
+  if (!prob) return;
+  ansEl.classList.toggle('ok', solved && !s.skipped);
+  const h = $('s-hint');
+  h.className = 'hint' + (solved ? ' ok' : '');
+  h.replaceChildren();
+  const say = (lead, strong, tail = '') => { const b = document.createElement('b'); b.textContent = strong; h.append(lead, b, tail); };
+  if (solved) h.textContent = s.skipped ? 'Skipped. No stamp this time.' : `Shield full · +${s.bonus} points${s.newStamp ? ' · new logbook stamp!' : ''}`;
+  else if (s.hints >= 3) say('', s.problem.solution, ' Type the answer to fly on.');
+  else if (s.hints > 0) say('Hint: ', s.problem.hints[s.hints - 1]);
+  else if (s.tries) h.textContent = 'Not quite. Try again, or ask for a hint.';
+  $('btn-hint').hidden = solved || s.hints >= 3;
+  $('btn-hint').textContent = s.hints >= 2 ? 'SHOW ME' : s.hints ? 'ANOTHER HINT' : 'HINT';
+  $('btn-skip').hidden = solved;
+  $('btn-fly').hidden = !solved;
+}
+$('btn-hint').onclick = () => game && game.storyHint();
+$('btn-skip').onclick = () => game && game.storySkip();
+$('btn-fly').onclick = () => game && game.storyTap();
+// At a stop, a tap on the picture reads on
+canvas.addEventListener('pointerdown', () => { if (view === 'game' && game) game.storyTap(); });
 
 function fmtKm(km) {
   if (km < 1e6) return Math.round(km).toLocaleString('en-US') + ' KM';
@@ -699,7 +748,17 @@ function updateStatus() {
       html = `<span class="hl">${{ drop: 'STAGE ONE AWAY!', stay: 'SIDE ENGINES OFF!', shuttle: 'TANK & BOOSTERS AWAY!', swim: 'ARMS AWAY!', shatter: 'SHARDS AWAY!' }[scene.sepStyle] || 'BOOSTERS AWAY!'}</span>`;
       break;
     case 'space':
-      html = `<span class="dist">${fmtKm(s.distanceKm)}</span>`;
+      html = `<span>${s.clock}</span><span class="dist">${fmtKm(s.distanceKm)}</span>`;
+      break;
+    case 'approach':
+      html = `<span>${s.clock}</span><span class="hl">${(s.next || '').toUpperCase()} AHEAD!</span>`;
+      break;
+    case 'docked':
+    case 'story':
+      html = `<span>${s.clock}</span><span class="hl">DOCKED</span>`;
+      break;
+    case 'later':
+      html = `<span>${s.clock}</span>`;
       break;
     case 'abort':
       html = '<span class="warn">LAUNCH ABORTED</span>';
@@ -750,6 +809,7 @@ function useStop() {
 $('btn-stop').onclick = useStop;
 
 function press(k) {
+  if (game && game.phase === 'story') return pressStory(k);
   if (!game || !game.answering) return;
   if (k === 'del') {
     sfx.del();
@@ -761,6 +821,21 @@ function press(k) {
     sfx.key();
     setInput(input + k);
     ansEl.classList.remove('bad');
+  }
+}
+
+/** The keypad at a stop: it types the answer to the problem, with no timer running. */
+function pressStory(k) {
+  const s = game.story;
+  if (!s || s.state !== 'problem' || game.paused) return;
+  if (k === 'del') {
+    sfx.del();
+    setInput(input.slice(0, -1));
+  } else if (k === 'go') {
+    if (input) game.storySubmit(input);
+  } else if (input.length < 5) {
+    sfx.key();
+    setInput(input + k);
   }
 }
 
@@ -781,9 +856,9 @@ document.addEventListener('keydown', (e) => {
   if (view !== 'game' || !game) return;
   if (/^[0-9]$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('del');
-  else if (e.key === 'Enter') press('go');
+  else if (e.key === 'Enter') { if (game.phase === 'story' && game.story?.state !== 'problem') game.storyTap(); else press('go'); }
   else if (e.key === 'Escape') togglePause(true);
-  else if (e.key === ' ') { e.preventDefault(); useStop(); }
+  else if (e.key === ' ') { e.preventDefault(); if (game.phase === 'story') game.storyTap(); else useStop(); }
 });
 
 // ------------------------------------------------------------------ Spotter's log
@@ -823,6 +898,28 @@ function spotterLog(p) {
   return wrap;
 }
 
+// ------------------------------------------------------------------ logbook
+
+const guestStamps = new Set();
+
+/** The stamps earned at stops, listed like the Spotter's log. */
+function logbook(p) {
+  const got = store.stamps(p.id);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<h2 class="h">LOGBOOK STAMPS ${STOP_LIST.filter((s) => got[s.id]).length}/${STOP_LIST.length}</h2><div class="spots"></div>`;
+  const grid = wrap.querySelector('.spots');
+  for (const s of STOP_LIST) {
+    const have = !!got[s.id];
+    const el = document.createElement('div');
+    el.className = 'spot' + (have ? '' : ' locked');
+    el.innerHTML = `<img class="stamp" alt="" src="${stampURL(s.stamp, !have)}"><div><b></b><span></span></div>`;
+    el.querySelector('b').textContent = have ? s.name.toUpperCase() : '???';
+    el.querySelector('span').textContent = have ? s.fact : s.hint;
+    grid.appendChild(el);
+  }
+  return wrap;
+}
+
 function startGame() {
   initAudio();
   applyPalette(wantedPalette());
@@ -849,7 +946,12 @@ function startGame() {
   clearToasts();
   runSeen = [];
   runNew = [];
-  game = new Game({ levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone });
+  showStory(null);
+  game = new Game({
+    levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone,
+    seenStops: p ? Object.keys(store.stamps(p.id)) : [...guestStamps],
+    onStamp: (id) => { if (p) store.addStamp(p.id, id); else guestStamps.add(id); },
+  });
   game.start();
   ui.lock(false);
   sfx.start();
@@ -1206,6 +1308,7 @@ function openProgress() {
   [...body.querySelectorAll('.tiles .v')].forEach((el, i) => { el.textContent = String(tiles[i][1]).toUpperCase(); });
   [...body.querySelectorAll('.mn')].forEach((el, i) => { el.textContent = missions[i].lv.name; });
   body.appendChild(spotterLog(p));
+  body.appendChild(logbook(p));
   body.appendChild(removeBtn(p));
   requestAnimationFrame(() => drawChart($('p-chart'), recs.slice(-20)));
 }
@@ -1475,6 +1578,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 // ------------------------------------------------------------------ loop
+
+// Add ?debug to the address to reach the running game from the browser's console (window.calcunaut.game)
+if (new URLSearchParams(location.search).has('debug')) window.calcunaut = { get game() { return game; }, scene };
 
 let last = performance.now();
 function frame(t) {

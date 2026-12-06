@@ -38,6 +38,9 @@ Feedback uses the same `js/config.js` connection, so the button is hidden while 
 - Missions, question types and countdown slack: `js/exercises.js`
 - Game balance (thrust, decay, force field, milestones): `TUNING` and `MILESTONES` in `js/game.js`
 - Space facts: `js/trivia.js`
+- The voyage through space: `MILESTONES` in `js/game.js` sets how far apart the places are (`pts`), the mission clock shown at each (`clock`), which ones are stops (`stop`) and which are flown over close up (`flyby`). `approachSecs`, `flybySecs` and the other timings are in `TUNING`
+- Stops (the station where the rocket docks, its story and its untimed problem for each mission, the hints, the logbook stamp, the time-skip card): `STOPS` in `js/stops.js`. The story pictures are painted in `js/render/story.js`; the big Moon and the big station are drawn in `js/render/flyby.js`. `design/voyage.html` plays a stop from any point without flying there
+- To reach the running game from the browser's console, add `?debug` to the address: `calcunaut.game` is the game in progress
 - Rocket designs and the milestone that unlocks each one: `ROCKETS` in `js/render/rockets.js`
 - How each rocket design fires its engines (flame colours and shape, what the flames throw off, how an engine lights on the pad, the liftoff smoke, the sounds): `FIRES` in `js/render/rockets.js`, with the effects in `drawFlame`, `spit` and `igniteFx` in `js/render/scene.js` and `sfx.ignite` / `sfx.liftoff` in `js/audio.js`. Compare them side by side in `design/fire-styles.html`
 - Paint jobs and the rank that unlocks each one: `PAINTS` in `js/render/rockets.js`
