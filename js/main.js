@@ -687,7 +687,7 @@ function updateStatus() {
       html = '<span class="hl">BOOSTERS AWAY!</span>';
       break;
     case 'space':
-      html = `${s.lowField ? `<span class="warn">SHIELD ${Math.round(s.field * 100)}%!</span>` : `<span>SHIELD <span class="hl">${Math.round(s.field * 100)}%</span></span>`}<span>${fmtKm(s.distanceKm)}</span>`;
+      html = `<span class="dist">${fmtKm(s.distanceKm)}</span>`;
       break;
     case 'abort':
       html = '<span class="warn">LAUNCH ABORTED</span>';
