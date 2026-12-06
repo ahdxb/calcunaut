@@ -134,7 +134,7 @@ export class TrailFx {
 
 /** A still picture of a trail for the hangar's buttons (16x20 pixels, as a data URL). */
 const iconCache = new Map();
-export function trailIconURL(id, scale = 3) {
+export function trailIconURL(id, scale = 1) {
   const k = id + scale;
   if (iconCache.has(k)) return iconCache.get(k);
   const b = new Buf(16, 20);

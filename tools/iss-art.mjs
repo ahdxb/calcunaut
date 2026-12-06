@@ -1,7 +1,7 @@
 // Turns the illustrated Space Station frames in design/iss-src into the game's pixel art in assets/iss.
 // Usage: node tools/iss-art.mjs
 //
-// Every frame comes out on one grid (an art pixel is 2×2 game pixels: 192×192 art for a 384 frame) and in
+// Every frame comes out at its native scene resolution (one texel per game pixel) and in
 // one shared palette, so a cut from one frame to the next keeps the same pixel size and the same colours.
 // On the way it fixes a few things in the sources:
 //  - the hatch door's hinges move to the edge that meets the frame (the near, taller edge is the free one);
@@ -10,7 +10,6 @@
 import { readPng, writePng, blank } from './png.mjs';
 
 const SRC = 'design/iss-src', OUT = 'assets/iss';
-const GRID = 2; // game pixels per art pixel
 const COLORS = 64;
 const load = (name) => readPng(`${SRC}/${name}.png`);
 const at = (img, x, y) => (y * img.w + x) * 4;
@@ -208,15 +207,6 @@ function outline(img, pal) {
   return out;
 }
 
-function grow(img, s) {
-  const out = blank(img.w * s, img.h * s);
-  for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) {
-    const i = at(img, Math.floor(x / s), Math.floor(y / s));
-    out.d.set(img.d.subarray(i, i + 4), at(out, x, y));
-  }
-  return out;
-}
-
 // ------------------------------------------------------------------ run
 
 const hatch = load('station-hatch'), corridor = load('station-corridor'), face = load('commander-maya');
@@ -232,22 +222,21 @@ for (let lo = 1, hi = 2, i = 0; i < 20; i++) {
 }
 settle(corridor, gamma); settle(hatch, gamma);
 
-// MAYA_HEIGHT in js/render/issHatch.js: her height in game pixels, a whole number of art pixels
+// Her height on the deck, including the outline, in scene pixels.
 const MAYA_HEIGHT = 186;
 const maya = load('maya-at-hatch');
-const frames = {
+const art = {
   'station-corridor': corridor,
-  'station-hatch': hatch,
+  'station-hatch': shrink(hatch, hatch.w, hatch.h), // threshold the arch's alpha on the native grid
   'commander-maya': face,
   'commander-maya-happy': smileOnto(face, load('commander-maya-happy')),
   'cargo-bay': load('cargo-bay'),
 };
-const art = Object.fromEntries(Object.entries(frames).map(([k, v]) => [k, shrink(v, v.w / GRID, v.h / GRID)]));
 // she is shrunk to leave room for the outline that goes round her
-const inner = MAYA_HEIGHT / GRID - 2;
+const inner = MAYA_HEIGHT - 2;
 art['maya-at-hatch'] = shrink(sharpen(maya, 3, 0.9), Math.round((maya.w * inner) / maya.h), inner);
 const pal = palette(Object.values(art), COLORS);
 for (const img of Object.values(art)) quantize(img, pal);
 art['maya-at-hatch'] = outline(art['maya-at-hatch'], pal);
-for (const [name, img] of Object.entries(art)) writePng(`${OUT}/${name}.png`, grow(img, GRID));
-console.log(`gamma ${gamma.toFixed(3)}, ${pal.length} colours; maya ${art['maya-at-hatch'].w * GRID}×${MAYA_HEIGHT}`);
+for (const [name, img] of Object.entries(art)) writePng(`${OUT}/${name}.png`, img);
+console.log(`gamma ${gamma.toFixed(3)}, ${pal.length} colours; maya ${art['maya-at-hatch'].w}×${MAYA_HEIGHT}`);

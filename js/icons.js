@@ -1,5 +1,5 @@
 // Small pixel icons (missions, player helmets) rendered to data URLs for use in the HTML UI.
-// Mission icons and player helmets are 16×16: the home screen draws them 48 px wide, so 3 screen pixels per pixel.
+// UI images default to their native art dimensions. The display grid handles presentation.
 import { Buf, lerpHex, scaledURL } from './render/pixel.js';
 
 const ICONS = {
@@ -151,7 +151,7 @@ function toURL(rows, colors, scale) {
 }
 
 /** Mission icon for an <img> shown `px` CSS pixels wide, drawn at the nearest whole scale. */
-export function iconURL(name, px = 48) {
+export function iconURL(name, px = 16) {
   const [rows, colors] = ICONS[name];
   const scale = Math.max(1, Math.round(px / rows.length));
   const k = name + scale;
@@ -248,7 +248,7 @@ const SOUND_ICONS = {
 };
 
 /** A hangar button picture for a soundtrack ('chip', 'lofi', 'synth', 'rock', 'orch'): 16×20 pixels at `scale`. */
-export function soundIconURL(id, scale = 3) {
+export function soundIconURL(id, scale = 1) {
   const k = `sound${id}${scale}`;
   if (!cache.has(k)) {
     const [art, colors] = SOUND_ICONS[id] || SOUND_ICONS.chip;
@@ -373,7 +373,7 @@ function stripe(g, kind, rows, over) {
 }
 
 /** Astronaut helmet in the player's colour and look ({ helmet, face, ears, shell }). */
-export function avatarURL(color, scale = 3, look = null) {
+export function avatarURL(color, scale = 1, look = null) {
   const k = 'av' + color + scale + Object.values(normLook(look)).join();
   if (!cache.has(k)) cache.set(k, toURL(...avatarArt(color, look), scale));
   return cache.get(k);
@@ -425,7 +425,7 @@ function avatarArt(color, look) {
   return [g.map((row) => row.join('')), colors];
 }
 
-export function guestURL(scale = 3) {
+export function guestURL(scale = 1) {
   return avatarURL('#b8b8c8', scale);
 }
 
@@ -438,7 +438,7 @@ const RIMS = [
 ];
 
 /** A round mission patch: the mission's icon inside a bronze, silver or gold rim (tier 0..2). locked = dark outline. */
-export function patchURL(icon, tier, locked = false, scale = 3) {
+export function patchURL(icon, tier, locked = false, scale = 1) {
   const k = `patch${icon}${tier}${locked}${scale}`;
   if (!cache.has(k)) {
     const [rows, colors] = ICONS[icon];
@@ -480,7 +480,7 @@ const CHEVRON = [[5, 0], [6, 0], [4, 1], [7, 1], [3, 2], [8, 2], [2, 3], [9, 3]]
 const MAX_CHEVRONS = 3;
 
 /** Insignia for rank `index` (null for Cadet); `top` is the highest rank's index. */
-export function rankURL(index, top, scale = 3) {
+export function rankURL(index, top, scale = 1) {
   if (!index) return null;
   const k = `rank${index}${top}${scale}`;
   if (!cache.has(k)) {
@@ -544,7 +544,7 @@ function glyphRects(rows, ch) {
 }
 
 /** A footer button glyph as SVG markup: 'progress', a sky ('auto', 'day', 'dusk', 'night'), 'music' or 'sound'. off = dimmed and crossed out. */
-export function glyphSVG(name, off = false, scale = 3) {
+export function glyphSVG(name, off = false, scale = 1) {
   const s = 12 * scale;
   let body;
   if (name === 'music' && off) {

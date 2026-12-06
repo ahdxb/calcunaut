@@ -22,52 +22,63 @@ export function preloadPictures() {
   }));
 }
 
-const TAU = Math.PI * 2;
-const P = (g, fill, path) => { g.beginPath(); path(g); g.fillStyle = fill; g.fill(); };
-const S = (g, col, lw, path) => { g.beginPath(); path(g); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
-const rrect = (g, x, y, w, h, r) => { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-
-/** Keep the numbers and silhouettes legible on the illustrated cargo-bay backdrop. */
-function sceneCargo(g, HH, U, a, B) {
+// Lay out the problem in rack coordinates, then rasterize each shape onto whole scene pixels.
+function sceneCargo(g, HH, U, a, B, offsetY) {
+  const X = (x) => Math.round((x + B) * U);
+  const Y = (y) => offsetY + Math.round(y * U);
   const labels = [], top = 7, bot = HH - 8;
-  const label = (t, x, y) => labels.push({ t, x: Math.round((x + B) * U), y: Math.round(y * U) });
+  const label = (t, x, y) => labels.push({ t, x: X(x), y: Y(y) });
 
-  const tank = (x, y, w, h) => {
-    P(g, '#3e477d', (g) => g.rect(x + w * 0.36, y, w * 0.28, h * 0.12));
-    P(g, '#ffae4d', (g) => g.rect(x + w * 0.24, y + h * 0.05, w * 0.52, h * 0.05));
-    const body = (g) => rrect(g, x, y + h * 0.12, w, h * 0.88, w * 0.3);
-    P(g, '#31537e', body);
-    g.save(); g.beginPath(); body(g); g.clip();
-    // Flat light, midtone and shadow planes follow the cyan rim lighting in Maya's portrait.
-    g.fillStyle = '#7dbbdb'; g.fillRect(x + w * 0.12, y, w * 0.68, h);
-    g.fillStyle = '#cfedfb'; g.fillRect(x + w * 0.18, y + h * 0.19, w * 0.38, h * 0.66);
-    g.fillStyle = '#263270'; g.fillRect(x, y + h * 0.47, w, h * 0.17);
-    g.fillStyle = '#ffae4d'; g.fillRect(x + w * 0.16, y + h * 0.47, w * 0.62, h * 0.06);
-    g.restore();
-    S(g, '#0d1530', 0.8, body);
-  };
-  const hollow = (x, y, w, h) => {
-    const body = (g) => rrect(g, x, y + h * 0.12, w, h * 0.88, w * 0.3);
-    P(g, '#101834', body);
-    g.setLineDash([1.4, 1.4]); S(g, '#8097c1', 0.7, body); g.setLineDash([]);
-  };
-  /** A rack with n places, the first `filled` holding a tank. Returns its height. */
+  function rect(x, y, w, h, color) {
+    g.fillStyle = color;
+    g.fillRect(X(x), Y(y), Math.max(1, X(x + w) - X(x)), Math.max(1, Y(y + h) - Y(y)));
+  }
+
+  // Scanline endpoints are integers, including the corners of the tanks and their round caps.
+  function rounded(x, y, w, h, radius, color) {
+    const left = X(x), right = X(x + w), top = Y(y), bottom = Y(y + h);
+    const r = Math.min(radius * U, (right - left) / 2, (bottom - top) / 2);
+    g.fillStyle = color;
+    for (let row = top; row < bottom; row++) {
+      const dy = Math.max(0, r - Math.min(row + 0.5 - top, bottom - row - 0.5));
+      const inset = Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+      g.fillRect(left + inset, row, right - left - 2 * inset, 1);
+    }
+  }
+
+  function panel(x, y, w, h, r, rim, fill) {
+    rounded(x, y, w, h, r, rim);
+    const inset = 1 / U;
+    rounded(x + inset, y + inset, w - 2 * inset, h - 2 * inset, Math.max(0, r - inset), fill);
+  }
+
+  function tank(x, y, w, h) {
+    rect(x + w * .36, y, w * .28, h * .13, '#3e477d');
+    rect(x + w * .24, y + h * .05, w * .52, h * .05, '#ffae4d');
+    panel(x, y + h * .12, w, h * .88, w * .3, '#0d1530', '#31537e');
+    rounded(x + w * .12, y + h * .17, w * .68, h * .76, w * .18, '#7dbbdb');
+    rect(x + w * .18, y + h * .19, w * .38, h * .66, '#cfedfb');
+    rect(x + w * .07, y + h * .47, w * .86, h * .17, '#263270');
+    rect(x + w * .16, y + h * .47, w * .62, h * .06, '#ffae4d');
+  }
+  function hollow(x, y, w, h) {
+    panel(x, y + h * .12, w, h * .88, w * .3, '#8097c1', '#101834');
+  }
+
   const rack = (cx, y, n, filled, perRow, tw, th) => {
     const gx = tw * 0.32, gy = th * 0.24, cols = Math.min(n, perRow), rows = Math.ceil(n / perRow);
     const w = cols * (tw + gx) + gx, h = rows * (th + gy) + gy, x0 = cx - w / 2;
-    const frame = (g) => rrect(g, x0, y, w, h, 2);
-    P(g, '#515e9d', frame); S(g, INK, 0.9, frame);
-    P(g, '#202955', (g) => rrect(g, x0 + 1.4, y + 1.4, w - 2.8, h - 2.8, 1.4));
-    P(g, '#8abbdc', (g) => g.rect(x0 + 2, y + 0.5, w - 4, 0.55));
-    for (let r = 1; r <= rows; r++) P(g, '#4c6398', (g) => g.rect(x0 + 1.4, y + r * (th + gy) - 0.4, w - 2.8, 1.4));
+    panel(x0, y, w, h, 2, INK, '#515e9d');
+    rounded(x0 + 1.4, y + 1.4, w - 2.8, h - 2.8, 1.4, '#202955');
+    rect(x0 + 2, y + 0.5, w - 4, 0.55, '#8abbdc');
+    for (let r = 1; r <= rows; r++) rect(x0 + 1.4, y + r * (th + gy) - 0.4, w - 2.8, 1.4, '#4c6398');
     for (let i = 0; i < n; i++) (i < filled ? tank : hollow)(x0 + gx + (i % perRow) * (tw + gx), y + gy * 0.6 + Math.floor(i / perRow) * (th + gy), tw, th);
     return h;
   };
   const box = (x, y, w, h) => {
-    const p = (g) => g.rect(x, y, w, h);
-    P(g, '#b36b43', p); S(g, INK, 0.9, p);
-    P(g, '#282c58', (g) => g.rect(x + 1.6, y + 1.6, w - 3.2, h - 3.2));
-    S(g, '#ffd27a', 0.6, (g) => { g.moveTo(x + 0.8, y + 0.8); g.lineTo(x + w - 0.8, y + 0.8); });
+    panel(x, y, w, h, 0, INK, '#b36b43');
+    rect(x + 1.6, y + 1.6, w - 3.2, h - 3.2, '#282c58');
+    rect(x + 0.8, y + 0.8, w - 1.6, 0.6, '#ffd27a');
   };
 
   if (a.kind === 'slots') {
@@ -95,9 +106,8 @@ function sceneCargo(g, HH, U, a, B) {
       box(x, yy, cw, ch);
       for (let k = 0; k < a.per; k++) {
         const tx = x + 2 + 3.2 + (k % cols) * 6.4, ty = yy + 2 + 3.2 + Math.floor(k / cols) * 6.4;
-        P(g, '#9dd6eb', (g) => g.arc(tx, ty, 2.6, 0, TAU));
-        S(g, INK, 0.6, (g) => g.arc(tx, ty, 2.6, 0, TAU));
-        P(g, '#a3633b', (g) => g.arc(tx, ty, 0.9, 0, TAU));
+        panel(tx - 2.6, ty - 2.6, 5.2, 5.2, 2.6, INK, '#9dd6eb');
+        rounded(tx - .9, ty - .9, 1.8, 1.8, .9, '#a3633b');
       }
     }
     label('YOUR CRATES', 50, y + Math.ceil(a.crates / perRow) * (ch + 4) - 1.5);
@@ -105,12 +115,11 @@ function sceneCargo(g, HH, U, a, B) {
     // a wall screen listing what is known
     const wpx = Math.max(...a.lines.map((l) => l.length)) * 6 + 24, hpx = a.lines.length * 12 + 14;
     const w = wpx / U, h = hpx / U, x = 50 - w / 2, y = top + Math.max(4, (bot - top - h) / 2 - 4);
-    const bezel = (g) => rrect(g, x - 4, y - 4, w + 8, h + 8, 3);
-    P(g, '#515e9d', bezel); S(g, INK, 1, bezel);
-    P(g, '#111b38', (g) => g.rect(x, y, w, h)); S(g, INK, 0.7, (g) => g.rect(x, y, w, h));
-    P(g, '#353c70', (g) => g.rect(47, y + h + 4, 6, 7)); S(g, INK, 0.7, (g) => g.rect(47, y + h + 4, 6, 7));
-    P(g, '#ffae4d', (g) => g.arc(x + w + 1, y + h + 1.4, 0.9, 0, TAU));
-    a.lines.forEach((l, i) => labels.push({ t: l, x: Math.round((x + B) * U) + 12, y: Math.round(y * U) + 8 + i * 12, color: '#b6e8ff', align: 'left' }));
+    panel(x - 4, y - 4, w + 8, h + 8, 3, INK, '#515e9d');
+    panel(x, y, w, h, 0, INK, '#111b38');
+    panel(47, y + h + 4, 6, 7, 0, INK, '#353c70');
+    rounded(x + w, y + h + .5, 1.8, 1.8, .9, '#ffae4d');
+    a.lines.forEach((t, i) => labels.push({ t, x: X(x) + 12, y: Y(y) + 8 + i * 12, color: '#b6e8ff', align: 'left' }));
   }
   return labels;
 }
@@ -136,17 +145,7 @@ export const typeSecs = (lines) => lines.join('').length / CPS;
 
 // ------------------------------------------------------------------ what the scene calls
 
-// The pictures are 384 pixels square, drawn on a grid of 192 art pixels (see tools/iss-art.mjs).
-const FRAME = 384, ART = 192;
-
-/**
- * How big to draw a frame so it covers a pane `side` pixels long: a whole number of game pixels to each art
- * pixel, so every frame shows the same pixel size, unless that would crop off more than a fifth of it.
- */
-function frameSize(side) {
-  const k = Math.ceil(side / ART);
-  return k * ART <= side * 1.25 ? k * ART : side;
-}
+const FRAME = 384; // the native width and height of each illustrated shot
 
 /**
  * The cargo bay made `wide` source pixels wide without squashing it: both sides of the frame stay whole and
@@ -191,34 +190,25 @@ export function paintPicture(W, H, kind, o = {}) {
   g.fillStyle = INK;
   g.fillRect(0, 0, W, H);
   cv.labels = [];
-  const side = Math.max(W, H), D = frameSize(side), u = D / ART; // game pixels to an art pixel
-  // Offsets in whole art pixels, so the art's grid lines up with the pane's pixels.
-  const snap = (v) => Math.round(Math.floor(v / u) * u);
+  const spareY = H - FRAME;
   if (kind === 'cargo') {
-    if (img.naturalWidth) {
-      const s = D / FRAME, wide = Math.ceil(W / s / 4) * 4;
-      g.drawImage(cargoBay(img, wide), -snap((wide * s - W) / 2), -snap((D - H) / 2), wide * s, D);
-    }
-    // Two racks or rows of crates need more height than a single rack.
+    const bayY = Math.round(spareY / 2);
+    if (img.naturalWidth) g.drawImage(cargoBay(img, 2 * Math.ceil(W / 2)), 0, bayY);
     const height = { slots: 88, cargo: 134, crates: 113, board: 70 }[o.art.kind];
-    const room = H * 0.59, U = Math.min(W / 108, room / height), B = (W / U - 100) / 2;
-    const y = Math.round(H * 0.17 + (room - height * U) / 2);
-    g.save();
-    g.scale(U, U);
-    g.translate(B, y / U);
-    cv.labels = sceneCargo(g, height, U, o.art, B);
-    for (const label of cv.labels) label.y += y;
-    g.restore();
+    const visible = Math.min(H, FRAME), room = visible * 0.59;
+    const U = Math.min(W / 108, room / height), B = (W / U - 100) / 2;
+    const y = Math.round(Math.max(0, bayY) + visible * 0.17 + (room - height * U) / 2);
+    cv.labels = sceneCargo(g, height, U, o.art, B, y);
     drawLabels(g, cv);
   } else if (img.naturalWidth || kind === 'hatch') {
-    // Frame the deck in landscape without cutting off the top of Maya's head.
-    const top = kind === 'hatch' ? Math.min((D - H) * 0.58, D * 0.24) : (D - H) * 0.42;
-    const overhang = D - W;
-    // Bias the hatch crop toward Maya so her raised hand stays visible in portrait.
-    const left = kind === 'hatch' ? Math.min(overhang, Math.max(overhang * 0.6, D * 0.88 - W)) : overhang * 0.5;
-    // Keep Maya's highest curl in the frame when the portrait fills a wide screen.
+    // Keep the subject in shot when cropping. Extra space is a matte around the native artwork.
+    const crop = Math.max(0, FRAME - W);
+    const left = kind === 'hatch' ? Math.min(crop, Math.max(crop * 0.6, FRAME * 0.88 - W)) : crop / 2;
+    const x = W >= FRAME ? (W - FRAME) / 2 : -left;
+    const y = spareY >= 0 ? spareY * .35 : kind === 'face'
+      ? Math.max(spareY * .42, -FRAME * .09) : Math.max(spareY * .58, -FRAME * .24);
     const art = kind === 'hatch' ? composeHatch(pictures.hatchCorridor, img, pictures.hatchMaya) : img;
-    g.drawImage(art, -snap(left), -snap(kind === 'face' ? Math.min(top, D * 0.09) : top), D, D);
+    g.drawImage(art, Math.round(x), Math.round(y));
   }
   return cv;
 }
@@ -263,7 +253,7 @@ export function drawStamp(c, cx, cy, age, lines) {
 }
 
 /** A stamp as a picture for the logbook list (a PNG data URL). locked = not earned yet. */
-export function stampURL(lines, locked = false, scale = 2) {
+export function stampURL(lines, locked = false, scale = 1) {
   const cv = makeCanvas(40, 40), c = cv.getContext('2d');
   drawStamp(c, 20, 20, 9, locked ? ['?', '?'] : lines);
   const out = makeCanvas(40 * scale, 40 * scale), o = out.getContext('2d');
