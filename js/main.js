@@ -533,7 +533,7 @@ function openPlayerModal(id) {
 
 const LOOK_NAMES = {
   classic: 'Classic helmet', dark: 'Dark space knight', knight: 'Knight helmet', diver: 'Brass diving helmet',
-  frog: 'Frog', penguin: 'Penguin', cat: 'Cat ears', bunny: 'Bunny ears', plain: 'No stripes', stripe: 'One stripe', twin: 'Two stripes',
+  frog: 'Frog', penguin: 'Penguin', panda: 'Panda', pig: 'Pig', chick: 'Chick', bear: 'Bear', cat: 'Cat ears', bunny: 'Bunny ears', plain: 'No stripes', stripe: 'One stripe', twin: 'Two stripes',
 };
 
 /** One pick button in the editor, showing the helmet it would give. */
