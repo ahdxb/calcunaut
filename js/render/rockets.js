@@ -1,6 +1,6 @@
 // The rocket designs players can unlock. Every design sits on the same 38x74 grid with
 // five boosters (0 outer left, 1 inner left, 2 core, 3 inner right, 4 outer right),
-// so the scene can swap one for another. A design with no side boosters (Apollo 11) uses
+// so the scene can swap one for another. A design with no side boosters (the Saturn V) uses
 // the four side parts for its first stage instead, and drops them together. Each design
 // also has its own way of letting go of its boosters (sep) when it reaches space.
 import { Buf, bayer, fbm, lerpHex, toU32 } from './pixel.js';
@@ -18,7 +18,7 @@ export const ROCKETS = [
   { id: 'tin', name: 'Tin Toy', unlock: 2 }, // Moon
   { id: 'heavy', name: 'Heavy Lifter', unlock: 4 }, // Jupiter
   { id: 'nova', name: 'Nova', unlock: 6 }, // Uranus
-  { id: 'apollo', name: 'Apollo 11', unlock: 8 }, // Pluto
+  { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
   { id: 'checker', name: 'Checkers', unlock: 10 }, // Proxima Centauri
 ];
 
@@ -26,7 +26,7 @@ export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0]
 
 /**
  * Paint jobs: a 4-colour ramp (dark..light) that replaces each design's main colour (the Classic's
- * red trim, Bubble Buddy's mint body, Tin Toy's red, Heavy Lifter's orange tank, Nova's neon, Apollo 11's black roll pattern and fins).
+ * red trim, Bubble Buddy's mint body, Tin Toy's red, Heavy Lifter's orange tank, Nova's neon, the Saturn V's black roll pattern and fins).
  * rank = index into RANKS (hangar.js) that unlocks the paint, or null if always available.
  */
 export const PAINTS = [
@@ -293,7 +293,7 @@ function star(b, cx, cy, r, col) {
 //   glow: [bright, main, accent] colours for effects such as the drones' neon streaks
 
 /**
- * spread: tumble outward (Classic). drop: the whole first stage falls straight down (Apollo 11).
+ * spread: tumble outward (Classic). drop: the whole first stage falls straight down (the Saturn V).
  * pop: pods wobble and burst into bubbles (Bubble Buddy). spring: pods shoot out on springs (Tin Toy).
  * chute: boosters peel away and drift down on parachutes (Heavy Lifter). drones: boosters fly off lit (Nova).
  * stay: nothing is let go; the side parts stay on the rocket and their engines just shut off (Checkers).
@@ -745,9 +745,11 @@ function nova(T, paint) {
 }
 
 /**
- * Apollo 11's Saturn V: one tall stack with no side boosters. The first stage is split across the
- * side parts (1 = body with the inner left and centre engines, 0 and 4 = fin, fairing and outer
- * engine, 3 = inner right engine), so it drops away as one piece, and the upper stages fly on.
+ * The Saturn V that took Apollo 11 to the Moon: one tall stack with no side boosters, laid out like the real one from the top:
+ * escape tower, command and service modules, the long adapter, the slim third stage, the checkered flare, the second stage,
+ * the big black and white interstage, and the first stage with the flag and the black patches at its foot. The first
+ * stage is split across the side parts (1 = body with the inner left and centre engines, 0 and 4 = fin, fairing and outer
+ * engine, 3 = inner right engine), so it drops away as one piece, and the upper stages (the core) fly on.
  */
 function apollo(T, paint) {
   const o = T('#14141e');
@@ -756,67 +758,78 @@ function apollo(T, paint) {
   const G = ['#4e5268', '#7c8098', '#aeb2c4', '#e0e2ea'].map(T);
   const E = ['#2a2c38', '#4a4e60', '#7a7e94', '#a8acbe'].map(T);
   const Rd = ['#a02020', '#c83030', '#e84848', '#ff8080'].map(T);
+  const red = T('#c8303a');
   const c = nb();
-  lathe(c, 19, 0, 6, () => 2, (r) => (r < 2 ? Rd : G)); // escape tower
+  const Sm = ['#9aa6bc', '#bcc6d8', '#d8e0ee', '#eef3fb'].map(T); // the service module's pale, translucent blue-grey
+  if (!fine()) lathe(c, 19, 0, 6, () => 2, (r) => (r < 4 ? Wt : G)); // escape tower: a white rod over a lattice, as small as this size allows
+  else {
+    // The escape tower as it is: a very thin white rod, a small dark ring round its foot, and a little X-braced lattice
+    lathe(c, 19, 0, 3.9, () => 1, () => Wt);
+    area(c, 18.1, 3.9, 19.9, 4.4, (gx, gy) => K[1]);
+    for (const x of [18.15, 19.45]) poly(c, [[x, 4.4], [x + 0.4, 4.4], [x + 0.4, 6], [x, 6]], G[2]);
+    poly(c, [[18.5, 4.5], [18.9, 4.5], [19.5, 5.9], [19.1, 5.9]], G[1]);
+    poly(c, [[19.5, 4.5], [19.1, 4.5], [18.5, 5.9], [18.9, 5.9]], G[1]);
+  }
   lathe(c, 19, 6, 4, (r) => 2 + r * 0.7, () => Wt); // command module under its cover
-  lathe(c, 19, 10, 5, () => 4, (r) => (r === 0 ? K : G)); // service module
-  lathe(c, 19, 15, 6, (r) => 4 + r * 0.45, () => Wt); // lunar module adapter
-  lathe(c, 19, 21, 10, () => 6, (r) => (r >= 7 ? K : Wt)); // third stage
-  lathe(c, 19, 31, 3, (r) => 6 + r * 1.6, () => Wt); // flare
-  lathe(c, 19, 34, 12, () => 10, (r) => (r === 0 ? K : Wt)); // second stage
-  const bell = (b, cx) => lathe(b, cx, 68, 4, (r) => 2 + r * 0.7, () => E);
-  // First stage: roll pattern at the top and bottom, "USA" down the side
+  lathe(c, 19, 10, 3, () => 4, () => Sm); // service module
+  lathe(c, 19, 13, 6, (r) => 4 + r * 0.4, () => Wt); // the long adapter, widening to the third stage
+  lathe(c, 19, 19, 1, () => 6, () => K); // black ring at its foot
+  lathe(c, 19, 20, 8, () => 6, () => Wt); // third stage
+  lathe(c, 19, 28, 3, (r) => 6 + r * 1.6, (r, n) => ((r < 1.5) === (n >= 0) ? K : Wt)); // the flare, checkered
+  lathe(c, 19, 31, 10, () => 10, () => Wt); // second stage
+  lathe(c, 19, 41, 8, () => 10, (r, n) => (r < 1 || n < -0.88 || (n >= -0.15 && n < 0.62) ? K : Wt)); // the interstage: black panels round a white one
+  const bell = (b, cx) => lathe(b, cx, 68, 4, (r) => 2.4 + r * 0.55, (r) => (r < 1.5 ? K : E)); // a black thrust cone over a grey nozzle
+  // First stage: the flag on the white, black patches at its foot
   const s1 = nb();
-  lathe(s1, 19, 46, 22, () => 10, (r, n) => (r < 6 ? ((r < 3) === (n < 0) ? K : Wt) : r >= 20 && n < 0 ? K : Wt));
-  const USA = [['#.#', '#.#', '#.#', '###'], ['.##', '#..', '..#', '##.'], ['.#.', '#.#', '###', '#.#']];
-  USA.forEach((letter, i) => letter.forEach((row, y) =>
-    [...row].forEach((ch, x) => { if (ch === '#') s1.set(17 + x, 52 + i * 5 + y, K[1]); })));
-  bell(s1, 16);
+  lathe(s1, 19, 49, 19, () => 10, (r, n) => (r >= 6 && (n < -0.62 || n >= 0.1) ? K : Wt)); // the lower two thirds: a black strip, a white one, and a big black block
+  bell(s1, 15);
   bell(s1, 19);
+  // A side part: a short flat fin and a cone fairing over an engine, white on the lit side and dark on the other
   const side = (d) => {
-    const b = nb(), m = (x) => (d < 0 ? x : W - x);
-    lathe(b, m(14), 58, 10, (r) => 2 + r * 0.35, () => Wt); // engine fairing
-    poly(b, [[13, 58], [7, 68], [7, 71], [11, 71], [13, 66]].map(([x, y]) => [m(x), y]), K[d < 0 ? 2 : 1]); // fin
-    bell(b, m(12));
+    const b = nb(), m = (x) => (d < 0 ? x : W - x), lit = d < 0, F = lit ? Wt : K;
+    poly(b, [[14.2, 64.2], [9.8, 66.2], [9.8, 68.2], [14.2, 68.2]].map(([x, y]) => [m(x), y]), F[lit ? 1 : 1]); // the fin: a short trapezoid with a flat bottom
+    if (fine()) poly(b, [[14.2, 64.2], [9.8, 66.2], [9.8, 66.8], [14.2, 64.9]].map(([x, y]) => [m(x), y]), F[3]); // its lit top edge
+    lathe(b, m(14.2), 62, 6.4, (r) => 0.9 + r * 0.5, () => F); // the fairing: a narrow cone, point up
     if (CU) {
-      const sh = shifter(Wt, K, E);
-      rivets(b, sh, 0, W, [61.5, 65]);
-      ribs(b, sh, m(12), 68, 72);
+      const sh = shifter(Wt, K);
+      rivets(b, sh, 0, W, [66.4]);
     }
     return b;
   };
   const inner = nb();
-  bell(inner, 22);
+  bell(inner, 23);
   if (CU) {
-    const sh = shifter(Wt, K, G, E, Rd);
-    // A lattice escape tower, and radiator panels on the service module
-    if (fine()) touch(c, 0, 2, W, 6, (gx, gy, X, Yp, v) => (sh.in(v, G) && (X + Yp) % 3 && (X - Yp + 999) % 3 ? sh(v, -1) : null));
-    stringers(c, sh, 0, 11, W, 15, 0.7);
-    // Third stage, interstage and second stage: seams, rivets, corrugated skirts, frost and the flag
-    rivets(c, sh, 0, W, [20.4, 27.4, 35.2, 45.3]);
-    seams(c, sh, 0, W, [24.5, 38.5, 42.5], [Wt]);
-    stringers(c, sh, 0, 28, W, 34, 0.7);
-    frost(c, T, sh, 0, 36, W, 45.5, 21, [Wt]);
+    const sh = shifter(Wt, K, G, E, Rd, Sm);
+    // The service module's panels
+    stringers(c, sh, 0, 10, W, 13, 1.3);
+    // Third stage, flare, second stage and interstage: seams, rivets, corrugated skirts, frost, a vent on the white panel
+    rivets(c, sh, 0, W, [20.4, 27.4, 31.6, 40.4]);
+    seams(c, sh, 0, W, [24, 36, 38.5], [Wt]);
+    stringers(c, sh, 0, 28, W, 31, 0.7);
+    frost(c, T, sh, 0, 32, W, 41, 21, [Wt]);
+    if (fine()) touch(c, 15.3, 43, 16.9, 45.8, (gx, gy, X, Yp, v) => (sh.in(v, Wt) ? (gx < 15.5 || gx > 16.7 || gy < 43.2 || gy > 45.6 ? G[1] : G[3]) : null));
+    // The flag on the first stage
     if (roomy()) {
-      const x0 = Math.round(17.2 * S), y0 = Math.round(38.6 * S), fw = Math.round(3.6 * S), fh = Math.max(5, Math.round(2.4 * S) | 1);
-      const red = T('#c8303a'), wh = T('#ffffff'), blue = T('#2a3a8a');
+      const x0 = Math.round(15.2 * S), y0 = Math.round(50.8 * S), fw = Math.round(4.4 * S), fh = Math.max(5, Math.round(2.8 * S) | 1);
+      const wh = T('#ffffff'), blue = T('#2a3a8a');
       for (let y = 0; y < fh; y++)
         for (let x = 0; x < fw; x++) {
           const canton = x < fw * 0.42 && y < fh * 0.55;
-          c.px(x0 + x, y0 + y, canton ? ((x + y) % 2 === 0 && x % 2 ? wh : blue) : y % 2 ? wh : red);
+          s1.px(x0 + x, y0 + y, canton ? ((x + y) % 2 === 0 && x % 2 ? wh : blue) : y % 2 ? wh : red);
         }
     }
-    // First stage: frost on the tank (not on the letters), seams, rivets and a corrugated thrust section
-    frost(s1, T, sh, 0, 52, W, 65, 23, [Wt]);
-    seams(s1, sh, 0, W, [59.5], [Wt]);
-    rivets(s1, sh, 0, W, [46.6, 51.4]);
+    // First stage: frost on the tank, seams, rivets and a corrugated thrust section
+    frost(s1, T, sh, 0, 52, W, 62, 23, [Wt]);
+    seams(s1, sh, 0, W, [62], [Wt, K]);
+    rivets(s1, sh, 0, W, [49.6, 61.4]);
     stringers(s1, sh, 0, 64, W, 68, 0.7);
-    for (const [b, cx] of [[s1, 16], [s1, 19], [inner, 22]]) ribs(b, sh, cx, 68, 72);
+    for (const [b, cx] of [[s1, 15], [s1, 19], [inner, 23]]) ribs(b, sh, cx, 68, 72);
   }
   return {
     parts: [side(-1), s1, c, inner, side(1)],
-    nozzles: [{ x: 12, y: 72, w: 4 }, { x: 16, y: 72, w: 4 }, { x: 19, y: 72, w: 4 }, { x: 22, y: 72, w: 4 }, { x: 26, y: 72, w: 4 }],
-    coreNozzle: { x: 19, y: 46, w: 6 },
+    // Five flames, as on the real stage: the front pair and the middle engine show as bells, the other two engines sit right behind the front pair
+    nozzles: [{ x: 15, y: 72, w: 4 }, { x: 16, y: 72, w: 3 }, { x: 19, y: 72, w: 4 }, { x: 22, y: 72, w: 3 }, { x: 23, y: 72, w: 4 }],
+    coreNozzle: { x: 19, y: 49, w: 6 },
     sep: 'drop',
     tower: 6,
     o,

@@ -1,6 +1,6 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Keep the number in step with js/version.js, which players see on the home screen.
-const VERSION = 'calcunaut-v69';
+const VERSION = 'calcunaut-v77';
 const SHELL = [
   './',
   'index.html',
