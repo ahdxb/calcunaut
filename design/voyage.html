@@ -105,6 +105,7 @@ import { Scene } from '../js/render/scene.js';
 import { PALETTES } from '../js/render/palettes.js';
 import { LEVELS } from '../js/exercises.js';
 import { STOPS, CPS, STOP_BONUS } from '../js/stops.js';
+import * as store from '../js/storage.js';
 import { TUNING } from '../js/game.js';
 
 const $ = (id) => document.getElementById(id);
@@ -174,7 +175,7 @@ function newProblem() {
 
 /** The picture and the words on screen at this point of the story. */
 function storyNow() {
-  if (state === 'solved') return { picture: 'face', mood: skipped ? '' : 'joy', who: STOP.who, text: skipped ? STOP.skipped : STOP.thanks, t0: solvedAt };
+  if (state === 'solved') return { picture: 'face', mood: skipped ? '' : 'joy', who: STOP.who, text: skipped ? STOP.skipped : STOP.thanks(store.getPlayer(store.setting('lastPlayer'))?.name), t0: solvedAt };
   const sc = scenes[idx];
   if (sc) return { picture: sc.picture, who: sc.who ? STOP.who : null, text: sc.text, t0: sceneT0 };
   return { picture: STOP.problemPicture, art: problem.art, who: STOP.who, text: problem.say, t0: sceneT0 };

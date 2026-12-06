@@ -86,8 +86,9 @@ export class Game {
    * story(s, miss): show a stop's story state s (null when it ends); miss = a wrong answer was just given.
    * seenStops = ids of the stops this player has a stamp for; onStamp(id) is called when one is earned.
    */
-  constructor({ levelId, scene, ui, onEnd, onMilestone, seenStops, onStamp }) {
+  constructor({ levelId, scene, ui, onEnd, onMilestone, seenStops, onStamp, playerName }) {
     this.levelId = levelId;
+    this.playerName = playerName;
     this.scene = scene;
     this.ui = ui;
     this.onEnd = onEnd;
@@ -395,7 +396,7 @@ export class Game {
   /** The picture and words showing now: a story picture, then the problem's, then the thanks. */
   storyNow() {
     const s = this.story, stop = s.stop;
-    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks, t0: s.t0 };
+    if (s.state === 'solved') return { picture: stop.thanksPicture || 'face', mood: s.skipped ? '' : 'joy', who: stop.who, text: s.skipped ? stop.skipped : stop.thanks(this.playerName), t0: s.t0 };
     const sc = s.scenes[s.idx];
     if (sc) return { picture: sc.picture, who: sc.who ? stop.who : null, text: sc.text, t0: s.t0 };
     return { picture: stop.problemPicture, art: s.problem.art, who: stop.who, text: s.problem.say, t0: s.t0 };

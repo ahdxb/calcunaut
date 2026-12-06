@@ -143,15 +143,19 @@
       const game = win.calcunaut.game;
       const { STOPS } = await import('../js/stops.js');
       game.stop = STOPS.iss;
+      game.seenStops.delete('iss');
       game.startStory();
-      await until(() => scene.storyPics.hatch || scene.storyPics.face);
-      await checkArt(win, 'ISS story', home);
-      for (const _ of game.story.scenes) {
+      for (const picture of ['hatch', 'face']) {
+        await until(() => scene.storyPics[picture]);
+        await checkArt(win, 'ISS ' + picture, home);
         game.story.t0 = game.time - 60;
         game.storyTap();
       }
       await until(() => scene.storyArtPic && !doc.querySelector('#app').classList.contains('cinematic'));
       await checkArt(win, 'ISS problem', home);
+      game.closeStory(false);
+      await until(() => scene.storyPics.joy);
+      await checkArt(win, 'ISS thanks', home);
       checkBitmapDraws();
     }
     log.textContent = 'PASS';

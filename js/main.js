@@ -993,7 +993,7 @@ function startGame() {
   runNew = [];
   showStory(null);
   game = new Game({
-    levelId: selectedLevel, scene, ui, onEnd: gameOver, onMilestone: handleMilestone,
+    levelId: selectedLevel, playerName: p?.name, scene, ui, onEnd: gameOver, onMilestone: handleMilestone,
     seenStops: p ? Object.keys(store.stamps(p.id)) : [...guestStamps],
     onStamp: (id) => { if (p) store.addStamp(p.id, id); else guestStamps.add(id); },
   });
