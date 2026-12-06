@@ -670,12 +670,23 @@ function nova(T, paint) {
   lathe(c, 19, 24, 35, (r) => 12 - 2 * Math.sin((Math.PI * r) / 34), () => Hu);
   lathe(c, 19, 59, 9, (r) => 12 + r * 0.25, (r) => (r === 1 ? [mg, mg, mg, mgH] : D));
   lathe(c, 19, 68, 5, (r) => 8 + r * 0.5, () => D);
-  for (let y = 12; y <= 20; y++) {
-    const hw = y >= 14 && y <= 18 ? 1 : 0;
-    for (let x = 18 - hw; x <= 19 + hw; x++) c.set(x, y, cy);
+  if (fine()) {
+    // The cockpit lens: a long teardrop of glowing glass, brighter at the top, with a glint
+    area(c, 16.4, 11.2, 21.6, 21.8, (gx, gy) => {
+      const dx = (gx - 19) / 2.4, dy = (gy - 16.4) / 5.0, d = dx * dx + dy * dy;
+      if (d > 1) return null;
+      if (d > 0.74) return cyB;
+      if (dx < -0.2 && dy < 0.05 && dy > -0.75 && d > 0.2 && d < 0.55) return hi;
+      return lerpHex(cy, cyD, Math.max(0, Math.min(1, (gy - 12.5) / 8)));
+    });
+  } else {
+    for (let y = 12; y <= 20; y++) {
+      const hw = y >= 14 && y <= 18 ? 1 : 0;
+      for (let x = 18 - hw; x <= 19 + hw; x++) c.set(x, y, cy);
+    }
+    c.set(18, 13, hi);
+    c.set(17, 15, hi);
   }
-  c.set(18, 13, hi);
-  c.set(17, 15, hi);
   for (let y = 26; y < 57; y++) if ((y - 26) % 8 < 6) { c.set(18, y, cy); c.set(19, y, cyD); }
   // A line from (x0, y0) to (x1, y1) in one colour
   const seg = (b, x0, y0, x1, y1, col) => {
@@ -686,14 +697,18 @@ function nova(T, paint) {
   const blade = (up, d) => {
     const b = nb(), m = (x) => (d < 0 ? x : W - x), hh = d < 0 ? Hu : [Hu[0], Hu[0], Hu[1], Hu[2]], ne = d < 0 ? cy : cyB;
     const tip = up ? 27 : 66, ty = up ? [36, 40] : [64, 69];
-    const root = up ? [[12, 37], [12, 48]] : [[12, 50], [12, 63]];
-    // The blade, a slim wedge from the needle out to its tip
-    poly(b, [[m(root[0][0]), root[0][1]], [m(1), up ? 27 : 64], [m(1), up ? 32 : 70], [m(root[1][0]), root[1][1]]], hh[2]);
-    poly(b, [[m(root[0][0]), root[0][1]], [m(1), up ? 27 : 64], [m(2.8), up ? 29 : 64], [m(root[0][0]), root[0][1] + 3]], hh[3]);
+    // The blade, a slim wedge from the needle out to its tip; a plate at its root runs on under the hull (drawn on top of it),
+    // so the wing is joined to the body
+    const edge = up
+      ? [[m(16), 37], [m(12), 37], [m(1), 27], [m(1), 32], [m(12), 48], [m(16), 48]]
+      : [[m(16), 50], [m(12), 50], [m(1), 64], [m(1), 70], [m(12), 63], [m(16), 63]];
+    poly(b, edge, hh[2]);
+    poly(b, up ? [[m(16), 37], [m(12), 37], [m(1), 27], [m(2.8), 29], [m(12), 40], [m(16), 40]] : [[m(16), 50], [m(12), 50], [m(1), 64], [m(2.8), 64], [m(12), 53], [m(16), 53]], hh[3]);
     // The glowing edge along the outer face, and a thruster at the tip
     seg(b, m(11), up ? 37.5 : 63.5, m(1.5), up ? 31.5 : 69.5, ne);
     seg(b, m(11), up ? 38.5 : 62.5, m(2.5), up ? 32.5 : 68.5, d < 0 ? cyD : cyB);
-    lathe(b, m(2.5), up ? 32 : 66, 4, () => 3, () => D);
+    // The thruster at the tip: a dark nacelle with a glowing ring round it (it is a drone's motor)
+    lathe(b, m(2.5), up ? 31.5 : 65.5, 5, (r) => (r < 4 ? 3.2 : 3.8), (r) => (r === 1 ? [cyD, cyD, cy, hi] : D));
     void tip; void ty;
     if (CU) {
       const sh = shifter(hh, D);
