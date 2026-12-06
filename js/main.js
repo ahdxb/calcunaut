@@ -408,12 +408,15 @@ function handleMilestone(idx) {
   const p = store.getPlayer(selectedPlayer);
   if (p) store.updatePlayer(p.id, { maxMilestone: idx });
   else guestMax = idx;
-  const r = ROCKETS.find((x) => x.unlock === idx);
-  if (!r) return;
-  chooseRocket(r.id); // the new rocket flies on the next mission
-  const u = { kind: 'rocket', item: r, idx };
-  earned.push(u);
-  toastQueue.push(u);
+  const rs = ROCKETS.filter((x) => x.unlock === idx); // usually one; the last milestone gives two
+  if (!rs.length) return;
+  const next = rs[rs.length - 1];
+  chooseRocket(next.id); // the new rocket flies on the next mission
+  for (const r of rs) {
+    const u = { kind: 'rocket', item: r, idx, waits: r !== next };
+    earned.push(u);
+    toastQueue.push(u);
+  }
   game.after(1.8, showToast); // let the milestone banner play first
 }
 
@@ -451,7 +454,7 @@ function toastLine(u) {
     case 'trail': return `${u.item.streak} right answers in a row!`;
     case 'patch': return `You flew the ${u.level.name} mission all the way to ${placeName(u.item.milestone)}!`;
     case 'sound': return `${u.item.patches} mission patches! The ${u.item.name} soundtrack is playing.`;
-    default: return `${reachedText(u.idx)} It flies on your next mission.`;
+    default: return `${reachedText(u.idx)} ${u.waits ? 'It is waiting on the launch pad.' : 'It flies on your next mission.'}`;
   }
 }
 

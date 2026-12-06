@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calcunaut · Sentinel, the rocket that unfolds into a robot</title>
+<style>
+  body { margin: 0; padding: 20px; background: #1e1838; color: #f4ecd8; font: 13px system-ui; }
+  h2 { font-size: 13px; color: #ffb454; margin: 20px 0 8px; }
+  .row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; color: #a898b8; font-size: 11px; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 4px; background: #5aa0e0; }
+  canvas.space { background: #0a0a1c; }
+  input { width: 228px; }
+</style>
+</head>
+<body>
+<p>Sentinel: an ordinary rocket on the pad, a robot in space. (Needs the dev server: it imports the game's modules.)</p>
+<script type="module">
+import { PALETTES } from '../js/render/palettes.js';
+import { buildRocket, rocketCloseup, PAINTS } from '../js/render/rockets.js';
+import { HORN_STYLES, setHornStyle } from '../js/render/sentinel.js';
+const q = new URLSearchParams(location.search);
+const P = PALETTES[q.get('sky') || 'day'], paint = q.get('paint') || 'factory';
+function show(buf, scale, label, row, cls = '') {
+  const f = document.createElement('figure'), cv = document.createElement('canvas');
+  cv.className = cls;
+  cv.width = buf.w * scale; cv.height = buf.h * scale;
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(buf.canvas, 0, 0, cv.width, cv.height);
+  f.append(cv, label); row.append(f);
+  return cv;
+}
+const mk = (t) => { const h = document.createElement('h2'); h.textContent = t; document.body.append(h); const r = document.createElement('div'); r.className = 'row'; document.body.append(r); return r; };
+
+const M = 34; // room either side for the shell's halves as they fly off
+// The rocket at robot progress k, with any pieces it has shed, on a wider canvas
+function frameCanvas(k, scale) {
+  const cv = document.createElement('canvas');
+  cv.width = (38 + 2 * M) * scale; cv.height = 74 * scale; cv.className = 'space';
+  paintTo(cv, k, scale); return cv;
+}
+function paintTo(cv, k, scale) {
+  const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingEnabled = false;
+  c.drawImage(rk.unfold.frame(k).canvas, M * scale, 0, 38 * scale, 74 * scale);
+  for (const p of rk.unfold.pieces(k)) {
+    const src = p.ang === 0 ? p.part.buf.canvas : rotated(p);
+    const cx = p.part.ox + p.part.buf.w / 2 + p.dx, cy = p.part.oy + p.part.buf.h / 2 + p.dy;
+    c.drawImage(src, Math.round((M + cx - src.width / 2) * scale), Math.round((cy - src.height / 2) * scale), src.width * scale, src.height * scale);
+  }
+}
+import { rotateBuf } from '../js/render/pixel.js';
+const rc = new Map();
+const rotated = (p) => { const q = Math.round(p.ang / 0.12), key = p.key + q; if (!rc.has(key)) rc.set(key, rotateBuf(p.part.buf, q * 0.12).canvas); return rc.get(key); };
+function figure(cv, label, row) { const f = document.createElement('figure'); f.append(cv, label); row.append(f); return cv; }
+
+let r = mk('Horn designs (?horns=name picks one for the rest of the page)');
+for (const id of HORN_STYLES) { setHornStyle(id); show(buildRocket('sentinel', P, paint).core, 5, id, r, 'space'); }
+setHornStyle(q.get('horns') || 'lyre');
+const rk = buildRocket('sentinel', P, paint);
+
+r = mk('On the pad and in space (6×), and the animation');
+show(rk.full, 6, 'rocket', r);
+show(rk.core, 6, 'robot', r, 'space');
+const anim = figure(frameCanvas(0, 4), 'unfolding (loops)', r);
+r = mk('Any moment of it');
+const scrub = figure(frameCanvas(+(q.get('k') || 0.5), 4), '', r);
+const slider = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 1 / 64, value: +(q.get('k') || 0.5) });
+const lab = document.createElement('div');
+scrub.parentNode.append(slider, lab);
+const upd = () => { paintTo(scrub, +slider.value, 4); lab.textContent = 'progress = ' + (+slider.value).toFixed(2); };
+slider.oninput = upd; upd();
+const t0 = performance.now();
+(function tick(t) { const u = ((t - t0) / 1000) % 5; paintTo(anim, Math.min(1, Math.max(0, (u - 0.6) / 3.6)), 4); requestAnimationFrame(tick); })(t0);
+
+r = mk('Every fourth frame (2×)');
+for (let i = 0; i <= 64; i += 4) figure(frameCanvas(i / 64, 2), (i / 64).toFixed(2), r);
+
+r = mk('Game size (2×) at each time of day, and the paint jobs (3×)');
+for (const key of ['day', 'dusk', 'night']) { const b = buildRocket('sentinel', PALETTES[key], paint); show(b.full, 2, key, r); show(b.core, 2, key, r, 'space'); }
+for (const p of PAINTS) { const b = buildRocket('sentinel', P, p.id); show(b.full, 3, p.name, r); show(b.core, 3, p.name, r, 'space'); }
+
+r = mk('Launch-pad close-up (grid ×3, shown 2×), with frost');
+show(rocketCloseup('sentinel', P, paint, 3, { frost: true }).buf, 2, '×3', r);
+show(rocketCloseup('sentinel', P, paint, 1.8, {}).buf, 3, '×1.8', r);
+</script>
+</body>
+</html>

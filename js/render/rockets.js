@@ -6,6 +6,7 @@
 import { Buf, bayer, fbm, lerpHex, toU32 } from './pixel.js';
 import { rocketSprite, NOZZLES, ROCKET_W as W, ROCKET_H as H } from './sprites.js';
 import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS, pilotPixel, suitColors } from './closeup.js';
+import { sentinel } from './sentinel.js';
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
@@ -25,6 +26,7 @@ export const ROCKETS = [
   { id: 'apollo', name: 'Saturn V', unlock: 8 }, // Pluto
   { id: 'nova', name: 'Nova', unlock: 9 }, // Voyager 1
   { id: 'shuttle', name: 'Space Shuttle', unlock: 10 }, // Proxima Centauri
+  { id: 'sentinel', name: 'Sentinel', unlock: 10 }, // Proxima Centauri too: every milestone has its rocket, so the last one gives two
 ];
 
 export const rocketById = (id) => ROCKETS.find((r) => r.id === id) || ROCKETS[0];
@@ -305,8 +307,9 @@ function star(b, cx, cy, r, col) {
  * shuttle: the boosters peel away on parachutes (parts 0 and 4), then the big tank behind the orbiter (part 1) falls away.
  * swim: the long arms let go and swim off, wriggling and trailing glowing motes (Kraken).
  * shatter: the hovering shards shake, flash white and burst into glitter, inner ones first (Prism).
+ * unfold: nothing is let go; the whole rocket unfolds into another shape, which flies on (Sentinel; see sentinel.js).
  */
-export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones', 'stay', 'shuttle', 'swim', 'shatter'];
+export const SEP_STYLES = ['unfold', 'spread', 'drop', 'pop', 'spring', 'chute', 'drones', 'stay', 'shuttle', 'swim', 'shatter'];
 
 /**
  * How each design fires its engines, to go with the way it lets go of them (SEP_STYLES). Used for every flame (pad, climb,
@@ -322,6 +325,8 @@ export const SEP_STYLES = ['spread', 'drop', 'pop', 'spring', 'chute', 'drones',
  */
 export const FIRES = {
   classic: { core: [2], ramp: null, coreRamp: null, len: 1, fat: 1, mode: 'plain', spit: null, ignite: 'puff', plume: 1, snd: 'classic' },
+  // Orange pod flames in white smoke and three blue-white main engines; the two outer ones of those burn on from the robot's feet
+  sentinel: { core: [1, 2, 3], ramp: ['#fff8d8', '#ffd878', '#ff8a30', '#d84a1c'], coreRamp: ['#ffffff', '#e4f6ff', '#8cc8ff', '#4a78e0'], len: 1.15, fat: 1.1, mode: 'roar', spit: 'smoke', ignite: 'smoke', plume: 1.3, snd: 'heavy' },
   // Short, round and minty, shedding bubbles; lights with a blub
   bubble: { core: [2], ramp: ['#ffffff', '#d8fff8', '#7af0d8', '#2ea8a0'], coreRamp: null, len: 0.78, fat: 1.35, mode: 'bubbly', spit: 'bubbles', ignite: 'bubbles', plume: 0.7, snd: 'bubble' },
   // A clockwork sputter: the flame stutters and spits sparks and sooty puffs
@@ -1280,6 +1285,14 @@ function prism(T, paint) {
 
 const BUILDERS = { bubble, odyssey, starship, shuttle, tin, heavy, nova, apollo, checker, kraken, prism };
 
+// A design kept in a file of its own is handed the drawing tools it needs from this one.
+const KIT = {
+  nb, lathe, disc, poly, area, touch, outline, shifter, seams, rivets, stringers, ribs, frost, bolts, pilot, fine, roomy, W, H,
+  scale: () => S,
+  closeup: () => CU,
+};
+BUILDERS.sentinel = (T, paint) => sentinel(KIT, T, paint);
+
 // Time-of-day tint, matched to how the classic rocket's colours shift in each palette.
 const TINTS = {
   day: (c) => c,
@@ -1292,6 +1305,8 @@ const TINTS = {
  * coreNozzle, sep, tower, bare, glow, fire } where parts[i] is the side booster for nozzle i (parts[2] is undefined),
  * all on the 38x74 grid. coreNozzle is where the core's flame comes from once it flies alone; sep is one of
  * SEP_STYLES; fire is the design's entry in FIRES; tower and bare (the core without it) are null for designs with no escape tower.
+ * A design that unfolds (sep 'unfold') has no side parts to let go: its core is the shape it flies on in, spaceNozzles are that
+ * shape's engines (null where it has none), and unfold = { frame(k), nozzlesAt(k), cues, banner } plays the change, k = 0..1.
  */
 export function buildRocket(id, P, paintId = 'factory') {
   const T = TINTS[P.key] || TINTS.day;
@@ -1325,9 +1340,20 @@ export function buildRocket(id, P, paintId = 'factory') {
     d.parts = [nb(), nb(), merged, nb(), nb()];
   }
   const parts = d.parts.slice();
-  const core = parts[2];
+  let core = parts[2], unfold = null;
   parts[2] = undefined;
-  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], sep: d.sep || 'spread', tower, bare, glow: d.glow || null, fire: FIRES[id] || FIRES.classic };
+  if (d.unfold) {
+    // The frames of the change are drawn the first time each is shown; the last one is the shape that flies on
+    const N = 64, frames = new Map();
+    const frame = (k) => {
+      const i = Math.round(Math.max(0, Math.min(1, k)) * N);
+      if (!frames.has(i)) frames.set(i, d.unfold.frame(i / N));
+      return frames.get(i);
+    };
+    core = frame(1);
+    unfold = { ...d.unfold, frame };
+  }
+  return { full, core, parts, nozzles: d.nozzles, coreNozzle: d.coreNozzle || d.nozzles[2], spaceNozzles: d.spaceNozzles || null, unfold, sep: d.sep || 'spread', tower, bare, glow: d.glow || null, fire: FIRES[id] || FIRES.classic };
 }
 
 /**

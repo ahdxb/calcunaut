@@ -311,6 +311,11 @@ export class Game {
     this.newQuestion();
   }
 
+  /** How long the separation lasts: a rocket that unfolds into another shape takes its own time over it. */
+  get separationSecs() {
+    return this.scene.unfold?.secs || TUNING.separationSecs;
+  }
+
   separation() {
     this.setPhase('separation');
     this.locked = true;
@@ -328,7 +333,7 @@ export class Game {
     this.alt = TUNING.flightTargetKm;
     this.maxAlt = this.alt;
     // Each design lets go of its boosters in its own way (SEP_STYLES in render/rockets.js), with a sound to match
-    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, shuttle: sfx.sepChute, drones: sfx.sepDrones, stay: sfx.sepOff, swim: sfx.sepSwim, shatter: sfx.sepShatter }[style];
+    const sound = { pop: sfx.sepPop, spring: sfx.sepSpring, chute: sfx.sepChute, shuttle: sfx.sepChute, drones: sfx.sepDrones, stay: sfx.sepOff, swim: sfx.sepSwim, shatter: sfx.sepShatter, unfold: sfx.sepUnfold }[style];
     (sound || sfx.separation)();
     engine(0.5);
     this.scene.banner(banner, performance.now(), 'info', 2000);
@@ -587,7 +592,7 @@ export class Game {
         break;
       }
       case 'separation':
-        if (this.phaseT > T.separationSecs) this.startSpace();
+        if (this.phaseT > this.separationSecs) this.startSpace();
         break;
       case 'space':
         this.updateSpace(dt, sdt);
@@ -775,7 +780,7 @@ export class Game {
       v.boosters = this.sputter.map((s, i) => !(s > 0 && ((this.time * 12) | 0) % 2 === 0) || i === 2);
       v.crashT = this.phase === 'crash' ? this.phaseT : 0;
     } else {
-      v.sepT = this.phase === 'separation' ? this.phaseT / TUNING.separationSecs : 1;
+      v.sepT = this.phase === 'separation' ? this.phaseT / this.separationSecs : 1;
       v.towerT = this.towerAt === null ? -1 : this.time - this.towerAt;
       v.field = this.field;
       v.fieldFlash = this.fieldFlash;
