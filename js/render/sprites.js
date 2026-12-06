@@ -53,9 +53,9 @@ export const ROCKET_W = 38;
 export const ROCKET_H = 74;
 export const NOZZLES = [
   { x: 6, y: 69, w: 4 },
-  { x: 10, y: 69, w: 4 },
+  { x: 11, y: 69, w: 4 },
   { x: 19, y: 73, w: 8 },
-  { x: 28, y: 69, w: 4 },
+  { x: 27, y: 69, w: 4 },
   { x: 32, y: 69, w: 4 },
 ];
 
@@ -95,14 +95,19 @@ export function rocketSprite(R) {
   cone(core, 13, 0, 12, 16, R);
   cylinder(core, 13, 16, 12, 52, R, [0, 1, 26, 27, 28, 46, 47]);
   for (let x = 15; x < 24; x += 2) { core.set(x, 36, R.sh); core.set(x, 56, R.sh); }
-  core.disc(18.5, 24.5, 3.6, R.frame);
-  core.disc(18.5, 24.5, 2.5, R.glass);
+  // The window: eight pixels across, so it sits dead centre on the twelve-pixel core
+  for (let y = 20; y < 30; y++)
+    for (let x = 14; x < 24; x++) {
+      const d = Math.hypot(x + 0.5 - 19, y + 0.5 - 25);
+      if (d < 4) core.set(x, y, d < 2.9 ? R.glass : R.frame);
+    }
   core.set(17, 23, R.glassHi);
   core.set(18, 23, R.glassHi);
   core.set(17, 24, R.glassHi);
   nozzle(core, 19, 68, 6, 10, 5, R.eng, R.o);
 
-  const parts = [outer(3, -1), inner(7), undefined, inner(25), outer(29, 1)];
+  // The inner boosters tuck one pixel under the core, so the two share a single outline
+  const parts = [outer(3, -1), inner(8), undefined, inner(24), outer(29, 1)];
   const full = mk();
   for (const i of [0, 4, 1, 3]) full.blit(parts[i], 0, 0);
   full.blit(core, 0, 0);

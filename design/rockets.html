@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calcunaut · rockets as they are now</title>
+<style>
+  body { margin: 0; padding: 20px; background: #1e1838; color: #f4ecd8; font: 13px system-ui; }
+  h2 { font-size: 13px; color: #ffb454; margin: 20px 0 8px; }
+  .row { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; color: #a898b8; font-size: 11px; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 4px; background: #5aa0e0; }
+</style>
+</head>
+<body>
+<p>Every rocket design as it is today: the whole rocket at game size, then the close-up used on the launch pad. (Needs the dev server: it imports the game's modules.)</p>
+<script>
+if (location.protocol === 'file:') document.body.insertAdjacentHTML('afterbegin', '<p style="color:#ffb454;font-size:15px">This page needs the dev server: open <b>http://127.0.0.1:8124' + location.pathname.replace(/^.*\/design\//, '/design/') + '</b> in the browser pane instead of opening the file.</p>');
+</script>
+<script type="module">
+import { PALETTES } from '../js/render/palettes.js';
+import { buildRocket, rocketCloseup, ROCKETS } from '../js/render/rockets.js';
+const P = PALETTES.day;
+function show(buf, scale, label, row) {
+  const f = document.createElement('figure'), cv = document.createElement('canvas');
+  cv.width = buf.w * scale; cv.height = buf.h * scale;
+  const tmp = document.createElement('canvas'); tmp.width = buf.w; tmp.height = buf.h;
+  const t = tmp.getContext('2d'), img = t.createImageData(buf.w, buf.h);
+  new Uint32Array(img.data.buffer).set(buf.u32); t.putImageData(img, 0, 0);
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(tmp, 0, 0, cv.width, cv.height);
+  f.append(cv, label); row.append(f);
+}
+const mk = (t) => { const h = document.createElement('h2'); h.textContent = t; document.body.append(h); const r = document.createElement('div'); r.className = 'row'; document.body.append(r); return r; };
+let r = mk('Game size, shown 4×');
+for (const k of ROCKETS) show(buildRocket(k.id, P).full, 4, k.name, r);
+r = mk('Launch-pad close-up (grid ×3, shown 2×)');
+for (const k of ROCKETS) show(rocketCloseup(k.id, P, 'factory', 3, {}).buf, 2, k.name, r);
+</script>
+</body>
+</html>

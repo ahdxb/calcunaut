@@ -5,7 +5,7 @@
 // also has its own way of letting go of its boosters (sep) when it reaches space.
 import { Buf, bayer, fbm, lerpHex, toU32 } from './pixel.js';
 import { rocketSprite, NOZZLES, ROCKET_W as W, ROCKET_H as H } from './sprites.js';
-import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS } from './closeup.js';
+import { classicCloseup, CLASSIC_OX, CLASSIC_OY, GLYPHS, pilotPixel, suitColors } from './closeup.js';
 
 /**
  * unlock = index into MILESTONES (game.js) that unlocks the design, or null if always available.
@@ -239,16 +239,15 @@ function bolts(b, cx, cy, r, n, rad, col, a0 = 0.39) {
 }
 
 /** The pilot's helmet behind round glass of radius r (from 2.4x, when the close-up has a helmet). */
-function pilot(b, cx, cy, r, glass, glint, dy = 0) {
+function pilot(b, cx, cy, r, glass, glint, dy = 0, row = 9) {
   if (!roomy() || !CU.helmet) return false;
-  const h = CU.helmet;
+  const h = CU.helmet, suit = suitColors(glint);
   area(b, cx - r, cy - r, cx + r, cy + r, (gx, gy, X, Y) => {
     const dx = gx - cx, dyy = gy - cy, d = Math.hypot(dx, dyy);
     if (d >= r) return null;
     if (d > r - 0.9 && d < r - 0.45 && dx < -0.3 && dyy < -0.3) return glint; // reflection along the rim
-    const hx = Math.floor(X - cx * S + 8), hy = Math.floor(Y - (cy + dy) * S + 9);
-    if (hx >= 0 && hy >= 0 && hx < 16 && hy < 16 && h[hy * 16 + hx]) return h[hy * 16 + hx];
-    return glass;
+    const hx = Math.floor(X - cx * S + 8), hy = Math.floor(Y - (cy + dy) * S + row);
+    return pilotPixel(h, hx, hy, suit) || glass;
   });
   return true;
 }
@@ -318,7 +317,7 @@ export const FIRES = {
   // Short, round and minty, shedding bubbles; lights with a blub
   bubble: { core: [2], ramp: ['#ffffff', '#d8fff8', '#7af0d8', '#2ea8a0'], coreRamp: null, len: 0.78, fat: 1.35, mode: 'bubbly', spit: 'bubbles', ignite: 'bubbles', plume: 0.7, snd: 'bubble' },
   // A clockwork sputter: the flame stutters and spits sparks and sooty puffs
-  tin: { core: [2], ramp: ['#fff6c0', '#ffe060', '#ff9a28', '#c8501c'], coreRamp: null, len: 0.9, fat: 1, mode: 'sputter', spit: 'sparks', ignite: 'sparks', plume: 0.9, snd: 'tin' },
+  tin: { core: [0, 1, 2, 3, 4], ramp: ['#fff6c0', '#ffe060', '#ff9a28', '#c8501c'], coreRamp: null, len: 0.9, fat: 1, mode: 'sputter', spit: 'sparks', ignite: 'sparks', plume: 0.9, snd: 'tin' },
   // Fat orange booster flames in a column of white smoke; the centre engine burns pale blue
   heavy: { core: [1, 2, 3], ramp: ['#fff4d0', '#ffd070', '#ff7a28', '#d03a18'], coreRamp: ['#ffffff', '#e4f6ff', '#8cc8ff', '#4a78e0'], len: 1.2, fat: 1.25, mode: 'roar', spit: 'smoke', ignite: 'smoke', plume: 1.6, snd: 'heavy' },
   // A thin neon beam that pulses, no smoke; charges up with a ring of light
@@ -340,44 +339,92 @@ function bubble(T, paint) {
   const P = ['#7a2448', '#c83a6a', '#ff6a9a', '#ffb8d4'].map(T);
   const M = ['#4a4e70', '#7a80a8', '#b0b6d8', '#e0e4f8'].map(T);
   const c = nb();
-  for (let y = 3; y < 7; y++) c.set(18, y, M[1]);
-  disc(c, 18.5, 2, 1.7, P[2]);
+  // The antenna, centred on the hull's axis (x = 19): a two-cell stem and an even-width ball
+  for (let y = 3; y < 7; y++) { c.set(18, y, M[2]); c.set(19, y, M[1]); }
+  disc(c, 19, 2, 1.7, P[2]);
   c.set(18, 1, P[3]);
   // The round hull, with a pink band low down, and the tail with its engine
-  lathe(c, 19, 5, 46, (r) => 32 * Math.sqrt(Math.max(0, 1 - ((r - 22) / 23) ** 2)), (r) => (r >= 41 && r < 44 ? P : Mn));
-  lathe(c, 19, 51, 7, (r) => 13 - r * 0.7, () => Y);
+  const egg = (r) => 32 * Math.sqrt(Math.max(0, 1 - ((r - 22) / 23) ** 2));
+  lathe(c, 19, 5, 44, egg, (r) => (r >= 41 ? P : Mn));
+  lathe(c, 19, 49, 9, (r) => 13 - Math.max(0, r - 2) * 0.7, () => Y); // the funnel takes over exactly where the egg ends
   lathe(c, 19, 58, 8, (r) => 8 + r * 0.2, () => M);
   lathe(c, 19, 66, 4, (r) => 6 + r, () => M);
   // Bubble window with a little astronaut
-  disc(c, 19, 26, 5.9, Y[1]);
-  disc(c, 19, 26, 5.1, Y[2]);
-  disc(c, 19, 26, 4.3, T('#c8f0ff'));
-  disc(c, 19, 27, 3.1, T('#ffffff'));
+  disc(c, 19, 26, 6.7, Y[1]);
+  disc(c, 19, 26, 5.9, Y[2]);
+  disc(c, 19, 26, 5.1, T('#c8f0ff'));
+  disc(c, 19, 27, 3.6, T('#ffffff'));
   c.set(21, 27, T('#d8dcef'));
   c.set(21, 28, T('#d8dcef'));
   for (let x = 17; x < 21; x++) { c.set(x, 26, T('#2a3a6a')); c.set(x, 27, T('#2a3a6a')); }
   c.set(17, 26, T('#8ad8ff'));
-  c.set(16, 23, T('#ffffff'));
-  c.set(17, 22, T('#ffffff'));
-  ['...#...', '..###..', '#######', '.#####.', '..###..', '.##.##.', '##...##'].forEach((row, y) =>
-    [...row].forEach((ch, x) => { if (ch === '#') c.set(16 + x, 33 + y, y < 2 ? Y[3] : Y[2]); }));
+  c.set(15, 22, T('#ffffff'));
+  c.set(16, 21, T('#ffffff'));
+  // The star on the hull, centred on its axis (x = 19). Close up it is drawn smooth with a darker gold rim and a glint;
+  // at game size, eight cells wide so it can be centred.
+  if (S === 1) ['...##...', '...##...', '########', '.######.', '..####..', '.##..##.', '##....##'].forEach((row, y) =>
+    [...row].forEach((ch, x) => { if (ch === '#') c.set(15 + x, 35 + y, y < 2 ? Y[3] : Y[2]); }));
+  else {
+    star(c, 19, 39, 4.6, Y[1]);
+    star(c, 19, 39.1, 3.7, Y[2]);
+    star(c, 18.6, 38.7, 1.9, Y[3]);
+  }
   // One bubble thruster: a ball (radius r) round (cx, cy), a strut to the tail and its own little bell
-  const orb = (cx, cy, r, d, ramp) => {
+  // Where each pod hangs: x, y, radius, which way the column is (d), its colours, the row of its arm and the column's edge there
+  const POD = [
+    { cx: 5.5, cy: 52, r: 4.6, d: -1, ramp: P, ay: 51.5, col: 12.5 },
+    { cx: 8.9, cy: 64, r: 3.8, d: -1, ramp: Y, ay: 64, col: 14.4 },
+    { cx: 29.1, cy: 64, r: 3.8, d: 1, ramp: Y, ay: 64, col: 23.6 },
+    { cx: 32.5, cy: 52, r: 4.6, d: 1, ramp: P, ay: 51.5, col: 25.5 },
+  ];
+  // A strut: a thin rod from the pod with a collar on it, a thicker sleeve at the column, a dark ring where they meet
+  const strut = (b, { cx, cy, r, d, ay, col }) => {
+    const x0 = cx - d * Math.sqrt(Math.max(0, r * r - (ay - cy) ** 2)) + d * 0.5; // just inside the pod
+    if (!fine()) {
+      for (let x = Math.min(Math.round(x0), Math.round(col)); x <= Math.max(Math.round(x0), Math.round(col)); x++) { b.set(x, Math.round(ay) - 1, M[2]); b.set(x, Math.round(ay), M[1]); b.set(x, Math.round(ay) + 1, M[0]); }
+      return;
+    }
+    const lo = Math.min(x0, col), hi = Math.max(x0, col), L = hi - lo, sleeve = Math.max(0.9, L * 0.45);
+    area(b, lo, ay - 1.3, hi, ay + 1.3, (gx, gy) => {
+      const u = Math.abs(gx - col), fromPod = L - u, ring = Math.abs(u - sleeve) < 0.17, collar = fromPod < 0.55;
+      const half = ring ? 1.05 : collar ? 1.0 : u < sleeve ? 0.88 : 0.5;
+      const t = (gy - ay) / half;
+      if (Math.abs(t) > 1) return null;
+      if (ring || collar && fromPod > 0.3) return t < -0.3 ? M[1] : M[0];
+      return t < -0.55 ? M[3] : t < 0.05 ? M[2] : t < 0.6 ? M[1] : M[0]; // round: lit on top, dark underneath
+    });
+  };
+  const orb = ({ cx, cy, r, d, ramp, ay, col }) => {
     const b = nb(), top = cy - r;
     lathe(b, cx, top, Math.ceil(r * 2), (k) => 2 * Math.sqrt(Math.max(0, r * r - (k + 0.5 - r) ** 2)), () => ramp);
     lathe(b, cx, Math.round(cy + r - 0.5), 3, (k) => 3 + k * 0.7, () => M);
-    const tail = d < 0 ? Math.round(cx + r) : Math.round(cx - r) - 1;
-    if (r > 4.5) for (let i = 0; i < 6; i++) { b.set(tail + d * i, Math.round(cy) - 1, M[1]); b.set(tail + d * i, Math.round(cy), M[0]); }
+    strut(b, { cx, cy, r, d, ay, col }); // its far end ends under a mounting plate on the column
     b.set(Math.round(cx - r * 0.45), Math.round(cy - r * 0.45), T('#ffffff'));
     b.set(Math.round(cx - r * 0.45), Math.round(cy - r * 0.45) + 1, ramp[3]);
     if (CU) {
       const sh = shifter(ramp, M);
-      shine(b, sh, cx - r * 0.5, top + 1, cy + r - 1, [ramp], 0.3);
+      ballShine(b, sh, cx, cy, r, ramp);
       frost(b, T, sh, 0, cy, W, cy + r, 3 + cx, [ramp], 0.6);
       ribs(b, sh, cx, Math.round(cy + r), Math.round(cy + r) + 3);
     }
     return b;
   };
+  // A cartoon glint on a ball: a short arc on its upper left
+  function ballShine(b, sh, cx, cy, r, ramp) {
+    if (!fine()) return;
+    touch(b, cx - r, cy - r, cx, cy, (gx, gy, X, Yp, v) => {
+      const d = Math.hypot(gx - cx, gy - cy), a = Math.atan2(gy - cy, gx - cx);
+      return sh.in(v, ramp) && d > r * 0.58 && d < r * 0.8 && a > -2.8 && a < -1.9 ? lerpHex(sh(v, 3), T('#ffffff'), 0.6) : null;
+    });
+  }
+  // The same on the egg: a streak that follows the curve of the hull, thick in the middle
+  function eggShine(b, sh, frac, y0, y1, thick) {
+    if (!fine()) return;
+    touch(b, 0, y0, W, y1, (gx, gy, X, Yp, v) => {
+      const t = (gy - y0) / (y1 - y0), th = thick * Math.sin(Math.PI * t) + 0.12;
+      return sh.in(v, Mn) && Math.abs(gx - (19 - frac * egg(gy - 5) / 2)) < th ? lerpHex(sh(v, 3), T('#ffffff'), 0.6) : null;
+    });
+  }
   // A cartoon shine: a bright streak down the lit side
   function shine(b, sh, x, y0, y1, only, hw = 0.4) {
     return fine() && touch(b, x - hw, y0, x + hw, y1, (gx, gy, X, Yp, v) => (sh.in(v, ...only) ? lerpHex(sh(v, 3), T('#ffffff'), 0.6) : null));
@@ -385,22 +432,34 @@ function bubble(T, paint) {
   if (CU) {
     const sh = shifter(Mn, Y, P, M);
     // The pilot in the bubble window, and bolts round its frame
-    pilot(c, 19, 26, 4.3, T('#7ac8ec'), T('#ffffff'), 0.5);
-    bolts(c, 19, 26, 5.5, 10, 0.3, Y[3]);
-    shine(c, sh, 10.4, 12, 40, [Mn]);
+    pilot(c, 19, 26, 5.1, T('#7ac8ec'), T('#ffffff'), 0.5, 11);
+    bolts(c, 19, 26, 6.3, 12, 0.3, Y[3]);
+    // Mounting plates on the column where the pod arms are bolted on
+    if (fine()) for (const { col, ay } of POD) area(c, col - 0.85, ay - 2, col + 0.85, ay + 2, (gx, gy) => {
+      const lx = gx - (col - 0.85), ly = gy - (ay - 2), e = 1 / S;
+      if ((lx < e || lx > 1.7 - e) && (ly < e || ly > 4 - e)) return null; // rounded corners
+      if (lx < e || lx > 1.7 - e || ly < e || ly > 4 - e) return M[0];
+      if (Math.hypot(gx - col, Math.abs(gy - ay) - 1.25) < 0.3) return Y[3]; // a bolt at each end
+      return ly < 1 ? M[3] : ly < 2.6 ? M[2] : M[1];
+    });
+    eggShine(c, sh, 0.68, 12, 36, 0.45);
+    eggShine(c, sh, 0.68, 38, 42, 0.28);
+    // Seams running from the top to the bottom like the segments of a melon
+    if (fine()) touch(c, 0, 10.5, W, 45, (gx, gy, X, Yp, v) => (sh.in(v, Mn) && [-0.36, 0.36].some((f) => Math.abs(gx - (19 + f * egg(gy - 5) / 2)) < 0.5 / S) ? sh(v, -1) : null));
     // Polka dots on the pink band
     if (fine()) touch(c, 0, 45, W, 49, (gx, gy, X, Yp, v) => {
       const dx = ((((gx - 12.6) % 2.6) + 2.6) % 2.6) - 1.3;
       return sh.in(v, P) && Math.hypot(dx, gy - 46.5) < 0.6 ? P[3] : null;
     });
-    seams(c, sh, 0, W, [10, 51], [Mn, Y]);
+    seams(c, sh, 0, W, [10, 50.5], [Mn, Y]);
     frost(c, T, sh, 0, 8, W, 38, 7, [Mn], 0.6);
     rivets(c, sh, 0, W, [58.6, 64.4]);
     ribs(c, sh, 19, 66, 70);
   }
   return {
-    parts: [orb(5.5, 52, 5, -1, P), orb(12, 62, 4, -1, Y), c, orb(26, 62, 4, 1, Y), orb(32.5, 52, 5, 1, P)],
-    nozzles: [{ x: 6, y: 60, w: 4 }, { x: 12, y: 69, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 26, y: 69, w: 4 }, { x: 32, y: 60, w: 4 }],
+    // A smile of pods hanging from the hull: the big ones from the pink belt, the small ones lower, from the tail
+    parts: [orb(POD[0]), orb(POD[1]), c, orb(POD[2]), orb(POD[3])],
+    nozzles: [{ x: 6, y: 59, w: 4 }, { x: 9, y: 71, w: 4 }, { x: 19, y: 70, w: 7 }, { x: 29, y: 71, w: 4 }, { x: 32, y: 59, w: 4 }],
     sep: 'pop',
     glow: ['#ffffff', Mn[3], Y[3]],
     o,
@@ -408,8 +467,8 @@ function bubble(T, paint) {
 }
 
 /**
- * Tin Toy: a stubby retro rocket with a wind-up key in its side and two big swept fins (parts 0 and 4) with an engine
- * at each tip; three small engines of its own at the base.
+ * Tin Toy: a stubby retro rocket with a wind-up key in its side and two big swept fins (parts 0 and 4); all five of its
+ * engines sit in a cluster under a flared skirt (the fins carry none, so the flames of parts 0 and 4 come from the base).
  */
 function tin(T, paint) {
   const o = T('#2a1420');
@@ -418,37 +477,61 @@ function tin(T, paint) {
   const M = ['#4a5478', '#8a98bc', '#ccd6ec', '#ffffff'].map(T);
   const Yl = ['#a86a10', '#e0a020', '#ffd040', '#fff0a0'].map(T);
   const glass = T('#6adcff'), glint = T('#ffffff');
+  const Ex = ['#2c3050', '#5a6488', '#98a4c8', '#dfe6fa'].map(T); // darker steel for the exhausts
+  // An exhaust: a gold collar, then a steel bell that flares from w0 to w1 wide, ribbed, with a dark mouth
+  const nozzle = (b, cx, y0, h, w0, w1) => {
+    lathe(b, cx, y0, h, (r) => w0 + ((w1 - w0) * r) / Math.max(1, h - 1), (r) => (r < 1 ? Yl : Ex));
+    if (CU) {
+      const sh = shifter(Ex, Yl);
+      ribs(b, sh, cx, y0 + 1, y0 + h);
+      if (fine()) touch(b, cx - w1 / 2, y0 + h - 1.5, cx + w1 / 2, y0 + h, (gx, gy, X, Yp, v) => (sh.in(v, Ex) && Math.abs(gx - cx) < (w1 - 1.8) / 2 ? Ex[0] : null)); // the dark mouth
+    }
+  };
   const c = nb();
   lathe(c, 19, 0, 66,
-    (r) => (r < 30 ? 14 * Math.pow(Math.sin(((r + 1) / 30) * Math.PI / 2), 0.9) : 14 - ((r - 30) / 36) * 5),
+    (r) => (r < 30 ? 14 * Math.pow(Math.sin(((r + 1) / 30) * Math.PI / 2), 0.9) : r < 60 ? 14 - ((r - 30) / 36) * 5 : 14 - (30 / 36) * 5 + (r - 60) * 1.7), // the hull narrows, then flares into a skirt that carries the engines
     (r) => (r < 11 || (r >= 45 && r < 49) || r >= 59 ? R : r < 13 ? M : C));
   disc(c, 19, 22, 3.4, M[1]);
   disc(c, 19, 22, 2.5, glass);
   c.set(17, 20, glint); c.set(18, 20, glint); c.set(17, 21, glint);
-  disc(c, 19, 33, 2.7, M[1]);
-  disc(c, 19, 33, 1.8, glass);
-  c.set(18, 32, glint);
+  disc(c, 19, 31.5, 2.8, M[1]);
+  disc(c, 19, 31.5, 1.9, glass);
+  c.set(18, 30, glint);
+  disc(c, 19, 40, 2.4, M[1]);
+  disc(c, 19, 40, 1.6, glass);
+  c.set(18, 39, glint);
   for (let y = 48; y < 66; y++) { c.set(18, y, R[3]); c.set(19, y, R[1]); }
-  // Three little engines at the base
-  lathe(c, 14, 66, 4, (r) => 3 + r * 0.4, () => M);
-  lathe(c, 24, 66, 4, (r) => 3 + r * 0.4, () => M);
-  lathe(c, 19, 66, 4, (r) => 5 + r * 0.6, () => M);
-  // The wind-up key in the left side: two solid loops on a stem (thick enough to keep some colour inside the outline)
-  for (const y0 of [33, 40]) for (let y = 0; y < 4; y++) for (let x = 1; x < 6; x++) if (!((y === 0 || y === 3) && (x === 1 || x === 5))) c.set(x, y0 + y, y === 1 ? M[3] : M[2]);
-  for (let x = 5; x < 12; x++) { c.set(x, 37, M[2]); c.set(x, 38, M[1]); c.set(x, 39, M[0]); }
+  // Five engines in a cluster under the skirt (the fins carry none)
+  for (const x of [11, 27, 15, 23]) nozzle(c, x, 66, 5, 3.2, 3.9);
+  nozzle(c, 19, 66, 5, 4.2, 5.4);
+  // The wind-up key in the left side, all in one piece: a butterfly bow (two lobes with holes), a round stem and a collar on the hull
+  const KY = 38; // the stem's row
+  const lobe = (gx, gy, cy) => Math.hypot(gx - 4.2, gy - cy) < 2.4;
+  area(c, 1.5, 32, 7, 44, (gx, gy) => {
+    const inLobe = lobe(gx, gy, 35.2) || lobe(gx, gy, 40.8), waist = gx > 3.1 && gx < 5.3 && gy > 35.2 && gy < 40.8;
+    if (!inLobe && !waist) return null;
+    if (fine() && (Math.hypot(gx - 4.2, gy - 35.2) < 0.95 || Math.hypot(gx - 4.2, gy - 40.8) < 0.95)) return null; // the holes in the bow
+    const t = (gx - 4.2) + (gy - KY) * 0.35;
+    return t < -1.2 ? M[3] : t < 0.9 ? M[2] : M[1];
+  });
+  area(c, 5, KY - 1, 12.8, KY + 1, (gx, gy) => { // the stem, round
+    const t = (gy - KY) / 1;
+    return t < -0.45 ? M[3] : t < 0.15 ? M[2] : t < 0.6 ? M[1] : M[0];
+  });
+  area(c, 10.9, KY - 2.1, 12.6, KY + 2.1, (gx, gy) => { // the collar where it meets the hull
+    const t = (gy - KY) / 2.1;
+    return t < -0.5 ? M[2] : t < 0.3 ? M[1] : M[0];
+  });
   // A fin: a swept blade with a cream stripe, and a small engine hanging from its tip
   const fin = (d) => {
     const b = nb(), m = (x) => (d < 0 ? x : W - x);
-    poly(b, [[m(12), 42], [m(0.5), 60], [m(0.5), 66], [m(12), 67]], d < 0 ? R[2] : R[1]);
-    poly(b, [[m(12), 42], [m(0.5), 60], [m(2.5), 60], [m(12), 46]], R[3]);
+    // The fin runs on in under the hull (drawn on top of it), so its root is joined to the body all the way down
+    poly(b, [[m(16), 35.7], [m(0.5), 60], [m(0.5), 64.5], [m(16), 65.4]], d < 0 ? R[2] : R[1]);
+    poly(b, [[m(16), 35.7], [m(0.5), 60], [m(2.5), 60], [m(16), 40.1]], R[3]);
     poly(b, [[m(9), 55], [m(3), 62], [m(3), 64], [m(9), 61]], C[2]);
-    lathe(b, m(3.5), 64, 5, () => 4, () => M);
-    lathe(b, m(3.5), 69, 2, (r) => 4 + r, () => M);
     if (CU) {
       const sh = shifter(R, C, M);
-      rivets(b, sh, 0, W, [66.5]);
       touch(b, 0, 40, W, 68, (gx, gy, X, Yp, v) => (sh.in(v, R) && Math.abs(gx - (d < 0 ? 5 : 33) - (gy - 60) * 0.5 * -d) < 0.3 / S ? sh(v, -1) : null));
-      ribs(b, sh, m(3.5), 69, 72);
     }
     return b;
   };
@@ -457,23 +540,20 @@ function tin(T, paint) {
     // The pilot at the top window; bolts round both
     pilot(c, 19, 22, 2.5, lerpHex(M[1], glass, 0.4), glint);
     bolts(c, 19, 22, 2.95, 8, 0.27, M[3]);
-    bolts(c, 19, 33, 2.25, 6, 0.22, M[3], 0);
-    // A printed star, like on a tin toy, and the tabs that hold the tin band on
+    bolts(c, 19, 31.5, 2.3, 6, 0.22, M[3], 0);
+    bolts(c, 19, 40, 1.95, 6, 0.2, M[3], 0);
+    // The tabs that hold the tin band on
     if (fine()) {
-      star(c, 19, 40.2, 2.9, R[1]);
-      star(c, 19, 40.2, 2.15, Yl[2]);
-      star(c, 18.6, 39.6, 0.7, Yl[3]);
       for (const tx of [15.4, 22.6])
         touch(c, tx - 0.45, 45.3, tx + 0.45, 48.7, (gx) => (gx < tx - 0.15 ? R[3] : R[0]));
     }
     rivets(c, sh, 0, W, [11.5, 13.6, 44.4, 49.6, 58.4, 62.5]);
     seams(c, sh, 0, W, [28], [C]);
     frost(c, T, sh, 0, 50, W, 58.5, 9, [C]);
-    for (const cx of [14, 19, 24]) ribs(c, sh, cx, 66, 70);
   }
   return {
     parts: [fin(-1), nb(), c, nb(), fin(1)],
-    nozzles: [{ x: 3.5, y: 71, w: 3 }, { x: 14, y: 70, w: 3 }, { x: 19, y: 70, w: 5 }, { x: 24, y: 70, w: 3 }, { x: 34.5, y: 71, w: 3 }],
+    nozzles: [{ x: 11, y: 70, w: 3 }, { x: 15, y: 70, w: 3 }, { x: 19, y: 70, w: 5 }, { x: 23, y: 70, w: 3 }, { x: 27, y: 70, w: 3 }],
     sep: 'spring',
     o,
   };

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calcunaut · one rocket, large and small</title>
+<style>
+  body { margin: 0; padding: 16px 20px; background: #1e1838; color: #f4ecd8; font: 13px system-ui; }
+  .row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; color: #a898b8; font-size: 11px; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  .sky { background: #5aa0e0; } .night { background: #0c0c28; }
+</style>
+</head>
+<body>
+<p>Needs the dev server (imports the game's modules). Options in the address: ?id=classic&amp;s=3&amp;k=4&amp;sky=day|dusk|night&amp;paint=factory&amp;frost=1&amp;helmet=0</p>
+<div class="row" id="row"></div>
+<script>
+if (location.protocol === 'file:') document.body.insertAdjacentHTML('afterbegin', '<p style="color:#ffb454;font-size:15px">This page needs the dev server: open <b>http://127.0.0.1:8124' + location.pathname.replace(/^.*\/design\//, '/design/') + '</b> in the browser pane instead of opening the file.</p>');
+</script>
+<script type="module">
+import { PALETTES } from '../js/render/palettes.js';
+import { buildRocket, rocketCloseup } from '../js/render/rockets.js';
+import { avatarPixels } from '../js/icons.js';
+const q = new URLSearchParams(location.search);
+const id = q.get('id') || 'classic', s = +(q.get('s') || 3), k = +(q.get('k') || 4), sky = q.get('sky') || 'day', paint = q.get('paint') || 'factory';
+const helmet = q.get('helmet') === '0' ? null : avatarPixels('#' + (q.get('hc') || '4aa8f0'), { helmet: q.get('helmetlook') || 'classic' });
+const P = PALETTES[sky];
+function show(buf, scale, label) {
+  const f = document.createElement('figure'), cv = document.createElement('canvas');
+  cv.width = buf.w * scale; cv.height = buf.h * scale; cv.className = sky === 'night' ? 'night' : 'sky';
+  const tmp = document.createElement('canvas'); tmp.width = buf.w; tmp.height = buf.h;
+  const t = tmp.getContext('2d'), img = t.createImageData(buf.w, buf.h);
+  new Uint32Array(img.data.buffer).set(buf.u32); t.putImageData(img, 0, 0);
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(tmp, 0, 0, cv.width, cv.height);
+  f.append(cv, label); document.getElementById('row').append(f);
+}
+show(rocketCloseup(id, P, paint, s, { frost: q.get('frost') === '1', helmet }).buf, k, `large: grid ×${s}, shown ${k}×`);
+show(buildRocket(id, P, paint).full, Math.max(1, Math.round(k * s / 1.0)), `game size, shown ${Math.round(k * s)}×`);
+show(buildRocket(id, P, paint).full, 4, 'game size, 4×');
+</script>
+</body>
+</html>
