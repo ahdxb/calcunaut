@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--frame2); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;
 }
 .chip.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--frame2); color: var(--muted); }
-.chip img { width: 23px; height: 23px; image-rendering: pixelated; }
+.chip img { width: 24px; height: 24px; image-rendering: pixelated; }
 
 /* ---------- Home ---------- */
 .players { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -71,7 +71,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: transparent; border: 0; box-shadow: inset 0 0 0 3px var(--frame2);
   font-family: var(--pixel); font-size: 9px; color: var(--fg);
 }
-.player img { width: 46px; height: 46px; image-rendering: pixelated; }
+.player img { width: 48px; height: 48px; image-rendering: pixelated; }
 .player span { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player.sel { background: var(--frame2); box-shadow: inset 0 0 0 3px var(--acc); }
 .player.add { color: var(--muted); font-size: 22px; justify-content: center; }
@@ -195,6 +195,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: inset 0 0 0 4px var(--frame), inset 0 0 0 8px var(--frame2), 0 0 0 4px #000;
 }
 .dialog .h { font-size: 18px; }
+#modal-player .dialog { width: min(100%, 540px); } /* wide enough for all eight colours on one row */
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tile { padding: 10px 12px; box-shadow: inset 0 0 0 3px var(--frame2); }
 .tile .k { font-family: var(--pixel); font-size: 8px; color: var(--muted); }
@@ -242,7 +243,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .np-top { display: flex; gap: 14px; align-items: flex-end; }
 .np-top .field { flex: 1; min-width: 0; }
 #np-preview { width: 72px; height: 72px; image-rendering: pixelated; padding: 4px; box-shadow: inset 0 0 0 3px var(--frame2); flex: none; }
-.colors button { width: 52px; height: 52px; border: 0; background: transparent; box-shadow: inset 0 0 0 3px var(--frame2); padding: 4px; }
+.colors button { width: 52px; height: 52px; border: 0; background: transparent; box-shadow: inset 0 0 0 3px var(--frame2); padding: 2px; }
 .colors button img { width: 100%; height: 100%; image-rendering: pixelated; }
 .colors button.sel { box-shadow: inset 0 0 0 3px var(--acc); background: var(--frame2); }
 

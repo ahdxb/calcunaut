@@ -99,25 +99,25 @@ const ICONS = {
     '...kbbbbbbbSk...',
     '...kkkkkkkkkk...',
   ], { k: '#1a1a2a', b: '#4a8ae0', s: '#dcdce8', S: '#8a8aa0', R: '#e8454a', w: '#ffffff', g: '#3a3a4a', m: '#c8c8d8', F: '#ff8a3a', f: '#c85a1a' }],
-  // HAL's camera eye: a red lens with a hot yellow centre in a black panel, framed in silver so it shows on the night sky.
+  // HAL's camera eye: a red lens with a hot yellow centre in a round black housing, ringed in silver so it shows on the night sky.
   // An original look-alike of the film computer.
   hal: [[
-    '................',
-    '..ssssssssssss..',
-    '.sSSSSSSSSSSSSs.',
-    '.sSkkkkkkkkkkSs.',
-    '.sSkkkrrrrkkkSs.',
-    '.sSkkrRRRRrkkSs.',
-    '.sSkrRRyyRRrkSs.',
-    '.sSkrRyYYyRrkSs.',
-    '.sSkrRyYYyRrkSs.',
-    '.sSkrRRyyRRrkSs.',
-    '.sSkkrRRRRrkkSs.',
-    '.sSkkkrrrrkkkSs.',
-    '.sSkkkkkkkkkkSs.',
-    '.sSkkkkkkkkkkSs.',
-    '.sSSSSSSSSSSSSs.',
-    '..ssssssssssss..',
+    '.....ssssss.....',
+    '...ssSSSSSSss...',
+    '..sSSSSSSSSSSs..',
+    '.sSSkkkkkkkkSSs.',
+    '.sSkkrrrrrrkkSs.',
+    'sSSkrrRRRRrrkSSs',
+    'sSkkrRRyyRRrkkSs',
+    'sSkrrRyYYyRrrkSs',
+    'sSkrrRyYYyRrrkSs',
+    'sSkkrRRyyRRrkkSs',
+    'sSSkrrRRRRrrkSSs',
+    '.sSkkrrrrrrkkSs.',
+    '.sSSkkkkkkkkSSs.',
+    '..sSSSSSSSSSSs..',
+    '...ssSSSSSSss...',
+    '.....ssssss.....',
   ], { s: '#5a5a6a', S: '#c8c8d8', k: '#0e0e14', r: '#6a0a0a', R: '#e8202a', y: '#ff8a3a', Y: '#ffe080' }],
 };
 
@@ -242,21 +242,22 @@ export function soundIconURL(id, scale = 3) {
 
 /** Parts a player can pick in the astronaut editor, first option = default. */
 export const LOOK_PARTS = {
-  helmet: ['classic', 'dark', 'knight'],
+  helmet: ['classic', 'dark', 'knight', 'diver'],
   face: ['none', 'frog', 'penguin'],
   ears: ['none', 'cat', 'bunny'],
-  shell: ['plain', 'two'],
+  shell: ['plain', 'stripe', 'twin'], // shown as STRIPES: none, one stripe down the middle, two stripes
 };
 
 /** A complete look from whatever was saved: missing or unknown parts fall back to the default. */
 export function normLook(look) {
   const out = {};
   for (const [part, opts] of Object.entries(LOOK_PARTS)) out[part] = opts.includes(look?.[part]) ? look[part] : opts[0];
-  if (out.helmet !== 'classic') out.face = 'none'; // the knights have no open visor
+  if (look?.shell === 'two') out.shell = 'stripe'; // saved before the name changed
+  if (out.helmet === 'dark' || out.helmet === 'knight') out.face = 'none'; // the knights have no open visor
   return out;
 }
 
-// Helmets are 16×16, like the mission icons: three spare rows on top for ears and plumes.
+// Helmets are 16×16, like the mission icons: three spare rows on top for ears.
 // o outline · C c a shell light, mid, shade · f visor frame · v V visor upper, lower · h glint · d D collar · w collar lights.
 const CLASSIC = [
   '................',
@@ -264,15 +265,15 @@ const CLASSIC = [
   '....oooooooo....',
   '..ooCCCCcccaoo..',
   '.oCCCcccccccaao.',
-  'oCCcccccccccccao',
-  'oCcffffffffffcao',
+  'oCCcffffffffcaao',
   'oCcfvvvvvvvvfcao',
   'oCcfvhhvvvvvfcao',
   'oCcfvhvvvvvvfcao',
   'oCcfvvvvvvvvfcao',
   'oCcfVVVVVVVVfcao',
   'oCcfVVVVVVVVfcao',
-  'oacffffffffffcao',
+  '.oCcffffffffcao.',
+  '..oaaccccccaao..',
   'oddwddddddddwddo',
   'oDDDDDDDDDDDDDDo',
 ];
@@ -287,28 +288,61 @@ const DARK = [
   'oGkRRRRRRRRRRkko', // visor band in the player's colour, lit on top and shaded below
   'oGkrrrrrrrrrrkko',
   'oGkqqqqqqqqqqkko',
+  'okmkkkkkkkkkkmko', // breathing gear: cheek canisters, a mouth piece and a slatted grille
+  'okmkkkmmmmkkkmko',
+  '.okkkGkGGkGkkko.',
+  '..okkGkGGkGkko..',
   'okkkkkkkkkkkkkko',
-  'okkkmkkkkkkmkkko',
-  'okkkmkkkkkkmkkko',
-  'okkkkkkkkkkkkkko',
-  'okkkkkkkkkkkkkko',
-  'ooooo......ooooo',
+  'oooooooooooooooo',
 ];
-// Faces fill the classic visor (rows 7–12, columns 4–11) and stay inside it.
+// The brass diving helmet: a round brass dome, a big round window ringed in the player's colour, a collar in it too.
+// (Rows 0–1 hold the little valve on top, drawn only when there are no ears.)
+const DIVER = [
+  '................',
+  '................',
+  '....oooooooo....',
+  '..ooCCCCcccaoo..',
+  '.oCCCcccccccaao.',
+  'oCCcfbffffbfcaao',
+  'oCCfvvvvvvvvfaao',
+  'oCCfvhhvvvvvfaao',
+  'oCCfvhvvvvvvfaao',
+  'oCCfvvvvvvvvfaao',
+  'oCCfvvvvVVVVfaao',
+  'oCCfvvVVVVVVfaao',
+  '.oCCfbffffbfaao.',
+  '..oCCccccccaao..',
+  'oddwddddddddwddo',
+  'oDDDDDDDDDDDDDDo',
+];
+// Faces fill the visor of the classic and diver helmets (rows 6–11, columns 4–11) and stay inside it.
 const FACES = {
   frog: [['wwggggww', 'wkggggkw', 'gggggggg', 'gFFFFFFg', 'gggggggg', '.gggggg.'], { g: '#6ad86a', F: '#2a7a3a', k: '#1a1a2a', w: '#ffffff' }],
   penguin: [['kkkkkkkk', 'kwwkkwwk', 'kwkwwkwk', 'kwwaawwk', '.wwwwww.', '..wwww..'], { k: '#2a2a3a', w: '#ffffff', a: '#ffb03a' }],
 };
 const EARS = {
-  cat: [[['oo..', 'oeo.', 'oeSo'], 0, 2], [['..oo', '.oeo', 'oSeo'], 0, 10]],
-  bunny: [[['.oo.', 'oSSo', 'oeeo', 'oeeo'], 0, 3], [['.oo.', 'oSSo', 'oeeo', 'oeeo'], 0, 9]],
+  cat: [[['oo..', 'oSo.', 'oeeo'], 0, 2], [['..oo', '.oSo', 'oeeo'], 0, 10]],
+  bunny: [[['.oo.', 'oeeo', 'oeeo', 'oSSo'], 0, 3], [['.oo.', 'oeeo', 'oeeo', 'oSSo'], 0, 9]],
 };
 
+/** Put the look's face into the visor: only on glass cells, and the glint goes (the face has its own light). */
+function addFace(g, colors, face) {
+  if (!FACES[face]) return g;
+  const [art, faceColors] = FACES[face];
+  art.forEach((row, r) => [...row].forEach((ch, c) => {
+    const cell = g[r + 6][c + 4];
+    if (ch !== '.' && 'vVh'.includes(cell)) g[r + 6][c + 4] = ch;
+  }));
+  Object.assign(colors, faceColors);
+  return g.map((row) => row.map((ch) => ('hV'.includes(ch) ? 'v' : ch)));
+}
 function stamp(g, art, r0, c0) {
   art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') g[r0 + r][c0 + c] = ch; }));
 }
-function stripe(g, rows, over) {
-  for (const r of rows) for (const c of [7, 8]) if (over.includes(g[r][c])) g[r][c] = 't';
+const STRIPES = { stripe: [7, 8], twin: [5, 6, 9, 10] };
+/** Paint the stripe(s) of the look's shell choice over the given rows, on the cells listed in `over`. */
+function stripe(g, kind, rows, over) {
+  for (const r of rows) for (const c of STRIPES[kind] || []) if (over.includes(g[r][c])) g[r][c] = 't';
 }
 
 /** Astronaut helmet in the player's colour and look ({ helmet, face, ears, shell }). */
@@ -330,13 +364,25 @@ function avatarArt(color, look) {
   if (L.helmet === 'dark') {
     g = DARK.map((r) => [...r]);
     colors = { o: '#0a0a12', k: '#22222e', G: '#5a5a70', m: '#8a8aa0', R: lerpHex(color, '#ffffff', 0.35), r: color, q: lerpHex(color, '#000000', 0.4), S: '#22222e', t: '#5a5a70' };
-    if (L.shell === 'two') stripe(g, [3, 4, 5, 6, 10, 11, 12, 13, 14], 'kG');
+    stripe(g, L.shell, [3, 4, 5, 6], 'kG'); // above the visor band only
+  } else if (L.helmet === 'diver') {
+    g = DIVER.map((r) => [...r]);
+    colors = {
+      o: '#4a2a08', c: '#c8902a', C: '#f0c860', a: '#8a5a14', b: '#fff0a0', f: lerpHex(color, '#000000', 0.2), S: '#c8902a', t: '#f4f4fa',
+      v: '#1e2448', V: '#324088', h: '#c8d8ff', d: lerpHex(color, '#000000', 0.2), D: lerpHex(color, '#000000', 0.5), w: '#ffffff',
+    };
+    stripe(g, L.shell, [3, 4, 13], 'Cca');
+    if (L.ears === 'none') stamp(g, ['......oooo......', '......obbo......'], 0, 0); // valve on top
+    g = addFace(g, colors, L.face);
   } else if (L.helmet === 'knight') {
     g = CLASSIC.map((r) => [...r].map((ch) => ('fvVh'.includes(ch) ? 'c' : ch)));
-    colors = { o: '#3a4254', c: '#b8c4d8', C: '#eef2fa', a: '#8a96ac', d: '#7a8498', D: '#5a6478', w: '#f4f4fa', k: '#1a1a2a', P: color, S: '#b8c4d8', t: color };
-    if (L.shell === 'two') stripe(g, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 'Cca');
-    stamp(g, ['kkkkkkkkkk'], 8, 3); // T-shaped visor slit
-    stamp(g, ['kk', 'kk', 'kk', 'kk'], 9, 7);
+    colors = { o: '#3a4254', c: '#b8c4d8', C: '#eef2fa', a: '#8a96ac', d: color, D: lerpHex(color, '#000000', 0.35), w: '#ffffff', k: '#1a1a2a', g: '#383c50', m: '#5c6480', P: color, p: lerpHex(color, '#000000', 0.35), S: '#b8c4d8', t: color }; // the collar and a chin band carry the player's colour
+    stripe(g, L.shell, [3, 4, 5, 6], 'Cca'); // above the visor slit only
+    stamp(g, ['dddddd'], 13, 5); // chin band
+    if (L.ears === 'none') stamp(g, ['..PPP.', '.PPPPp', 'PPPppp'], 0, 5); // plume, left off when there are ears
+    // T-shaped visor slit with relief inside it: black at the top and left, dark greys lower and to the right
+    stamp(g, ['kkkkkkkkkg', 'ggggkkgggm'], 7, 3);
+    stamp(g, ['kg', 'kg', 'kg', 'gm'], 9, 7);
   } else {
     g = CLASSIC.map((r) => [...r]);
     colors = {
@@ -344,20 +390,11 @@ function avatarArt(color, look) {
       f: lerpHex(color, '#000000', 0.45), v: '#1e2448', V: '#324088', h: '#c8d8ff',
       d: lerpHex(color, '#000000', 0.3), D: lerpHex(color, '#000000', 0.5), w: '#ffffff', S: color, t: '#f4f4fa',
     };
-    if (L.shell === 'two') stripe(g, [3, 4, 5, 13], 'Cca');
-    if (FACES[L.face]) {
-      const [face, faceColors] = FACES[L.face];
-      face.forEach((row, r) => [...row].forEach((ch, c) => {
-        const cell = g[r + 7][c + 4];
-        if (ch !== '.' && 'vVh'.includes(cell)) g[r + 7][c + 4] = ch;
-      }));
-      g = g.map((row) => row.map((ch) => ('hV'.includes(ch) ? 'v' : ch)));
-      Object.assign(colors, faceColors);
-    }
+    stripe(g, L.shell, [3, 4, 5, 13], 'Cca');
+    g = addFace(g, colors, L.face);
   }
   colors.e = '#ff9ac8'; // inside of the ears
   for (const [art, r, c] of EARS[L.ears] || []) stamp(g, art, r, c);
-  if (L.helmet === 'knight') stamp(g, ['.PP.', 'PPPP', 'PPPP'], 0, 6); // plume
   return [g.map((row) => row.join('')), colors];
 }
 

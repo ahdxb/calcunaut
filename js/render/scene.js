@@ -561,7 +561,7 @@ export class Scene {
     if (this.P && this.padBack) this.buildRocketSprites();
   }
 
-  /** The pilot's helmet (14x14 colours, from avatarPixels), seen through the window in close-ups. */
+  /** The pilot's helmet (16x16 colours, from avatarPixels), seen through the window in close-ups. */
   setPilot(helmet) {
     if (JSON.stringify(helmet) === JSON.stringify(this.helmet)) return;
     this.helmet = helmet;

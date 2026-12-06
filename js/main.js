@@ -532,8 +532,8 @@ function openPlayerModal(id) {
 }
 
 const LOOK_NAMES = {
-  classic: 'Classic helmet', dark: 'Dark space knight', knight: 'Knight helmet',
-  frog: 'Frog', penguin: 'Penguin', cat: 'Cat ears', bunny: 'Bunny ears', plain: 'Plain shell', two: 'Two-tone shell',
+  classic: 'Classic helmet', dark: 'Dark space knight', knight: 'Knight helmet', diver: 'Brass diving helmet',
+  frog: 'Frog', penguin: 'Penguin', cat: 'Cat ears', bunny: 'Bunny ears', plain: 'No stripes', stripe: 'One stripe', twin: 'Two stripes',
 };
 
 /** One pick button in the editor, showing the helmet it would give. */
@@ -553,7 +553,7 @@ function renderLook() {
   $('np-preview').src = avatarURL(npColor, 6, npLook);
   for (const row of document.querySelectorAll('#modal-player .look-part[data-part]')) {
     const part = row.dataset.part;
-    row.hidden = part === 'face' && npLook.helmet !== 'classic'; // the knights have no open visor
+    row.hidden = part === 'face' && (npLook.helmet === 'dark' || npLook.helmet === 'knight'); // the knights have no open visor
     const wrap = row.querySelector('.colors');
     wrap.innerHTML = '';
     for (const opt of LOOK_PARTS[part]) {

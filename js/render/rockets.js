@@ -246,8 +246,8 @@ function pilot(b, cx, cy, r, glass, glint, dy = 0) {
     const dx = gx - cx, dyy = gy - cy, d = Math.hypot(dx, dyy);
     if (d >= r) return null;
     if (d > r - 0.9 && d < r - 0.45 && dx < -0.3 && dyy < -0.3) return glint; // reflection along the rim
-    const hx = Math.floor(X - cx * S + 7), hy = Math.floor(Y - (cy + dy) * S + 6);
-    if (hx >= 0 && hy >= 0 && hx < 14 && hy < 14 && h[hy * 14 + hx]) return h[hy * 14 + hx];
+    const hx = Math.floor(X - cx * S + 8), hy = Math.floor(Y - (cy + dy) * S + 9);
+    if (hx >= 0 && hy >= 0 && hx < 16 && hy < 16 && h[hy * 16 + hx]) return h[hy * 16 + hx];
     return glass;
   });
   return true;
@@ -821,7 +821,7 @@ export function buildRocket(id, P, paintId = 'factory') {
 
 /**
  * The whole rocket drawn s times bigger (s > 1) and sharp at that size, for close-ups on the launch pad.
- * frost = ice on the tanks before liftoff; helmet = 14x14 colours of the pilot's helmet (or null), for
+ * frost = ice on the tanks before liftoff; helmet = 16x16 colours of the pilot's helmet (or null), for
  * designs with a window big enough to see in. Returns { buf, ox, oy }: draw buf with its top-left at grid
  * point (-ox, -oy).
  */

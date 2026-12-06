@@ -25,7 +25,7 @@ function outline(b, o) {
 
 /**
  * R = the palette's rocket colours (with the paint job applied), s = pixels per grid unit (> 1),
- * frost = ice on the tanks (before liftoff), helmet = 14x14 colours of the pilot's helmet, or null.
+ * frost = ice on the tanks (before liftoff), helmet = 16x16 colours of the pilot's helmet, or null.
  * Returns a Buf whose (0, 0) is grid point (-CLASSIC_OX, -CLASSIC_OY).
  */
 export function classicCloseup(R, s, frost, helmet) {
@@ -139,8 +139,8 @@ export function classicCloseup(R, s, frost, helmet) {
     if (fine && Math.hypot(dx + 0.9, dy + 0.9) < 0.35) return R.glassHi;
     if (!fine && dx < -0.5 && dy < -0.5 && d < 1.7) return R.glassHi;
     if (s >= 2.4 && helmet) {
-      const hx = Math.floor(X - (wcx + OX) * s + 7), hy = Math.floor(Y - (wcy + OY) * s + 6);
-      if (hx >= 0 && hy >= 0 && hx < 14 && hy < 14 && helmet[hy * 14 + hx]) return helmet[hy * 14 + hx];
+      const hx = Math.floor(X - (wcx + OX) * s + 8), hy = Math.floor(Y - (wcy + OY) * s + 9);
+      if (hx >= 0 && hy >= 0 && hx < 16 && hy < 16 && helmet[hy * 16 + hx]) return helmet[hy * 16 + hx];
       return glassIn;
     }
     return (dx + dy) / 2.5 + (bayer(X, Y) - 0.5) * 0.5 > 0.35 ? lerpHex(R.glass, R.frame, 0.4) : R.glass;
