@@ -10,9 +10,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Always report the required status, even on a design-only push or PR.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check for changes outside design/
+        id: scope
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # HEAD is the proposed merge into the PR base.
+            base="$PR_BASE"
+          elif [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+            base="$BEFORE"
+          else
+            # Include the whole branch, even on the first push or after a failed run.
+            base=$(git merge-base "origin/$DEFAULT_BRANCH" HEAD || true)
+          fi
+          # A missing base or a diff error must fall through to the full suite.
+          if [[ -n "$base" ]] && git diff --quiet --no-renames "$base" HEAD -- . ':(exclude)design/**'; then
+            echo "Only design files changed. Skipping game checks."
+            echo "design_only=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.design_only != 'true'
         with:
           node-version: 22
-      - run: node --test
+      - run: node --test tests/*.test.mjs
+        if: steps.scope.outputs.design_only != 'true'
       - run: python3 tools/check-pixel-grid.py
+        if: steps.scope.outputs.design_only != 'true'

@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Calcunaut · optional design checks</title>
+<pre id="result">Checking design previews…</pre>
+<iframe id="game" title="Design preview" style="border:0"></iframe>
+<script type="module">
+  import { checkArt, until } from '../tests/grid-helpers.mjs';
+
+  const frame = document.querySelector('#game');
+  const log = document.querySelector('#result');
+
+  try {
+    // The published comparison uses the six keys already pictured in each capture.
+    frame.width = 1180;
+    frame.height = 820;
+    const viewerLoaded = new Promise(resolve => frame.onload = resolve);
+    frame.src = './display/#B-32';
+    await viewerLoaded;
+    const viewer = frame.contentWindow, page = viewer.document;
+    const shot = page.querySelector('#shot');
+    await until(() => shot.dataset.ready === 'B-32');
+    const pick = value => {
+      const button = page.querySelector('[data-choice="' + value + '"]');
+      const box = button.getBoundingClientRect();
+      if (page.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) !== button)
+        throw new Error('Blocked screenshot selector ' + value);
+      button.click();
+    };
+    const surface = shot.querySelector('canvas');
+    async function checkScreen(mode, budget, viewportHeight) {
+      const key = mode + '-' + budget;
+      const dpr = viewer.devicePixelRatio;
+      const W = Math.round(1180 * dpr), H = Math.round(viewportHeight * dpr);
+      await until(() => shot.dataset.ready === key && surface.width === W && surface.height === H);
+      await checkArt(viewer, 'Screenshot ' + key, undefined, surface);
+      const [width, height, nativeScale] = { A: [295,205,8], B: [393,273,6], C: [472,328,5] }[mode];
+      const scale = Math.round(parseFloat(viewer.getComputedStyle(page.documentElement)
+        .getPropertyValue('--game-pixel')) * dpr);
+      if (dpr === 2 && scale !== nativeScale) throw new Error(key + ' lost the iPad pixel scale');
+      const rows = Math.min(height, Math.floor(H / scale));
+      const left = Math.floor((W - width * scale) / 2), top = Math.floor((H - rows * scale) / 2);
+      const pixels = new Uint32Array(surface.getContext('2d').getImageData(0, 0, W, H).data.buffer);
+      const palette = new Set();
+      for (let y = 0; y < rows * scale; y++) {
+        const base = (top + y) * W + left;
+        for (let x = 0; x < width * scale; x++) {
+          const pixel = pixels[base + x];
+          if (pixel !== pixels[base + x - x % scale - (y % scale) * W])
+            throw new Error('Blurred device pixels in ' + key);
+          if (y % scale === 0 && x % scale === 0) palette.add(pixel);
+        }
+      }
+      if (palette.size > budget || palette.size < budget / 2 || viewer.location.hash !== '#' + key ||
+          page.querySelectorAll('[aria-pressed="true"]').length !== 2 ||
+          !page.querySelector('#original').href.endsWith('/' + key + '.png'))
+        throw new Error('Wrong screenshot for ' + key);
+    }
+    // The same iPad has 64 fewer physical rows with the status bar visible.
+    for (const viewportHeight of [820, 788]) {
+      frame.height = viewportHeight;
+      await until(() => viewer.innerHeight === viewportHeight);
+      for (const mode of ['A', 'B', 'C']) {
+        pick(mode);
+        await until(() => shot.dataset.ready.startsWith(mode + '-'));
+        for (const budget of [32, 64, 256]) {
+          pick(budget);
+          await checkScreen(mode, budget, viewportHeight);
+        }
+      }
+    }
+    page.querySelector('#options').click();
+    if (!page.querySelector('dialog').open) throw new Error('Missing screenshot settings');
+    page.querySelector('#done').click();
+    log.textContent = 'PASS';
+  } catch (error) {
+    log.textContent = 'FAIL: ' + error.message;
+    console.error(error);
+  } finally {
+    if (new URLSearchParams(location.search).has('report')) {
+      await fetch('/tests/pixel-grid-result', { method: 'POST', body: log.textContent });
+    }
+  }
+</script>

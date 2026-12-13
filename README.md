@@ -19,14 +19,25 @@ One authored pixel occupies one logical game pixel. The shared display code in `
 - **Interface artwork.** Put a native-size `<img>` inside `#app`. The sprite presenter reserves its layout space and draws it on the shared grid. Size its button independently for comfortable tapping. For a dedicated canvas, use native backing dimensions and the existing presentation rule in `css/style.css`.
 - **New screens.** Add a step that opens the screen in `tests/pixel-grid.html` and call `checkArt` while its artwork is visible. For a new scene renderer, exercise its actual draw path there as well.
 
-Run the same checks locally that GitHub Actions runs on pushes and pull requests:
+Run the game checks locally for changes outside `design/`:
 
 ```sh
-node --test
+node --test tests/*.test.mjs
 python3 tools/check-pixel-grid.py
 ```
 
 The browser command uses a fresh Chrome profile at each density and a temporary loopback server. Set `CHROME_BIN` if Chrome or Chromium is installed in a custom location. Review the screen at native size for artistic detail, composition, and readability.
+
+## Design explorations
+
+Keep experiments, their assets and dedicated tools in `design/`. Open
+[`/design/checks.html`](design/checks.html) on the local server to run the
+optional preview scenarios. They run independently of the game.
+
+The required **Pixel grid checks** job checks changed paths on every push and
+pull request. Changes confined to `design/` skip the game suite. Mixed changes
+and unknown comparisons run the full suite. GitHub Pages serves the previews
+from `main` as before.
 
 ## Install on an iPad
 
