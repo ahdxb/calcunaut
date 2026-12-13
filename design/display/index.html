@@ -36,12 +36,10 @@
     <button id="options" aria-label="Display options" aria-haspopup="dialog"></button>
     <div id="actions"></div>
     <div role="group" aria-label="Grid">
-      <button data-choice="A" aria-label="Grid A, 295 by 205"></button>
       <button data-choice="B" aria-label="Grid B, 393 by 273"></button>
       <button data-choice="C" aria-label="Grid C, 472 by 328"></button>
     </div>
     <div role="group" aria-label="Colours">
-      <button data-choice="32" aria-label="32 colours"></button>
       <button data-choice="64" aria-label="64 colours"></button>
       <button data-choice="256" aria-label="256 colours"></button>
     </div>
@@ -52,30 +50,30 @@
   <h1 id="heading">iPad display comparison</h1>
   <p id="metrics"></p>
   <label>Screen
-    <select id="scene"><option>Mars</option><option>Timed</option><option>Story</option></select>
+    <select id="scene"><option>Home</option><option>Launch</option><option>Mars</option><option>Timed</option><option>Story</option></select>
   </label>
   <label>Resolution
     <select id="grid">
-      <option value="A">A · 295 × 205</option>
       <option value="B">B · 393 × 273</option>
       <option value="C">C · 472 × 328</option>
     </select>
   </label>
   <label>Palette
     <select id="colours">
-      <option>32</option><option selected>64</option><option>256</option>
+      <option selected>64</option><option>256</option>
     </select>
   </label>
-  <p>Choose Mars, Timed or Story at the top. Change the grid or colours at the bottom without losing your place.</p>
+  <p>On Home and Launch, tap the sky to hide or restore the comparison bar. Tap the right panel outside the controls to reopen these settings.</p>
   <footer>
-    <a id="original" href="A-64.png" target="_blank" rel="noopener">Earlier Mars PNG</a>
+    <a id="original" href="B-64.png" target="_blank" rel="noopener">Earlier Mars PNG</a>
     <button id="full" hidden>Full screen</button>
     <button id="done">View</button>
   </footer>
 </dialog>
 <script type="module">
-import { render, running, pause, interact } from './scenes.js?v=4';
-import { loadArt } from './art.js';
+import { render, running, pause, interact } from './scenes.js?v=5';
+import { loadArt } from './art.js?v=5';
+import { loadLaunchArt, renderLaunch, launchInput } from './launch.js?v=5';
 import { fitDisplay, MODES } from '../../machine/display.js';
 
 const $ = selector => document.querySelector(selector);
@@ -84,6 +82,8 @@ const grid = $('#grid'), colours = $('#colours'), original = $('#original');
 const buttons = [...shot.querySelectorAll('[data-choice]')];
 
 const scene = $('#scene'), actions = $('#actions');
+const names = [...scene.options].map(option => option.value);
+const originalScreen = name => name === 'Home' || name === 'Launch';
 let current, tick;
 const preview = document.createElement('canvas');
 
@@ -100,12 +100,17 @@ function setAction(id, x, y, w, h, title, active, layout) {
     button.dataset.action = id;
     actions.append(button);
     button.onclick = () => {
-      if (['Mars','Timed','Story'].includes(id)) selectScene(id);
-      else { interact(id, current.name); place(); }
+      if (names.includes(id)) selectScene(id);
+      else if (id === 'start') selectScene('Launch');
+      else {
+        if (originalScreen(current.name)) launchInput(id);
+        else interact(id, current.name);
+        place();
+      }
     };
   }
   if (!button.dataset.choice) button.setAttribute('aria-label',title);
-  if (['Mars','Timed','Story'].includes(id)) button.setAttribute('aria-current', String(id === current.name));
+  if (names.includes(id)) button.setAttribute('aria-current', String(id === current.name));
   const { left, top, scale, dpr } = layout;
   button.style.left = (left+x*scale)/dpr + 'px';
   button.style.top = (top+y*scale)/dpr + 'px';
@@ -131,7 +136,7 @@ function place() {
   const { width, height } = display;
   const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   // Condense only the footer at the iPad's status-bar height.
-  const allowance = { A: 8, B: 11, C: 13 }[mode];
+  const allowance = { B: 11, C: 13 }[mode];
   const scale = Math.min(Math.floor(W / width), Math.floor(H / (height - allowance)));
   const trim = Math.max(0, height - Math.floor(H / scale));
   const left = Math.floor((W - width * scale) / 2);
@@ -154,7 +159,10 @@ function place() {
   const g = preview.getContext('2d');
   const active = new Set();
   const target = (id,x,y,w,h,title) => setAction(id,x,y,w,h,title,active,{left,top,scale,dpr});
-  const text = render(g,mode,name,height,Number(budget),target);
+  const text = originalScreen(name)
+    ? renderLaunch(g,mode,name,Number(budget),target)
+    : render(g,mode,name,height,Number(budget),target);
+  for (const button of buttons) button.hidden = !active.has(button);
   for (const button of [...actions.children]) if (!active.has(button)) button.remove();
   ctx.drawImage(preview,left,top,width*scale,rows*scale);
   const description = text + ' Grid ' + mode + ', ' + width + ' × ' + height + ', ' + budget + ' colours';
@@ -173,7 +181,7 @@ async function show() {
   original.href = key + '.png';
   original.hidden = name !== 'Mars';
   try {
-    await loadArt(name);
+    await (originalScreen(name) ? loadLaunchArt() : loadArt(name));
     if (key !== grid.value + '-' + colours.value || name !== scene.value) return;
     current = { mode, name, budget };
     for (const button of buttons) {
@@ -222,10 +230,10 @@ $('#full').onclick = async () => {
   }
 };
 function fromLink() {
-  const match = /^#([ABC])-(32|64|256)(?:-(timed|story))?$/.exec(location.hash);
-  scene.value = match?.[3] === 'timed' ? 'Timed' : match?.[3] === 'story' ? 'Story' : 'Mars';
-  grid.value = match?.[1] ?? 'A';
-  colours.value = match?.[2] ?? '64';
+  const match = /^#([ABC])-(32|64|256)(?:-(home|launch|timed|story))?$/.exec(location.hash);
+  scene.value = names.find(n => n.toLowerCase() === match?.[3]) ?? (match ? 'Mars' : 'Home');
+  grid.value = match?.[1] === 'B' || match?.[1] === 'A' ? 'B' : 'C';
+  colours.value = match && match[2] !== '256' ? '64' : '256';
   show();
 }
 document.addEventListener('visibilitychange', () => {

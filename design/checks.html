@@ -14,11 +14,11 @@
     frame.width = 1180;
     frame.height = 820;
     const viewerLoaded = new Promise(resolve => frame.onload = resolve);
-    frame.src = './display/#B-32';
+    frame.src = './display/#B-64';
     await viewerLoaded;
     const viewer = frame.contentWindow, page = viewer.document;
     const shot = page.querySelector('#shot');
-    await until(() => shot.dataset.ready === 'B-32');
+    await until(() => shot.dataset.ready === 'B-64');
     const pick = value => {
       const button = page.querySelector('[data-choice="' + value + '"]');
       const box = button.getBoundingClientRect();
@@ -35,7 +35,7 @@
       const W = Math.round(1180 * dpr), H = Math.round(viewportHeight * dpr);
       await until(() => shot.dataset.ready === key && surface.width === W && surface.height === H);
       await checkArt(viewer, scene + ' ' + key, undefined, surface);
-      const [width, height, nativeScale] = { A: [295,205,8], B: [393,273,6], C: [472,328,5] }[mode];
+      const [width, height, nativeScale] = { B: [393,273,6], C: [472,328,5] }[mode];
       const scale = Math.round(parseFloat(viewer.getComputedStyle(page.documentElement)
         .getPropertyValue('--game-pixel')) * dpr);
       if (dpr === 2 && scale !== nativeScale) throw new Error(key + ' lost the iPad pixel scale');
@@ -57,7 +57,13 @@
           page.querySelectorAll('[aria-pressed="true"]').length !== 2 ||
           !page.querySelector('#original').href.endsWith('/' + key + '.png'))
         throw new Error('Wrong frame for ' + scene + ' ' + key);
-      if (dpr === 2) {
+      if (scene === 'Launch' || scene === 'Home') {
+        const id = scene === 'Launch' ? '5' : 'start';
+        const button = page.querySelector('[data-action="' + id + '"]');
+        const box = button.getBoundingClientRect();
+        if (page.elementFromPoint(box.x + box.width/2,box.y + box.height/2) !== button)
+          throw new Error('Blocked game control ' + id);
+      } else if (dpr === 2) {
         // Check comparable target sizes and positions, independently of pixel pitch.
         const action = scene === 'Story' ? 'next' : '5';
         const box = page.querySelector('[data-action="' + action + '"]').getBoundingClientRect();
@@ -72,19 +78,31 @@
     for (const viewportHeight of [820, 788]) {
       frame.height = viewportHeight;
       await until(() => viewer.innerHeight === viewportHeight);
-      for (const scene of ['Mars','Story','Timed']) {
+      for (const scene of ['Home','Launch','Mars','Story','Timed']) {
         tap(scene);
         await until(() => shot.dataset.scene === scene);
-        for (const mode of ['A', 'B', 'C']) {
+        for (const mode of ['B', 'C']) {
           pick(mode);
           await until(() => shot.dataset.ready.startsWith(mode + '-'));
-          for (const budget of [32, 64, 256]) {
+          for (const budget of [64, 256]) {
             pick(budget);
             await checkScreen(scene, mode, budget, viewportHeight);
+            if (scene === 'Home' || scene === 'Launch') {
+              tap('toggle');
+              if (page.querySelector('[data-choice]:not([hidden])')) throw new Error('Visible comparison keys');
+              await checkScreen(scene, mode, budget, viewportHeight);
+              tap('toggle');
+            }
           }
         }
       }
     }
+    tap('Home');
+    await until(() => shot.dataset.scene === 'Home');
+    tap('start');
+    await until(() => shot.dataset.scene === 'Launch');
+    for (const action of ['3','erase','1','2','go']) tap(action);
+    if (!surface.getAttribute('aria-label').includes('CORRECT!')) throw new Error('Launch keypad');
     tap('Mars');
     await until(() => shot.dataset.scene === 'Mars');
     for (const action of ['4','2','go']) tap(action);
@@ -102,8 +120,8 @@
     tap('Story');
     await until(() => shot.dataset.scene === 'Story');
     tap('next');
-    pick('A');
-    await until(() => shot.dataset.ready === 'A-256');
+    pick('B');
+    await until(() => shot.dataset.ready === 'B-256');
     expect('You count to ten');
     for (let i = 0; i < 3; i++) tap('next');
     expect('Good night, Dad.');

@@ -1,4 +1,4 @@
-import { picture } from './art.js';
+import { picture } from './art.js?v=5';
 import { print } from './type.js';
 
 const ink = '#151522', well = '#101d29', metal = '#342831', face = '#513742';
@@ -90,23 +90,23 @@ function controls(g,view,mode,name,budget,height,target) {
   const {q,top,ui,w,end}=view;
   box(g,0,0,w,top,metal);
   box(g,0,top-1,w,1,copper);
-  for(const [i,tab] of ['Mars','Timed','Story'].entries()){
-    const x=q(3+i*47);
-    button(g,ui,tab.toUpperCase(),x,q(2),q(45),top-q(3),name===tab);
-    target(tab,x,0,q(46),top,tab);
+  for(const [i,tab] of ['Home','Launch','Mars','Timed','Story'].entries()){
+    const x=q(3+i*40);
+    button(g,ui,tab.toUpperCase(),x,q(2),q(38),top-q(3),name===tab);
+    target(tab,x,0,q(40),top,tab);
   }
-  const legend=mode+' '+w+'X'+height+'  '+budget+' COLOURS';
+  const legend=mode+' '+w+'X'+height+' '+budget;
   print(g,legend,w-q(6),center(top-ui[1]),ui,mint,'right');
 
   // Only the comparison strip gives up padding when iPadOS reserves the status bar.
   const foot=g.canvas.height-end;
   for(const [caption,start,keys,selected] of [
-    ['GRID',8,['A','B','C'],mode],['COLOURS',148,['32','64','256'],String(budget)]
+    ['GRID',8,['B','C'],mode],['COLOURS',148,['64','256'],String(budget)]
   ]) {
     print(g,caption,q(start),end+center(foot-ui[1]),ui,edge,'left');
     const x0=caption==='GRID'?39:198;
     keys.forEach((k,i)=>{
-      const x=q(x0+i*31), width=q(x0+(i+1)*31)-x;
+      const x=q(x0+i*46), width=q(x0+(i+1)*46)-x;
       button(g,ui,k,x,end+1,width-q(2),foot-2,k===selected);
       target(k,x-1,end,width,foot,k+' '+(caption==='GRID'?'grid':'colours'));
     });

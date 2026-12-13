@@ -15,14 +15,14 @@ export async function loadArt(name) {
   }));
 }
 
-// Set aside the ten interface colours. Reduce only the picture, once per composition.
-function reducePicture(g, capacity) {
+// Older scenes reserve ten colours for controls. Full-frame previews include the controls.
+export function limitColours(g, capacity) {
   const { width, height } = g.canvas;
   const image = g.getImageData(0, 0, width, height);
   const pixels = new Uint32Array(image.data.buffer);
   const histogram = new Map();
   for (const c of pixels) histogram.set(c, (histogram.get(c) || 0) + 1);
-  if (histogram.size <= capacity - 10) return;
+  if (histogram.size <= capacity) return;
   const items = [...histogram].map(([c, count]) => ({ c, count, rgb: [c & 255, c >>> 8 & 255, c >>> 16 & 255] }));
   function cluster(list) {
     const total = list.reduce((n, p) => n + p.count, 0);
@@ -32,7 +32,7 @@ function reducePicture(g, capacity) {
     return { list, total, mean, score, axis: variance.indexOf(score) };
   }
   const groups = [cluster(items)];
-  while (groups.length < capacity - 10) {
+  while (groups.length < capacity) {
     const group = groups.reduce((a,b) => a.score >= b.score ? a : b);
     const { list, total, axis } = group;
     list.sort((a,b) => a.rgb[axis] - b.rgb[axis]);
@@ -55,7 +55,7 @@ export function picture(id, w, h, budget) {
     if (id === 'sky') sky(g,w,h);
     else if (id === 'earth' || id === 'reply') earth(g,w,h,id === 'reply');
     else frame(g,w,h,id);
-    reducePicture(g, budget);
+    limitColours(g, budget - 10);
     // Keep the tiny glass reflection distinct even with a warm 32-colour palette.
     if (id==='sky') {
       g.fillStyle='#a6ead5';
