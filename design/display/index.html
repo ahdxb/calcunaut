@@ -33,7 +33,8 @@
   <p id="notice" role="status">Loading the display comparison…</p>
   <div id="shot" hidden>
     <canvas role="img"></canvas>
-    <button id="options" aria-label="Display options and original screenshot" aria-haspopup="dialog"></button>
+    <button id="options" aria-label="Display options" aria-haspopup="dialog"></button>
+    <div id="actions"></div>
     <div role="group" aria-label="Grid">
       <button data-choice="A" aria-label="Grid A, 295 by 205"></button>
       <button data-choice="B" aria-label="Grid B, 393 by 273"></button>
@@ -50,6 +51,9 @@
 <dialog aria-labelledby="heading">
   <h1 id="heading">iPad display comparison</h1>
   <p id="metrics"></p>
+  <label>Screen
+    <select id="scene"><option>Mars</option><option>Timed</option><option>Story</option></select>
+  </label>
   <label>Resolution
     <select id="grid">
       <option value="A">A · 295 × 205</option>
@@ -62,7 +66,7 @@
       <option>32</option><option selected>64</option><option>256</option>
     </select>
   </label>
-  <p>Tap the grid and colour keys at the bottom of each screenshot to switch instantly.</p>
+  <p>Choose Mars, Timed or Story at the top. Change the grid or colours at the bottom without losing your place.</p>
   <footer>
     <a id="original" href="A-64.png" target="_blank" rel="noopener">Original PNG</a>
     <button id="full" hidden>Full screen</button>
@@ -70,6 +74,7 @@
   </footer>
 </dialog>
 <script type="module">
+import { render, loadStory, running, pause, interact } from './scenes.js';
 import { fitDisplay, MODES } from '../../machine/display.js';
 
 const $ = selector => document.querySelector(selector);
@@ -78,16 +83,47 @@ const grid = $('#grid'), colours = $('#colours'), original = $('#original');
 const buttons = [...shot.querySelectorAll('[data-choice]')];
 const captures = new Map();
 const captureScale = { A: 8, B: 6, C: 5 };
-let current;
+const scene = $('#scene'), actions = $('#actions');
+let current, tick;
+const preview = document.createElement('canvas');
+
+function selectScene(name) {
+  if (scene.value === name) return;
+  scene.value = name;
+  show();
+}
+
+function setAction(id, x, y, w, h, title, active, layout) {
+  let button = actions.querySelector('[data-action="' + id + '"]');
+  if (!button) {
+    button = document.createElement('button');
+    button.dataset.action = id;
+    actions.append(button);
+    button.onclick = () => {
+      if (['Mars','Timed','Story'].includes(id)) selectScene(id);
+      else { interact(id); place(); }
+    };
+  }
+  button.setAttribute('aria-label',title);
+  if (['Mars','Timed','Story'].includes(id)) button.setAttribute('aria-current', String(id === current.name));
+  const { left, top, scale, dpr } = layout;
+  button.style.left = (left+x*scale)/dpr + 'px';
+  button.style.top = (top+y*scale)/dpr + 'px';
+  button.style.width = w*scale/dpr + 'px';
+  button.style.height = h*scale/dpr + 'px';
+  active.add(button);
+}
 
 function place() {
   if (!current) return;
-  const { mode, image } = current;
+  clearTimeout(tick);
+  const { mode, image, name, budget } = current;
   const dpr = devicePixelRatio;
   const display = fitDisplay(mode, innerWidth, innerHeight, dpr);
   shot.hidden = display.state !== 'ready';
   notice.hidden = !shot.hidden;
   if (shot.hidden) {
+    pause();
     notice.textContent = display.state === 'rotate' ? 'Rotate your iPad to landscape to compare screenshots.' :
       'Enlarge the window to see the complete screenshot.';
     return;
@@ -130,6 +166,26 @@ function place() {
     }
   }
   copyTo(height);
+
+  // The bottom strip and resolution legend come from the original capture.
+  // Render the comparison content at native size before the single integer enlargement.
+  if (preview.width !== width || preview.height !== strip) {
+    preview.width = width;
+    preview.height = strip;
+  }
+  const g = preview.getContext('2d');
+  g.clearRect(0,0,width,strip);
+  const active = new Set();
+  const target = (id,x,y,w,h,title) => setAction(id,x,y,w,h,title,active,{left,top,scale,dpr});
+  const text = render(g,name,width,strip,Number(budget),target);
+  for (const button of [...actions.children]) if (!active.has(button)) button.remove();
+  ctx.drawImage(preview,left,top,width*scale,strip*scale);
+  const description = text + ' Grid ' + mode + ', ' + width + ' × ' + height + ', ' + budget + ' colours';
+  if (canvas.getAttribute('aria-label') !== description) {
+    canvas.setAttribute('aria-label', description);
+    $('#status').textContent = description;
+  }
+  if (running()) tick = setTimeout(place, 125);
   $('#metrics').textContent = W + ' × ' + H + ' available · ' + scale + ' × ' + scale + ' physical pixels per game pixel';
 
   // Match the six keys in the captured comparison strip, including their gaps.
@@ -145,7 +201,10 @@ function place() {
 
 async function show() {
   const mode = grid.value, budget = colours.value, key = mode + '-' + budget;
+  const name = scene.value;
+  if (name !== 'Timed') pause();
   original.href = key + '.png';
+  original.hidden = name !== 'Mars';
   if (!captures.has(key)) {
     const image = new Image();
     image.src = original.href;
@@ -153,22 +212,19 @@ async function show() {
   }
   const image = captures.get(key);
   try {
-    await image.decode();
-    if (key !== grid.value + '-' + colours.value) return;
-    const { width, height } = MODES[mode];
-    current = { mode, image };
-    const description = 'Grid ' + mode + ', ' + width + ' × ' + height + ', ' + budget + ' colours';
-    canvas.setAttribute('aria-label', 'Mars rover and arithmetic keypad. ' + description);
-    $('#status').textContent = description;
+    await Promise.all([image.decode(), name === 'Story' ? loadStory() : null]);
+    if (key !== grid.value + '-' + colours.value || name !== scene.value) return;
+    current = { mode, image, name, budget };
     for (const button of buttons) {
       button.setAttribute('aria-pressed', [mode, budget].includes(button.dataset.choice));
     }
     place();
     shot.dataset.ready = key;
-    history.replaceState(null, '', '#' + key);
+    shot.dataset.scene = name;
+    history.replaceState(null, '', '#' + key + (name === 'Mars' ? '' : '-' + name.toLowerCase()));
   } catch (error) {
     captures.delete(key);
-    if (key !== grid.value + '-' + colours.value) return;
+    if (key !== grid.value + '-' + colours.value || name !== scene.value) return;
     shot.hidden = true;
     notice.hidden = false;
     notice.textContent = 'Could not load ' + key + '. Check your connection and reload.';
@@ -183,8 +239,9 @@ for (const button of buttons) {
     show();
   };
 }
-grid.onchange = colours.onchange = show;
+scene.onchange = grid.onchange = colours.onchange = show;
 $('#options').onclick = () => {
+  if (running()) { pause(); place(); }
   $('#full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   $('#full').textContent = (document.fullscreenElement || document.webkitFullscreenElement) ?
     'Exit full screen' : 'Full screen';
@@ -204,11 +261,15 @@ $('#full').onclick = async () => {
   }
 };
 function fromLink() {
-  const match = /^#([ABC])-(32|64|256)$/.exec(location.hash);
+  const match = /^#([ABC])-(32|64|256)(?:-(timed|story))?$/.exec(location.hash);
+  scene.value = match?.[3] === 'timed' ? 'Timed' : match?.[3] === 'story' ? 'Story' : 'Mars';
   grid.value = match?.[1] ?? 'A';
   colours.value = match?.[2] ?? '64';
   show();
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && running()) { pause(); place(); }
+});
 window.addEventListener('hashchange', fromLink);
 window.addEventListener('resize', place);
 document.addEventListener('fullscreenchange', place);

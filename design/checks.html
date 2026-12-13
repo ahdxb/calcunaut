@@ -71,6 +71,28 @@
     page.querySelector('#options').click();
     if (!page.querySelector('dialog').open) throw new Error('Missing screenshot settings');
     page.querySelector('#done').click();
+    const tap = id => page.querySelector('[data-action="' + id + '"]').click();
+    const expect = text => {
+      if (!surface.getAttribute('aria-label').includes(text)) throw new Error('Expected ' + text);
+    };
+    tap('Timed');
+    await until(() => shot.dataset.scene === 'Timed');
+    for (const action of ['timer', '2', '5', 'go']) tap(action);
+    expect('60 km');
+    tap('Story');
+    await until(() => shot.dataset.scene === 'Story');
+    tap('next');
+    pick('A');
+    await until(() => shot.dataset.ready === 'A-256');
+    expect('You count to ten');
+    for (let i = 0; i < 3; i++) tap('next');
+    expect('Good night, Dad.');
+    tap('next');
+    expect('Commander Maya');
+    tap('Timed');
+    await until(() => shot.dataset.scene === 'Timed');
+    expect('PAUSED');
+    expect('60 km');
     log.textContent = 'PASS';
   } catch (error) {
     log.textContent = 'FAIL: ' + error.message;
