@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#090911">
+<title>Calcunaut · iPad display comparison</title>
+<link rel="stylesheet" href="../../css/style.css">
+<style>
+  body { background: #090911; color: #fff1d8; font: 16px/1.45 system-ui, sans-serif; }
+  #app { justify-content: center; align-items: center; }
+  #shot { position: absolute; top: 0; left: 0; }
+  #shot button { position: absolute; background: transparent; padding: 0; border: 0; }
+  #shot button:focus-visible { outline: 3px solid #fff1d8; outline-offset: -3px; }
+  #options { inset: 0 0 calc(34 * var(--game-pixel)); }
+  #shot [data-choice] { bottom: 0; height: calc(34 * var(--game-pixel)); }
+  #shot [data-choice]:active { background: #fff2; }
+  #notice { max-width: 28em; text-align: center; padding: 1em; }
+  dialog { background: #211a26; border: 1px solid #b8795a; color: inherit; width: min(92vw, 500px); padding: 22px; }
+  dialog::backdrop { background: #090911cc; }
+  h1 { margin: 0 0 12px; font-size: 20px; }
+  label { display: block; margin-bottom: 12px; color: #efb681; }
+  select, dialog button { background: #513742; color: #fff1d8; font: inherit; padding: 10px; border: 0; min-height: 46px; }
+  select { display: block; width: 100%; margin-top: 4px; }
+  footer { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  a { margin-right: auto; color: #a6ead5; }
+  #done { color: #151522; background: #a6ead5; font-weight: 700; }
+</style>
+</head>
+<body>
+<main id="app">
+  <p id="notice" role="status">Loading the display comparison…</p>
+  <div id="shot" class="pixel-art" hidden>
+    <canvas role="img"></canvas>
+    <button id="options" aria-label="Display options and original screenshot" aria-haspopup="dialog"></button>
+    <div role="group" aria-label="Grid">
+      <button data-choice="A" aria-label="Grid A, 295 by 205"></button>
+      <button data-choice="B" aria-label="Grid B, 393 by 273"></button>
+      <button data-choice="C" aria-label="Grid C, 472 by 328"></button>
+    </div>
+    <div role="group" aria-label="Colours">
+      <button data-choice="32" aria-label="32 colours"></button>
+      <button data-choice="64" aria-label="64 colours"></button>
+      <button data-choice="256" aria-label="256 colours"></button>
+    </div>
+  </div>
+  <span id="status" class="sr-only" aria-live="polite"></span>
+</main>
+<dialog aria-labelledby="heading">
+  <h1 id="heading">iPad display comparison</h1>
+  <label>Resolution
+    <select id="grid">
+      <option value="A">A · 295 × 205</option>
+      <option value="B">B · 393 × 273</option>
+      <option value="C">C · 472 × 328</option>
+    </select>
+  </label>
+  <label>Palette
+    <select id="colours">
+      <option>32</option><option selected>64</option><option>256</option>
+    </select>
+  </label>
+  <p>Tap the grid and colour keys at the bottom of each screenshot to switch instantly.</p>
+  <footer>
+    <a id="original" href="A-64.png" target="_blank" rel="noopener">Original PNG</a>
+    <button id="full" hidden>Full screen</button>
+    <button id="done">View</button>
+  </footer>
+</dialog>
+<script type="module">
+import { setArtSize } from '../../js/render/display.js';
+import { fitDisplay, MODES } from '../../machine/display.js';
+
+const $ = selector => document.querySelector(selector);
+const shot = $('#shot'), canvas = $('canvas'), notice = $('#notice'), dialog = $('dialog');
+const grid = $('#grid'), colours = $('#colours'), original = $('#original');
+const buttons = [...shot.querySelectorAll('[data-choice]')];
+const captures = new Map();
+const captureScale = { A: 8, B: 6, C: 5 };
+
+function place() {
+  const display = fitDisplay(grid.value, innerWidth, innerHeight, devicePixelRatio);
+  shot.hidden = display.state !== 'ready';
+  notice.hidden = !shot.hidden;
+  if (shot.hidden) {
+    notice.textContent = display.state === 'rotate' ? 'Rotate your iPad to landscape to compare screenshots.' :
+      'Enlarge the window to see the complete screenshot.';
+    return;
+  }
+  const { width, height, pitch, left, top } = display;
+  document.documentElement.style.setProperty('--game-pixel', pitch + 'px');
+  document.documentElement.style.setProperty('--game-scale', pitch);
+  setArtSize(shot, width, height);
+  shot.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+
+  // Match the six keys in the captured comparison strip, including their gaps.
+  const half = Math.floor(width / 2), cell = Math.floor((half - 58) / 3);
+  buttons.forEach((button, i) => {
+    const x = (i < 3 ? 40 : half + 50) + (i % 3) * cell;
+    button.style.left = (x - 1) * pitch + 'px';
+    button.style.width = cell * pitch + 'px';
+  });
+}
+
+async function show() {
+  const mode = grid.value, budget = colours.value, key = mode + '-' + budget;
+  original.href = key + '.png';
+  if (!captures.has(key)) {
+    const image = new Image();
+    image.src = original.href;
+    captures.set(key, image);
+  }
+  const image = captures.get(key);
+  try {
+    await image.decode();
+    if (key !== grid.value + '-' + colours.value) return;
+    const { width, height } = MODES[mode], scale = captureScale[mode];
+    // Recover one sample per solid block. B has a one-device-pixel border.
+    const x = (image.naturalWidth - width * scale) / 2;
+    const y = (image.naturalHeight - height * scale) / 2;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, x, y, width * scale, height * scale, 0, 0, width, height);
+    const description = 'Grid ' + mode + ', ' + width + ' × ' + height + ', ' + budget + ' colours';
+    canvas.setAttribute('aria-label', 'Mars rover and arithmetic keypad. ' + description);
+    $('#status').textContent = description;
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', [mode, budget].includes(button.dataset.choice));
+    }
+    place();
+    shot.dataset.ready = key;
+    history.replaceState(null, '', '#' + key);
+  } catch (error) {
+    captures.delete(key);
+    if (key !== grid.value + '-' + colours.value) return;
+    shot.hidden = true;
+    notice.hidden = false;
+    notice.textContent = 'Could not load ' + key + '. Check your connection and reload.';
+  }
+}
+
+for (const button of buttons) {
+  button.onclick = () => {
+    const value = button.dataset.choice;
+    if (Object.hasOwn(MODES, value)) grid.value = value;
+    else colours.value = value;
+    show();
+  };
+}
+grid.onchange = colours.onchange = show;
+$('#options').onclick = () => {
+  $('#full').hidden = !document.fullscreenEnabled;
+  $('#full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  dialog.showModal();
+};
+$('#done').onclick = () => dialog.close();
+$('#full').onclick = async () => {
+  dialog.close();
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+};
+function fromLink() {
+  const match = /^#([ABC])-(32|64|256)$/.exec(location.hash);
+  grid.value = match?.[1] ?? 'A';
+  colours.value = match?.[2] ?? '64';
+  show();
+}
+window.addEventListener('hashchange', fromLink);
+window.addEventListener('resize', () => { if (shot.dataset.ready) place(); });
+fromLink();
+</script>
+</body>
+</html>
