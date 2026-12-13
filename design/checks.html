@@ -10,7 +10,7 @@
   const log = document.querySelector('#result');
 
   try {
-    // The published comparison uses the six keys already pictured in each capture.
+    // Compare the live native frames at both iPad heights.
     frame.width = 1180;
     frame.height = 820;
     const viewerLoaded = new Promise(resolve => frame.onload = resolve);
@@ -27,12 +27,14 @@
       button.click();
     };
     const surface = shot.querySelector('canvas');
-    async function checkScreen(mode, budget, viewportHeight) {
+    const tap = id => page.querySelector('[data-action="' + id + '"]').click();
+    const referenceBoxes = new Map();
+    async function checkScreen(scene, mode, budget, viewportHeight) {
       const key = mode + '-' + budget;
       const dpr = viewer.devicePixelRatio;
       const W = Math.round(1180 * dpr), H = Math.round(viewportHeight * dpr);
       await until(() => shot.dataset.ready === key && surface.width === W && surface.height === H);
-      await checkArt(viewer, 'Screenshot ' + key, undefined, surface);
+      await checkArt(viewer, scene + ' ' + key, undefined, surface);
       const [width, height, nativeScale] = { A: [295,205,8], B: [393,273,6], C: [472,328,5] }[mode];
       const scale = Math.round(parseFloat(viewer.getComputedStyle(page.documentElement)
         .getPropertyValue('--game-pixel')) * dpr);
@@ -50,28 +52,46 @@
           if (y % scale === 0 && x % scale === 0) palette.add(pixel);
         }
       }
-      if (palette.size > budget || palette.size < budget / 2 || viewer.location.hash !== '#' + key ||
+      const suffix = scene === 'Mars' ? '' : '-' + scene.toLowerCase();
+      if (palette.size > budget || palette.size < budget / 2 || viewer.location.hash !== '#' + key + suffix ||
           page.querySelectorAll('[aria-pressed="true"]').length !== 2 ||
           !page.querySelector('#original').href.endsWith('/' + key + '.png'))
-        throw new Error('Wrong screenshot for ' + key);
+        throw new Error('Wrong frame for ' + scene + ' ' + key);
+      if (dpr === 2) {
+        // Check comparable target sizes and positions, independently of pixel pitch.
+        const action = scene === 'Story' ? 'next' : '5';
+        const box = page.querySelector('[data-action="' + action + '"]').getBoundingClientRect();
+        const bounds = [box.x,box.y,box.width,box.height];
+        if (!referenceBoxes.has(action)) referenceBoxes.set(action,bounds);
+        const baseline = referenceBoxes.get(action);
+        if (bounds.some((n,i) => Math.abs(n-baseline[i]) > 6))
+          throw new Error('Control shifted on ' + scene + ' ' + key);
+      }
     }
     // The same iPad has 64 fewer physical rows with the status bar visible.
     for (const viewportHeight of [820, 788]) {
       frame.height = viewportHeight;
       await until(() => viewer.innerHeight === viewportHeight);
-      for (const mode of ['A', 'B', 'C']) {
-        pick(mode);
-        await until(() => shot.dataset.ready.startsWith(mode + '-'));
-        for (const budget of [32, 64, 256]) {
-          pick(budget);
-          await checkScreen(mode, budget, viewportHeight);
+      for (const scene of ['Mars','Story','Timed']) {
+        tap(scene);
+        await until(() => shot.dataset.scene === scene);
+        for (const mode of ['A', 'B', 'C']) {
+          pick(mode);
+          await until(() => shot.dataset.ready.startsWith(mode + '-'));
+          for (const budget of [32, 64, 256]) {
+            pick(budget);
+            await checkScreen(scene, mode, budget, viewportHeight);
+          }
         }
       }
     }
+    tap('Mars');
+    await until(() => shot.dataset.scene === 'Mars');
+    for (const action of ['4','2','go']) tap(action);
+    if (!surface.getAttribute('aria-label').includes('POWER ON')) throw new Error('Mars keypad');
     page.querySelector('#options').click();
     if (!page.querySelector('dialog').open) throw new Error('Missing screenshot settings');
     page.querySelector('#done').click();
-    const tap = id => page.querySelector('[data-action="' + id + '"]').click();
     const expect = text => {
       if (!surface.getAttribute('aria-label').includes(text)) throw new Error('Expected ' + text);
     };

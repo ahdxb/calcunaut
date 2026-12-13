@@ -68,21 +68,21 @@
   </label>
   <p>Choose Mars, Timed or Story at the top. Change the grid or colours at the bottom without losing your place.</p>
   <footer>
-    <a id="original" href="A-64.png" target="_blank" rel="noopener">Original PNG</a>
+    <a id="original" href="A-64.png" target="_blank" rel="noopener">Earlier Mars PNG</a>
     <button id="full" hidden>Full screen</button>
     <button id="done">View</button>
   </footer>
 </dialog>
 <script type="module">
-import { render, loadStory, running, pause, interact } from './scenes.js';
+import { render, running, pause, interact } from './scenes.js?v=4';
+import { loadArt } from './art.js';
 import { fitDisplay, MODES } from '../../machine/display.js';
 
 const $ = selector => document.querySelector(selector);
 const shot = $('#shot'), canvas = $('canvas'), notice = $('#notice'), dialog = $('dialog');
 const grid = $('#grid'), colours = $('#colours'), original = $('#original');
 const buttons = [...shot.querySelectorAll('[data-choice]')];
-const captures = new Map();
-const captureScale = { A: 8, B: 6, C: 5 };
+
 const scene = $('#scene'), actions = $('#actions');
 let current, tick;
 const preview = document.createElement('canvas');
@@ -94,17 +94,17 @@ function selectScene(name) {
 }
 
 function setAction(id, x, y, w, h, title, active, layout) {
-  let button = actions.querySelector('[data-action="' + id + '"]');
+  let button = buttons.find(b => b.dataset.choice === id) || actions.querySelector('[data-action="' + id + '"]');
   if (!button) {
     button = document.createElement('button');
     button.dataset.action = id;
     actions.append(button);
     button.onclick = () => {
       if (['Mars','Timed','Story'].includes(id)) selectScene(id);
-      else { interact(id); place(); }
+      else { interact(id, current.name); place(); }
     };
   }
-  button.setAttribute('aria-label',title);
+  if (!button.dataset.choice) button.setAttribute('aria-label',title);
   if (['Mars','Timed','Story'].includes(id)) button.setAttribute('aria-current', String(id === current.name));
   const { left, top, scale, dpr } = layout;
   button.style.left = (left+x*scale)/dpr + 'px';
@@ -117,7 +117,7 @@ function setAction(id, x, y, w, h, title, active, layout) {
 function place() {
   if (!current) return;
   clearTimeout(tick);
-  const { mode, image, name, budget } = current;
+  const { mode, name, budget } = current;
   const dpr = devicePixelRatio;
   const display = fitDisplay(mode, innerWidth, innerHeight, dpr);
   shot.hidden = display.state !== 'ready';
@@ -130,9 +130,9 @@ function place() {
   }
   const { width, height } = display;
   const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
-  // The captured selector has four runs of plain padding. Shorten these before
-  // dropping a whole scale step when the iPad reserves space for the status bar.
-  const scale = Math.min(Math.floor(W / width), Math.floor(H / (height - 14)));
+  // Condense only the footer at the iPad's status-bar height.
+  const allowance = { A: 8, B: 11, C: 13 }[mode];
+  const scale = Math.min(Math.floor(W / width), Math.floor(H / (height - allowance)));
   const trim = Math.max(0, height - Math.floor(H / scale));
   const left = Math.floor((W - width * scale) / 2);
   const top = Math.floor((H - (height - trim) * scale) / 2);
@@ -146,40 +146,17 @@ function place() {
   ctx.fillStyle = '#090911';
   ctx.fillRect(0, 0, W, H);
 
-  const sourceScale = captureScale[mode];
-  const sx = (image.naturalWidth - width * sourceScale) / 2;
-  const sy = (image.naturalHeight - height * sourceScale) / 2;
-  const strip = height - 34;
-  let sourceRow = 0, destY = top;
-  function copyTo(end) {
-    const rows = end - sourceRow;
-    ctx.drawImage(image, sx, sy + sourceRow * sourceScale, width * sourceScale, rows * sourceScale,
-      left, destY, width * scale, rows * scale);
-    sourceRow = end;
-    destY += rows * scale;
-  }
-  if (trim) {
-    // Keep the bevels, lettering, keypad and illustration intact.
-    for (const [i, start] of [1, 7, 21, 29].entries()) {
-      copyTo(strip + start);
-      sourceRow += Math.floor((trim + i) / 4);
-    }
-  }
-  copyTo(height);
-
-  // The bottom strip and resolution legend come from the original capture.
-  // Render the comparison content at native size before the single integer enlargement.
-  if (preview.width !== width || preview.height !== strip) {
+  const rows = height - trim;
+  if (preview.width !== width || preview.height !== rows) {
     preview.width = width;
-    preview.height = strip;
+    preview.height = rows;
   }
   const g = preview.getContext('2d');
-  g.clearRect(0,0,width,strip);
   const active = new Set();
   const target = (id,x,y,w,h,title) => setAction(id,x,y,w,h,title,active,{left,top,scale,dpr});
-  const text = render(g,name,width,strip,Number(budget),target);
+  const text = render(g,mode,name,height,Number(budget),target);
   for (const button of [...actions.children]) if (!active.has(button)) button.remove();
-  ctx.drawImage(preview,left,top,width*scale,strip*scale);
+  ctx.drawImage(preview,left,top,width*scale,rows*scale);
   const description = text + ' Grid ' + mode + ', ' + width + ' × ' + height + ', ' + budget + ' colours';
   if (canvas.getAttribute('aria-label') !== description) {
     canvas.setAttribute('aria-label', description);
@@ -187,16 +164,6 @@ function place() {
   }
   if (running()) tick = setTimeout(place, 125);
   $('#metrics').textContent = W + ' × ' + H + ' available · ' + scale + ' × ' + scale + ' physical pixels per game pixel';
-
-  // Match the six keys in the captured comparison strip, including their gaps.
-  const half = Math.floor(width / 2), cell = Math.floor((half - 58) / 3);
-  buttons.forEach((button, i) => {
-    const x = (i < 3 ? 40 : half + 50) + (i % 3) * cell;
-    button.style.left = (left + (x - 1) * scale) / dpr + 'px';
-    button.style.width = cell * pitch + 'px';
-    button.style.top = (top + strip * scale) / dpr + 'px';
-    button.style.height = (34 - trim) * pitch + 'px';
-  });
 }
 
 async function show() {
@@ -205,16 +172,10 @@ async function show() {
   if (name !== 'Timed') pause();
   original.href = key + '.png';
   original.hidden = name !== 'Mars';
-  if (!captures.has(key)) {
-    const image = new Image();
-    image.src = original.href;
-    captures.set(key, image);
-  }
-  const image = captures.get(key);
   try {
-    await Promise.all([image.decode(), name === 'Story' ? loadStory() : null]);
+    await loadArt(name);
     if (key !== grid.value + '-' + colours.value || name !== scene.value) return;
-    current = { mode, image, name, budget };
+    current = { mode, name, budget };
     for (const button of buttons) {
       button.setAttribute('aria-pressed', [mode, budget].includes(button.dataset.choice));
     }
@@ -223,7 +184,7 @@ async function show() {
     shot.dataset.scene = name;
     history.replaceState(null, '', '#' + key + (name === 'Mars' ? '' : '-' + name.toLowerCase()));
   } catch (error) {
-    captures.delete(key);
+    console.error(error);
     if (key !== grid.value + '-' + colours.value || name !== scene.value) return;
     shot.hidden = true;
     notice.hidden = false;
